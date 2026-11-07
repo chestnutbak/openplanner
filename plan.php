@@ -409,7 +409,7 @@
     WL.mountContentPicker(document.getElementById('contentLangPicker'));
     WL.onChange(() => { lang = WL.ui; render(); });
     fetch('auth.php?action=me', { credentials: 'same-origin' }).then((r) => r.json()).then((me) => {
-        if (!me.user) { location.href = 'login'; return; }
+        if (!me.user) { location.href = `login?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`; return; }
         auth.user = me.user;
         auth.csrf = me.csrf || '';
         WL.init(me);

@@ -331,7 +331,7 @@
         WL.onChange(() => { lang = WL.ui; render(); });
         root.textContent = t('loading');
         call('me').then((result) => {
-            if (!result.user) { location.href = 'login'; return; }
+            if (!result.user) { location.href = `login?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`; return; }
             me = result.user; csrf = result.csrf; WL.init(result); lang = WL.ui;
             render();
         }).catch((error) => { root.textContent = error.message; });

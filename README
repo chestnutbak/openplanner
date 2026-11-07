@@ -7,7 +7,7 @@ OpenPlanner
 
 A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a read-only song cache imported from opensongdatabase. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
 
-The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling.
+The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.
 
 For AI-assisted maintenance, start with [AGENTS.md](AGENTS.md): the project file map, shared behavior, deployment rules and remote-testing workflow.
 

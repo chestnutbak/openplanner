@@ -125,6 +125,22 @@
         let csrf = '';
         let view = { step: 'login' };
 
+        function signInDestination() {
+            const params = new URLSearchParams(location.search);
+            const requested = params.has('return_to') ? params.get('return_to') : document.referrer;
+            if (!requested) return './';
+            try {
+                const url = new URL(requested, location.href);
+                const pages = /^\/(?:|index(?:\.php)?|songs(?:\.php)?|song(?:\.php)?|plan(?:\.php)?|team(?:\.php)?|admin(?:\.php)?|policies\.php|signup(?:\.php)?)\/?$/;
+                if (url.origin === location.origin && pages.test(url.pathname) && !url.username && !url.password) {
+                    return url.pathname + url.search + (url.hash || (params.has('return_to') ? location.hash : ''));
+                }
+            } catch (error) {
+                console.warn('Invalid sign-in return destination.', error);
+            }
+            return './';
+        }
+
         function h(tag, attrs = {}, ...children) {
             const node = document.createElement(tag);
             for (const [key, value] of Object.entries(attrs)) {
@@ -192,7 +208,7 @@
                 try {
                     const result = await call('login', { username: data.get('username'), password: data.get('password'), website: data.get('website'), captcha: Captcha.token(captchaBox) });
                     if (result.step === 'totp') { view = { step: 'totp' }; return render(); }
-                    await refresh(); render();
+                    location.replace(signInDestination());
                 } catch (error) {
                     // After repeated failures the server asks for a captcha; show it and let the person try again.
                     if (error.captcha) await Captcha.mount(captchaBox, error.captcha);
@@ -212,7 +228,7 @@
             const box = h('p', { class: 'message', role: 'alert' });
             const form = h('form', { class: 'stack', onsubmit: submitHandler(box, async (data) => {
                 await call('verify', { code: data.get('code') });
-                await refresh(); render();
+                location.replace(signInDestination());
             }) },
                 h('p', { class: 'muted', text: t('codeHelp') }),
                 field('code', 'code', { autocomplete: 'one-time-code', required: true, autocapitalize: 'none', inputmode: 'text' }),
