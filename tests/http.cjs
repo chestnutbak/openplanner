@@ -8,10 +8,17 @@ async function get(path, status = 200) {
     return response;
 }
 // Every application page is members-only; anonymous visitors are sent to the sign-in page.
+// Hosts may first 301 to pretty URLs, so follow the redirect chain until it targets login.
 async function privatePage(path) {
-    const response = await fetch(base + path, { signal: AbortSignal.timeout(20000), redirect: 'manual' });
-    assert.equal(response.status, 302, `${path} redirects anonymous visitors`);
-    assert.match(response.headers.get('location') || '', /login$/, `${path} redirects to the sign-in page`);
+    let current = path;
+    for (let hop = 0; hop < 5; hop++) {
+        const response = await fetch(base + current, { signal: AbortSignal.timeout(20000), redirect: 'manual' });
+        assert.ok([301, 302, 303, 307, 308].includes(response.status), `${path} redirects anonymous visitors (got ${response.status} at ${current})`);
+        const location = new URL(response.headers.get('location') || '', base + current);
+        if (/\/login\/?$/.test(location.pathname)) return;
+        current = location.pathname + location.search;
+    }
+    assert.fail(`${path} did not reach the sign-in page`);
 }
 (async () => {
     for (const page of ['/', '/index.php', '/songs.php', '/song.php?id=1', '/team.php', '/plan.php', '/admin.php']) {
