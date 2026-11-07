@@ -108,9 +108,17 @@ function osdGet(array $query): array
     return $data;
 }
 
-function osdSearch(string $query, int $limit = 20): array
+function osdSearch(string $query, int $limit = 20, array $langs = [], string $uiLang = ''): array
 {
-    $data = osdGet(['q' => $query, 'limit' => max(1, min(30, $limit))]);
+    $params = ['q' => $query, 'limit' => max(1, min(30, $limit))];
+    // The source resolves display titles with the same language parameters as the local library API.
+    if ($langs) {
+        $params['langs'] = implode(',', $langs);
+    }
+    if ($uiLang !== '') {
+        $params['ui'] = $uiLang;
+    }
+    $data = osdGet($params);
     $songs = [];
     foreach (array_slice((array) ($data['songs'] ?? []), 0, $limit) as $row) {
         $id = filter_var($row['id'] ?? null, FILTER_VALIDATE_INT);

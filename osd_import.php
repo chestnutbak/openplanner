@@ -23,13 +23,16 @@ try {
 
     $action = (string) ($_GET['action'] ?? '');
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    // Titles and preview charts follow the planner's selected song/interface languages, like the local library API.
+    $wantedLangs = normalizeLangList((string) ($_GET['langs'] ?? ''));
+    $uiLang = validLang((string) ($_GET['ui'] ?? '')) ? (string) $_GET['ui'] : '';
     try {
         if ($method === 'GET' && $action === 'search') {
             $query = trim((string) ($_GET['q'] ?? ''));
             if ($query === '' || mb_strlen($query) > 100) {
                 respond(['songs' => []]);
             }
-            $songs = osdSearch($query);
+            $songs = osdSearch($query, 20, $wantedLangs, $uiLang);
             $local = $db->prepare('SELECT source_song_id, id FROM songs WHERE source_origin = ? AND source_song_id = ?');
             foreach ($songs as &$song) {
                 $local->execute([osdOrigin(), $song['source_song_id']]);
@@ -48,10 +51,15 @@ try {
                 throw new UnexpectedValueException('Unexpected response from opensongdatabase.');
             }
             // Read-only look at the cleaned source song; nothing is stored until the import action runs.
+            // Charts are shown in the planner's selected song languages, like the local song pages.
             $clean = osdCleanSong($data['song']);
+            $shown = resolveLangs($clean['versions'], $wantedLangs);
+            $versions = array_intersect_key($clean['versions'], array_flip($shown));
             respond(['song' => [
-                'source_song_id' => $sourceId, 'title' => $clean['title'], 'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
-                'versions' => array_map(static fn ($v) => ['title' => $v['title'], 'lyrics' => $v['lyrics']], $clean['versions']),
+                'source_song_id' => $sourceId,
+                'title' => displayTitle($clean['versions'], array_merge($uiLang !== '' ? [$uiLang] : [], $shown)) ?: $clean['title'],
+                'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
+                'versions' => array_map(static fn ($v) => ['title' => $v['title'], 'lyrics' => $v['lyrics']], $versions),
             ]]);
         }
         if ($method === 'POST' && in_array($action, ['import', 'refresh'], true)) {

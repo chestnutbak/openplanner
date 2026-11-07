@@ -1816,6 +1816,9 @@ if ($seoNoindex) {
             if (!response.ok) throw new Error(result.error || t('networkError'));
             return result;
         }
+        function osdLangParams() {
+            return `ui=${encodeURIComponent(lang)}&langs=${encodeURIComponent(WL.content.join(','))}`;
+        }
         function osdLibraryLink(id, label) {
             const link = document.createElement('a');
             link.className = 'button small';
@@ -1850,7 +1853,7 @@ if ($seoNoindex) {
                     previewButton.disabled = true;
                     importStatus.textContent = t('osdPreviewLoading');
                     try {
-                        const result = await osdCall(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}`);
+                        const result = await osdCall(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}&${osdLangParams()}`);
                         for (const [code, version] of Object.entries(result.song.versions)) {
                             const heading = document.createElement('strong');
                             heading.textContent = version.title ? `${version.title} (${code.toUpperCase()})` : code.toUpperCase();
@@ -1905,7 +1908,7 @@ if ($seoNoindex) {
             importStatus.textContent = t('osdSearching');
             osdResults.replaceChildren();
             try {
-                const { songs } = await osdCall(`osd_import.php?action=search&q=${encodeURIComponent(query)}`);
+                const { songs } = await osdCall(`osd_import.php?action=search&q=${encodeURIComponent(query)}&${osdLangParams()}`);
                 if (osdSearchInput.value.trim() !== query) return;
                 importStatus.textContent = songs.length ? '' : t('noMatches');
                 osdResults.replaceChildren(...songs.map(osdRow));

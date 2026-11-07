@@ -317,7 +317,7 @@
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         async function osdRows(query, localIds) {
             let found;
-            try { found = (await call(`osd_import.php?action=search&q=${encodeURIComponent(query)}`)).songs; }
+            try { found = (await call(`osd_import.php?action=search&q=${encodeURIComponent(query)}&ui=${encodeURIComponent(lang)}&langs=${encodeURIComponent(WL.content.join(','))}`)).songs; }
             catch (error) { return error.message === t('networkError') ? [] : [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('osdUnavailable') })]; }
             const rows = found.filter((song) => !localIds.has(song.local_id));
             if (!rows.length) return [];
