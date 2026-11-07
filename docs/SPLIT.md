@@ -50,4 +50,4 @@ Shared (copied into both, later a tiny shared package): `bootstrap.php`, `securi
 5. Deploy separate staging hosts; set planner `OSD_BASE_URL` and token; rerun remote checks.
 6. Redirect old planner URLs (`/team`, `/plan`) to the planner host.
 
-Hostnames are undecided and not needed yet (configure via `OSD_BASE_URL`).
+The planner now defaults to `https://worshipdb.asia`; server deployments can override it via `OSD_BASE_URL` or `osd.base_url`.

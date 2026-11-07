@@ -9,56 +9,10 @@ require_once __DIR__ . '/songs.php';
 
 const OSD_MAX_RESPONSE_BYTES = 2000000;
 
-// The administrator-saved source URL (Admin -> System). null means no override; fall back to config/environment.
-function osdAdminOverride(): ?string
-{
-    static $loaded = false, $value = null;
-    if (!$loaded) {
-        $loaded = true;
-        try {
-            $row = db()->query("SELECT value FROM app_settings WHERE name = 'osd_base_url'")->fetchColumn();
-            $value = $row === false ? null : (string) $row;
-        } catch (Throwable $error) {
-            $value = null; // settings table unavailable (fresh install, CLI helper tests): use the configured value
-        }
-    }
-    return $value;
-}
-
-// Effective source and where it came from, for the admin settings card.
-function osdSettings(PDO $db): array
-{
-    $override = $db->query("SELECT value FROM app_settings WHERE name = 'osd_base_url'")->fetchColumn();
-    $configured = rtrim((string) (config()['osd']['base_url'] ?? (getenv('OSD_BASE_URL') ?: '')), '/');
-    return ['base_url' => $override === false ? $configured : (string) $override, 'source' => $override === false ? 'config' : 'admin'];
-}
-
-// Validates an administrator-entered source base URL; an empty value turns importing off.
-function osdCleanBaseUrl(mixed $value): string
-{
-    if (!is_string($value) || strlen($value) > 1000 || preg_match('/[\x00-\x20\x7f\\\\]/', $value)) {
-        throw new InvalidArgumentException('Use an HTTPS base URL without whitespace.');
-    }
-    if ($value === '') {
-        return '';
-    }
-    $url = rtrim($value, '/');
-    $parts = parse_url($url);
-    $host = strtolower((string) ($parts['host'] ?? ''));
-    $local = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
-    $scheme = (string) ($parts['scheme'] ?? '');
-    if (!filter_var($url, FILTER_VALIDATE_URL) || $host === '' || isset($parts['user']) || isset($parts['pass'])
-        || isset($parts['query']) || isset($parts['fragment']) || !($scheme === 'https' || ($scheme === 'http' && $local))) {
-        throw new InvalidArgumentException('Use an HTTPS base URL without credentials, query parameters or fragments.');
-    }
-    return $url;
-}
-
-// Configured as 'osd' => ['base_url' => 'https://songs.example', 'token' => ''] (or OSD_BASE_URL / OSD_TOKEN);
-// an administrator override saved in Admin -> System wins over both.
+// Server configuration can override the default source and provide an optional token.
 function osdBaseUrl(): string
 {
-    $url = rtrim((string) (osdAdminOverride() ?? config()['osd']['base_url'] ?? (getenv('OSD_BASE_URL') ?: '')), '/');
+    $url = rtrim((string) (config()['osd']['base_url'] ?? (getenv('OSD_BASE_URL') ?: 'https://worshipdb.asia')), '/');
     $parts = parse_url($url);
     $host = strtolower((string) ($parts['host'] ?? ''));
     $local = in_array($host, ['localhost', '127.0.0.1', '::1'], true);

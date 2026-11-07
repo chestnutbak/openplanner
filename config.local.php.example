@@ -12,7 +12,7 @@ return [
     // 'search_indexing' => false,
     // Enables https://your-site/migrate.php. Use a long random string (24+ chars), e.g. php -r "echo bin2hex(random_bytes(24));"
     'migrate_token' => '',
-    // opensongdatabase: songs are searched and imported from this HTTPS base URL (http only for localhost). The token is optional.
+    // Song source defaults to https://worshipdb.asia. Optional server override (HTTPS, or HTTP for localhost) and token:
     // 'osd' => ['base_url' => 'https://songs.example.org', 'token' => ''],
     // Optional captcha on sign in (after repeated failures), and registration.
     // provider: 'hcaptcha', 'recaptcha' (v2 checkbox) or 'turnstile'. Without it the honeypot, speed check and spam filter still apply.

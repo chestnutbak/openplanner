@@ -232,26 +232,6 @@ try {
             requireAdmin();
             respond(['pending' => pendingMigrations(db(), __DIR__ . '/migrations')]);
 
-        case 'osd_status':
-            requireAdmin();
-            require_once __DIR__ . '/lib/osd_client.php';
-            respond(osdSettings(db()));
-
-        case 'osd_save':
-            requireAdmin();
-            require_once __DIR__ . '/lib/osd_client.php';
-            if (!empty($input['use_config'])) {
-                db()->prepare("DELETE FROM app_settings WHERE name = 'osd_base_url'")->execute();
-            } else {
-                try {
-                    $url = osdCleanBaseUrl($input['base_url'] ?? '');
-                } catch (InvalidArgumentException $error) {
-                    fail('invalid', $error->getMessage(), 422);
-                }
-                db()->prepare("INSERT INTO app_settings (name, value) VALUES ('osd_base_url', ?) ON DUPLICATE KEY UPDATE value = ?")->execute([$url, $url]);
-            }
-            respond(osdSettings(db()));
-
         case 'migrate_run':
             requireAdmin();
             $lines = [];
