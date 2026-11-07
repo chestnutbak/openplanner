@@ -208,6 +208,7 @@ Pages are served without the extension (/songs, /song?id=1, /plan, /team, /login
 
 
 ### Scheduling, profile and plans
+- **Homepage:** The nearest upcoming dated service across your organizations is shown with your assignments, their response status, notes, and the ordered song list with planned keys (or the original key when no key is planned). Timed services stop being upcoming after their start time; services without a time remain eligible for their entire date and sort after timed services on that date. Undated services are excluded. Song search remains on the Songs page.
 - **Service plans belong to a team.** There is no global plan link; open a service on the Team page and use its song plan link (`plan?org=ID&id=ID`). Schedulers and above can edit, members can read.
 - **Auto-schedule** (Team > Services) fills each position's open slots (set the people needed per service in Team > Teams) with people who hold that position, are active, have no block-out on the date, are not already serving that service or date, and have not declined it. Work is shared fairly by recent and planned assignments. It shows a preview first and notifies people when you confirm.
 - **Notification settings** live on the account page (`/login`): preferred channel (stored per user) and app/push enable. Migration 016 adds `positions.slots` and `users.notify_pref`.

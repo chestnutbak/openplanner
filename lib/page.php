@@ -144,12 +144,17 @@ if ($seoNoindex) {
         .button-danger { color: var(--crimson); }
         .icon-button { width: 38px; padding: 0; font-size: 18px; }
         .page { max-width: 980px; margin: 0 auto; padding: 24px 24px 56px; }
-        .hero { padding: 56px 0 24px; text-align: center; }
-        .hero h1 { margin: 0 0 8px; color: var(--ink); font-family: var(--heading-font); font-size: 40px; font-weight: 900; line-height: 1.2; }
-        .hero p { margin: 0 0 26px; color: var(--muted); font-size: 16px; }
-        .big-search { position: relative; max-width: 720px; margin: 0 auto; }
-        .big-search::before { position: absolute; top: 15px; left: 20px; color: var(--muted); content: "⌕"; font-size: 30px; line-height: 1; }
-        .big-search input { width: 100%; height: 64px; padding: 0 22px 0 60px; border: 2px solid var(--line); border-radius: 5px; background: white; font-size: 20px; }
+        .upcoming h1 { margin: 0 0 16px; color: var(--ink); font-family: var(--heading-font); font-size: 28px; }
+        .upcoming-card { padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+        .upcoming-card h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--heading-font); font-size: 22px; }
+        .upcoming-card h3 { margin: 20px 0 8px; color: var(--ink); font-size: 16px; }
+        .upcoming-card p { margin: 6px 0; }
+        .upcoming-card .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .upcoming-songs { margin: 0 0 18px; padding-left: 24px; }
+        .upcoming-songs li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+        .upcoming-song { display: flex; justify-content: space-between; gap: 16px; }
+        .upcoming-key { flex: none; font-weight: 700; color: var(--crimson); }
+        .upcoming-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
         .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 10px; }
         .section-head h2 { margin: 0; color: var(--ink); font-family: var(--heading-font); font-size: 20px; font-weight: 700; }
         .section-head a, .back-link { color: var(--link); font-weight: 600; text-decoration: none; }
@@ -175,7 +180,7 @@ if ($seoNoindex) {
         .editor-section > summary { min-height: 48px; padding: 12px 0; color: var(--navy); font-weight: 600; cursor: pointer; }
         .editor-section > .stack { display: grid; gap: 14px; padding-bottom: 14px; }
         .song-form .stack { display: grid; gap: 14px; }
-        .hero p, .song-row-artist, .empty-list { color: #626262; }
+        .song-row-artist, .empty-list { color: #626262; }
         .editor-error { color: var(--crimson); margin: 0; white-space: pre-wrap; }
         .editor-error:empty { display: none; }
         .search-match { display: block; margin-top: 7px; color: #4b5263; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -312,9 +317,6 @@ if ($seoNoindex) {
         .hidden { display: none !important; }
         @media (max-width: 760px) {
             .page { padding: 12px 14px 32px; }
-            .hero { padding: 30px 0 12px; }
-            .hero h1 { font-size: 30px; }
-            .big-search input { height: 56px; font-size: 18px; }
             .song-heading { gap: 10px; }
             .song-heading h1 { font-size: 26px; }
             .transpose-bar { flex-wrap: wrap; }
@@ -351,12 +353,9 @@ if ($seoNoindex) {
     </dialog>
     <main class="page">
 <?php if ($page === 'home'): ?>
-        <section class="hero">
-            <h1 data-i18n="homeHeading">Find a worship song</h1>
-            <p data-i18n="homeSub">Search by title or artist, then open the chart and pick your key.</p>
-            <form class="big-search" id="homeSearch" action="songs" method="get" role="search">
-                <input id="search" name="q" type="search" autocomplete="off" autofocus data-i18n-attr="placeholder:searchPlaceholder,aria-label:searchAria">
-            </form>
+        <section class="upcoming" aria-labelledby="upcomingHeading">
+            <h1 id="upcomingHeading" data-i18n="upcomingHeading">Upcoming service</h1>
+            <div class="upcoming-card" id="upcomingService" aria-live="polite">Loading service…</div>
         </section>
         <div class="section-head"><h2 data-i18n="recentHeading">Recently added</h2><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
         <div class="song-list" id="songList"><?= $seoDirectory ?></div>
@@ -469,6 +468,8 @@ if ($seoNoindex) {
         let searchTimer;
         let chordsHidden = false;
         let textZoom = 100;
+        let upcomingService;
+        let upcomingError = '';
 
         const messages = {
             en: {
@@ -552,6 +553,8 @@ if ($seoNoindex) {
         };
         Object.assign(messages.en, { editorCredits: 'Credits and release details', editorMedia: 'Listening links and audio', editorLookup: 'Find song information' });
         Object.assign(messages.th, { editorCredits: 'เครดิตและรายละเอียดการเผยแพร่', editorMedia: 'ลิงก์ฟังเพลงและไฟล์เสียง', editorLookup: 'ค้นหาข้อมูลเพลง' });
+        Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', upcomingNone: 'No upcoming dated services in your organizations.', yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'Open my schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
+        Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', upcomingNone: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'เปิดตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
         Object.assign(messages.en, { songPlay: 'Play mode', exitSongPlay: 'Exit Play mode' });
         Object.assign(messages.th, { songPlay: 'โหมดนมัสการ', exitSongPlay: 'ออกจากโหมดนมัสการ' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
@@ -635,6 +638,7 @@ if ($seoNoindex) {
         function onLangChange() {
             lang = WL.ui;
             applyStaticText();
+            if (PAGE === 'home') renderUpcoming();
             if (PAGE === 'song') {
                 if (selectedSong) loadSong(selectedSong.id);
             } else {
@@ -855,7 +859,7 @@ if ($seoNoindex) {
             if (!songs.length) {
                 const empty = document.createElement('div');
                 empty.className = 'empty-list';
-                empty.textContent = ui.search.value.trim() ? t('noMatches') : t('emptyLibrary');
+                empty.textContent = ui.search?.value.trim() ? t('noMatches') : t('emptyLibrary');
                 ui.songList.append(empty);
                 return;
             }
@@ -1370,6 +1374,83 @@ if ($seoNoindex) {
             renderList();
             renderLetterNav();
             renderSong();
+        }
+
+        function renderUpcoming() {
+            const card = document.getElementById('upcomingService');
+            if (!card) return;
+            card.replaceChildren();
+            const element = (tag, text, className = '') => {
+                const node = document.createElement(tag);
+                node.textContent = text;
+                if (className) node.className = className;
+                return node;
+            };
+            if (upcomingError) {
+                card.append(element('p', upcomingError, 'editor-error'));
+                return;
+            }
+            if (upcomingService === undefined) {
+                card.append(element('p', t('upcomingLoading')));
+                return;
+            }
+            if (upcomingService === null) {
+                card.append(element('p', t('upcomingNone')));
+                const link = element('a', t('openSchedule'), 'button');
+                link.href = 'team';
+                card.append(link);
+                return;
+            }
+            const service = upcomingService;
+            const date = service.service_date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+            const time = String(service.service_time || '').slice(0, 5);
+            card.append(element('h2', service.title), element('p', [service.organization, date, time].filter(Boolean).join(' · ')));
+            card.append(element('h3', t('yourPositions')));
+            if (service.assignments.length) {
+                for (const assignment of service.assignments) {
+                    card.append(element('p', `${assignment.team} – ${assignment.position} · ${t(assignment.status)}`));
+                }
+            } else {
+                card.append(element('p', t('noPosition')));
+            }
+            card.append(element('h3', t('setList')));
+            if (service.songs.length) {
+                const list = document.createElement('ol');
+                list.className = 'upcoming-songs';
+                for (const song of service.songs) {
+                    const item = document.createElement('li');
+                    const row = document.createElement('div');
+                    row.className = 'upcoming-song';
+                    const title = [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || Object.values(song.titles || {}).find(Boolean) || song.title;
+                    const key = song.key || song.original_key;
+                    row.append(element('span', title), element('span', key ? `${t(song.key ? 'scheduledKey' : 'originalKeyShort')}: ${key}` : '', 'upcoming-key'));
+                    item.append(row);
+                    if (song.artist) item.append(element('span', song.artist, 'song-row-artist'));
+                    list.append(item);
+                }
+                card.append(list);
+            } else {
+                card.append(element('p', t('noScheduledSongs')));
+            }
+            if (service.notes) card.append(element('h3', t('notes')), element('p', service.notes, 'notes'));
+            const actions = document.createElement('div');
+            actions.className = 'upcoming-actions';
+            const planLink = element('a', t('openPlan'), 'button button-primary');
+            planLink.href = `plan?org=${encodeURIComponent(service.org_id)}&id=${encodeURIComponent(service.id)}`;
+            const scheduleLink = element('a', t('openSchedule'), 'button');
+            scheduleLink.href = `team?org=${encodeURIComponent(service.org_id)}`;
+            actions.append(planLink, scheduleLink);
+            card.append(actions);
+        }
+
+        async function loadUpcoming() {
+            try {
+                upcomingService = (await api({}, '?action=upcoming', 'services.php')).service;
+                upcomingError = '';
+            } catch (error) {
+                upcomingError = error.message;
+            }
+            renderUpcoming();
         }
 
         const PAGE_SIZE = 50;
@@ -1920,7 +2001,7 @@ if ($seoNoindex) {
         document.getElementById('closeAdd').addEventListener('click', () => addDialog.close());
 
         applyStaticText();
-        const authReady = loadAuth().then(() => { applyStaticText(); renderPage(); });
+        const authReady = loadAuth().then(() => { applyStaticText(); renderPage(); if (PAGE === 'home') loadUpcoming(); });
         if (PAGE === 'song') {
             const params = new URLSearchParams(location.search);
             if (params.has('new')) {

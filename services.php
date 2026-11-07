@@ -76,6 +76,39 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
     if ($method === 'GET') {
+        if (($_GET['action'] ?? '') === 'upcoming') {
+            $next = $db->prepare(
+                'SELECT s.id, s.service_time, o.name AS organization
+                   FROM services s JOIN org_members m ON m.org_id = s.org_id
+                   JOIN organizations o ON o.id = s.org_id
+                  WHERE m.user_id = ?
+                    AND (s.service_date > CURDATE() OR
+                         (s.service_date = CURDATE() AND (s.service_time IS NULL OR s.service_time >= CURTIME())))
+                  ORDER BY s.service_date, s.service_time IS NULL, s.service_time, s.id LIMIT 1'
+            );
+            $next->execute([$user['id']]);
+            $row = $next->fetch();
+            if (!$row) {
+                respond(['service' => null]);
+            }
+            $service = loadService($db, (int) $row['id']);
+            if (!$service) {
+                fail('not_found', 'Service not found.', 404);
+            }
+            requireOrg($db, $user, (int) $service['org_id']);
+            $service['service_time'] = $row['service_time'];
+            $service['organization'] = $row['organization'];
+            $assignments = $db->prepare(
+                'SELECT po.name AS position, t.name AS team, a.status
+                   FROM service_assignments a JOIN people pe ON pe.id = a.person_id
+                   JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
+                  WHERE a.service_id = ? AND pe.org_id = ? AND pe.user_id = ?
+                  ORDER BY t.position_order, po.name, a.id'
+            );
+            $assignments->execute([$service['id'], $service['org_id'], $user['id']]);
+            $service['assignments'] = $assignments->fetchAll();
+            respond(['service' => $service]);
+        }
         if (isset($_GET['id'])) {
             $service = loadService($db, (int) $_GET['id']);
             if (!$service || !$service['org_id']) {
