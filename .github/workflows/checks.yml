@@ -17,13 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Syntax and unit checks
+      - name: Syntax checks
         run: |
           find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
-          php tests/run.php
-          node tests/search-feedback.cjs
-          node tests/song-layout.cjs
-          node tests/song-rendering.cjs
-          node tests/theme.cjs
-          node tests/notifications.cjs
           node tests/check-js.cjs

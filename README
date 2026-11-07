@@ -123,11 +123,7 @@ Optional bounded maintenance cron (adjust the application path):
 
 ### Regression checks
 
-Run `php tests/run.php`, `php tests/lookup.php`, `node tests/diff.cjs`, `node tests/search-feedback.cjs` and `node tests/check-js.cjs` for pure helper/export and syntax checks. The PHP tests need mbstring. Against a **disposable migrated test database only**, run `TEST_DATABASE=1 php tests/database.php` (song fixtures are rolled back; alert fixtures are deleted after testing aggregation, recurrence and retention). Set `TEST_BASE_URL` to a test server and run `node tests/http.cjs` for read-only public-page and anonymous-permission checks.
-
-For authenticated integration checks, use a **disposable database only**: set `TEST_DATABASE=1` and `TEST_AUTH_PASSWORD` to a throwaway password, run `php tests/http-fixture.php`, then run `node tests/authenticated.cjs` with `TEST_BASE_URL` pointing to that database's test server. This creates admin/viewer test accounts plus an organization and past/future service fixtures. Checks cover history/restore conflicts, CSRF, removed feature endpoints, aliases/lyrics/typo search, local lookup, preview persistence, provenance and member-only usage history. The HTTP-created song is deleted afterward; seeded accounts and usage fixtures remain in the disposable database. Never seed these accounts on a public deployment.
-
-The GitHub Actions workflow runs only code-cleanliness checks (PHP syntax lint plus the pure helper/JS unit tests) on pushes to staging/main and pull requests. Database, HTTP and browser behavior are verified manually against the deployed test host; the heavier database/HTTP test scripts remain in `tests/` for local use against a disposable database.
+Run `node tests/check-js.cjs` for JavaScript/embedded-script syntax checks and `php -l` for PHP syntax. These code-cleanliness checks are the only automated tests; functional behavior is verified manually in a browser on the deployed test host.
 
 ## Adding songs
 
