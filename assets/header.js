@@ -1,9 +1,9 @@
 // Shared header behaviour: translated labels, sign-in state, which links are visible and the mobile account dropdown.
 (() => {
     const labels = {
-        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', suggestions: 'Suggestions', signIn: 'Sign in', tagline: 'Worship song library', account: 'Account', menu: 'Account and language' },
-        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', suggestions: 'ข้อเสนอแก้ไข', signIn: 'เข้าสู่ระบบ', tagline: 'คลังเพลงนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
-        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုသီချင်းစာကြည့်တိုက်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
+        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', suggestions: 'Suggestions', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
+        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', suggestions: 'ข้อเสนอแก้ไข', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
+        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
     };
     let user = null;
     Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });

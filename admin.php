@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/lib/security.php'; require_once __DIR__ . '/lib/header.php'; ?>
+<?php require_once __DIR__ . '/lib/bootstrap.php'; requirePageUser(); require_once __DIR__ . '/lib/header.php'; ?>
 <!doctype html>
 <html lang="th">
 <head>
@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="robots" content="noindex">
-    <title>นมัสการ.ไทย</title>
+    <title>OpenPlanner</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
@@ -142,7 +142,7 @@
         });
         function render() {
             document.documentElement.lang = lang;
-            document.title = `${t('admin')} – นมัสการ.ไทย`;
+            document.title = `${t('admin')} – OpenPlanner`;
             if (!me || me.role !== 'admin') { root.replaceChildren(h('h1', { text: t('admin') }), h('p', { class: 'muted', text: t('adminOnly') })); return; }
             const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('admin') }, adminTabs.map((key) => [key, t(key)]).map(([key, label]) =>
                 h('button', { id: `admin-tab-${key}`, type: 'button', role: 'tab', tabindex: key === tab ? '0' : '-1', 'aria-controls': 'adminPanel', 'aria-selected': String(key === tab), text: label, onclick: () => { tab = key; location.hash = key; render(); document.getElementById(`admin-tab-${key}`)?.focus(); } })));

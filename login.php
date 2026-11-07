@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="robots" content="noindex">
-    <title>นมัสการ.ไทย</title>
+    <title>OpenPlanner</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
@@ -75,7 +75,7 @@
                 fileStorage: 'File storage', storageDriver: 'Current driver:', moveFiles: 'Move files to current driver', filesMoved: 'Files moved:',
                 storageHelp: 'New files go to the driver set in config.local.php. Use this to move older files (database or a previous driver) onto it.',
                 plannerPrompt: 'Running a church or worship team?', plannerSignup: 'Register your church',
-                brand: 'นมัสการ.ไทย', navSongs: 'Songs', navPlans: 'Service plans', backToSongs: 'Songs', signIn: 'Sign in', username: 'Username', password: 'Password', code: 'Authentication code',
+                brand: 'OpenPlanner', navSongs: 'Songs', navPlans: 'Service plans', backToSongs: 'Songs', signIn: 'Sign in', username: 'Username', password: 'Password', code: 'Authentication code',
                 codeHelp: 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.', verify: 'Verify', cancel: 'Cancel',
                 account: 'Account', signedInAs: 'Signed in as', role_admin: 'Administrator', role_editor: 'Editor', role_user: 'User', role_planner: 'User', role_org_admin: 'User', signOut: 'Sign out',
                 twofa: 'Two-factor authentication', on: 'On', off: 'Off', twofaIntro: 'Add a second step to sign-in using an authenticator app such as Google Authenticator, Microsoft Authenticator or Authy.',
@@ -94,7 +94,7 @@
                 fileStorage: 'ที่เก็บไฟล์', storageDriver: 'ไดรเวอร์ปัจจุบัน:', moveFiles: 'ย้ายไฟล์ไปยังไดรเวอร์ปัจจุบัน', filesMoved: 'ย้ายไฟล์แล้ว:',
                 storageHelp: 'ไฟล์ใหม่จะถูกเก็บตามที่ตั้งไว้ใน config.local.php ใช้ปุ่มนี้เพื่อย้ายไฟล์เก่า (ในฐานข้อมูลหรือไดรเวอร์เดิม)',
                 plannerPrompt: 'ดูแลคริสตจักรหรือทีมนมัสการ?', plannerSignup: 'ลงทะเบียนคริสตจักร',
-                brand: 'นมัสการ.ไทย', navSongs: 'เพลง', navPlans: 'แผนนมัสการ', backToSongs: 'เพลง', signIn: 'เข้าสู่ระบบ', username: 'ชื่อผู้ใช้', password: 'รหัสผ่าน', code: 'รหัสยืนยันตัวตน',
+                brand: 'OpenPlanner', navSongs: 'เพลง', navPlans: 'แผนนมัสการ', backToSongs: 'เพลง', signIn: 'เข้าสู่ระบบ', username: 'ชื่อผู้ใช้', password: 'รหัสผ่าน', code: 'รหัสยืนยันตัวตน',
                 codeHelp: 'กรอกรหัส 6 หลักจากแอปยืนยันตัวตน หรือรหัสกู้คืนอย่างใดอย่างหนึ่ง', verify: 'ยืนยัน', cancel: 'ยกเลิก',
                 account: 'บัญชี', signedInAs: 'เข้าสู่ระบบเป็น', role_admin: 'ผู้ดูแลระบบ', role_editor: 'ผู้แก้ไข', role_user: 'ผู้ใช้', role_planner: 'ผู้ใช้', role_org_admin: 'ผู้ใช้', signOut: 'ออกจากระบบ',
                 twofa: 'การยืนยันตัวตนสองขั้นตอน', on: 'เปิด', off: 'ปิด', twofaIntro: 'เพิ่มขั้นตอนที่สองในการเข้าสู่ระบบด้วยแอปยืนยันตัวตน เช่น Google Authenticator, Microsoft Authenticator หรือ Authy',

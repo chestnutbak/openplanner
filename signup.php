@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>นมัสการ.ไทย</title>
+    <title>OpenPlanner</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
@@ -65,13 +65,13 @@
 (() => {
     const messages = {
         en: {
-            brand: 'นมัสการ.ไทย', title: 'Register your church', intro: 'Create your organization to schedule teams and volunteers, and build service plans from the song library. You become its owner and can invite others.',
+            brand: 'OpenPlanner', title: 'Register your church', intro: 'Create your organization to schedule teams and volunteers, and build service plans from the song library. You become its owner and can invite others.',
             inviteTitle: 'Create your account', inviteIntro: 'Create an account, then you will join the team you were invited to.', orgName: 'Church / organization name',
             displayName: 'Your name', username: 'Username', usernameHelp: '3-40 letters, numbers, dots, dashes or underscores.', password: 'Password', passwordHelp: 'At least 10 characters.',
             create: 'Register', have: 'Already have an account?', navSongs: 'Songs', navPlans: 'Service plans', signIn: 'Sign in', network: 'Could not reach the server.', failed: 'Request failed.',
         },
         th: {
-            brand: 'นมัสการ.ไทย', title: 'ลงทะเบียนคริสตจักรของคุณ', intro: 'สร้างองค์กรเพื่อจัดตารางทีมและอาสาสมัคร และสร้างแผนนมัสการจากคลังเพลง คุณจะเป็นเจ้าขององค์กรและเชิญผู้อื่นเข้าร่วมได้',
+            brand: 'OpenPlanner', title: 'ลงทะเบียนคริสตจักรของคุณ', intro: 'สร้างองค์กรเพื่อจัดตารางทีมและอาสาสมัคร และสร้างแผนนมัสการจากคลังเพลง คุณจะเป็นเจ้าขององค์กรและเชิญผู้อื่นเข้าร่วมได้',
             inviteTitle: 'สร้างบัญชีของคุณ', inviteIntro: 'สร้างบัญชี แล้วคุณจะเข้าร่วมทีมที่ได้รับเชิญ', orgName: 'ชื่อคริสตจักร / องค์กร',
             displayName: 'ชื่อของคุณ', username: 'ชื่อผู้ใช้', usernameHelp: 'ตัวอักษร ตัวเลข จุด ขีด หรือขีดล่าง 3-40 ตัว', password: 'รหัสผ่าน', passwordHelp: 'อย่างน้อย 10 ตัวอักษร',
             create: 'ลงทะเบียน', have: 'มีบัญชีอยู่แล้ว?', navSongs: 'เพลง', navPlans: 'แผนนมัสการ', signIn: 'เข้าสู่ระบบ', network: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', failed: 'คำขอล้มเหลว',

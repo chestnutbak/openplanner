@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/lib/security.php'; require_once __DIR__ . '/lib/header.php'; ?>
+<?php require_once __DIR__ . '/lib/bootstrap.php'; requirePageUser(); require_once __DIR__ . '/lib/header.php'; ?>
 <!doctype html>
 <html lang="th">
 <head>
@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="robots" content="noindex">
-    <title>นมัสการ.ไทย</title>
+    <title>OpenPlanner</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
     <link rel="stylesheet" href="assets/header.css">
     <style>
@@ -169,7 +169,7 @@
         if (!auth.user) { tabs.replaceChildren(); renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
         document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
-        document.title = `${t('team')} – นมัสการ.ไทย`;
+        document.title = `${t('team')} – OpenPlanner`;
         if (!orgs.length) {
             root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),
                 createOrgForm(), msg);
@@ -376,7 +376,7 @@
 
     function renderLanding() {
         const invite = new URLSearchParams(location.search).get('invite');
-        document.title = ` – นมัสการ.ไทย`;
+        document.title = ` – OpenPlanner`;
         const signup = invite ? `signup?invite=${encodeURIComponent(invite)}` : 'signup';
         root.replaceChildren(...[h('h1', { text: t('landTitle') }), h('p', { class: 'muted', text: t('landIntro') }),
             invite ? h('p', { class: 'message ok', text: t('landInvite') }) : null,

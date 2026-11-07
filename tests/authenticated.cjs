@@ -7,7 +7,7 @@ if (!base || !password) throw new Error('Set TEST_BASE_URL and TEST_AUTH_PASSWOR
 function client() {
     const cookies = new Map();
     let csrf = '';
-    return async function request(path, method = 'GET', body, status = 200, withCsrf = true) {
+    async function raw(path, method = 'GET', body, withCsrf = true) {
         const headers = { Cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; ') };
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (withCsrf) headers['X-CSRF-Token'] = csrf;
@@ -20,12 +20,24 @@ function client() {
             const at = pair.indexOf('=');
             cookies.set(pair.slice(0, at), pair.slice(at + 1));
         }
+        return response;
+    }
+    async function request(path, method = 'GET', body, status = 200, withCsrf = true) {
+        const response = await raw(path, method, body, withCsrf);
         const text = await response.text();
         assert.equal(response.status, status, `${method} ${path}: ${text.slice(0, 400)}`);
         const data = JSON.parse(text);
         if (data.csrf) csrf = data.csrf;
         return data;
+    }
+    // Signed-in HTML pages, for checks that used to run anonymously before the members-only lockdown.
+    request.page = async function page(path, status = 200) {
+        const response = await raw(path, 'GET', undefined, false);
+        const text = await response.text();
+        assert.equal(response.status, status, `GET ${path}: ${text.slice(0, 200)}`);
+        return text;
     };
+    return request;
 }
 async function login(username) {
     const request = client();
@@ -81,6 +93,39 @@ async function login(username) {
         assert.equal(Number((await viewer(`/org.php?action=overview&org=${org}`)).positions.find(p => Number(p.id) === position).priority), 2);
         await admin('/org.php?action=position_priority', 'POST', { org, id: position, priority: 0 }, 403);
         await viewer('/org.php?action=position_priority', 'POST', { org: invitedOrg, id: position, priority: 0 }, 403);
+        // Page checks that ran anonymously before the members-only lockdown.
+        const teamHtml = await viewer.page('/team.php');
+        assert.ok(!teamHtml.includes('&mode=play'), 'Services list does not offer a direct Play mode shortcut');
+        assert.ok(teamHtml.includes("t('planSongs')"), 'Services retain the song plan entry point');
+        const planHtml = await viewer.page('/plan.php');
+        assert.ok(planHtml.includes("text: `▶ ${t('play')}`") && planHtml.includes('onclick: () => showPlay('), 'Play mode remains available inside the song plan');
+        assert.ok(planHtml.includes("brand: 'OpenPlanner'"), 'Plans carry the OpenPlanner brand');
+        const adminHtml = await admin.page('/admin.php');
+        assert.ok(adminHtml.includes('href="assets/admin-buttons.css"'), 'admin.php shares admin button styles');
+        const list = await viewer('/api.php?limit=1');
+        assert.ok(Array.isArray(list.songs) && list.songs.length > 0, 'Signed-in members can list the library');
+        const songId = list.songs[0].id;
+        const song = await viewer(`/api.php?id=${songId}`);
+        assert.equal(Number(song.song.id), Number(songId));
+        assert.ok(Array.isArray(song.song.lyric_line_groups), 'Chart API identifies logical lyric lines for spacing');
+        const songHtml = await viewer.page(`/song.php?id=${songId}`);
+        assert.ok(songHtml.includes('family=Sarabun:wght@400;600;700'), 'Song display loads readable Thai typography');
+        assert.match(songHtml, /\.lyrics\s*\{[^}]*font-family:\s*"Open Sans", "Sarabun", "Noto Sans Thai", "Noto Sans Myanmar"/, 'Thai song text prefers Sarabun without replacing English or Burmese fonts');
+        assert.ok(songHtml.includes('id="serverSong"'), 'Server-rendered song');
+        assert.ok(songHtml.includes('MusicComposition'), 'Structured data');
+        assert.ok(!songHtml.includes('assets/musician.js'), 'Removed chord-style module is not loaded');
+        assert.ok(!songHtml.includes('favouritesLink'), 'Removed favourites navigation is absent');
+        assert.ok(songHtml.includes('id="songPlay"') && songHtml.includes('id="exitSongPlay"'), 'Song includes Play mode and exit controls');
+        assert.match(songHtml, /class="toolbar-actions song-toolbar-actions">[\s\S]*?id="songPlay"[\s\S]*?id="toolbarActions"/, 'Play mode shares the right-hand editor action group');
+        assert.ok(songHtml.includes('assets/song-layout.js'), 'Song charts load adaptive column measurement');
+        assert.ok(songHtml.includes("zoomSelect.id = 'textZoom'") && songHtml.includes('[75, 100, 125, 150, 175, 200]'), 'Song charts offer text zoom presets');
+        assert.ok(songHtml.includes("chordSwitch.setAttribute('role', 'switch')") && songHtml.includes('chordSwitch.checked = !chordsHidden'), 'Chord visibility uses a labelled switch with on meaning visible');
+        assert.ok(!songHtml.includes("buttons.className = 'transpose-controls'"), 'Key changes no longer use step or reset buttons');
+        const embedHtml = await viewer.page(`/song.php?id=${songId}&embed=1&play=1`);
+        assert.ok(!embedHtml.includes('id="songPlay"'), 'Service embeds do not offer nested song Play mode');
+        assert.ok(embedHtml.includes('assets/song-layout.js'), 'Service embeds use the same adaptive column layout');
+        assert.ok(embedHtml.includes("zoomSelect.id = 'textZoom'"), 'Service embeds offer text zoom');
+        await viewer.page('/song.php?id=999999999', 404);
         console.log('Authenticated HTTP regression checks passed');
     } finally {
         for (const id of orgIds) await admin('/org.php?action=org_delete', 'POST', { id });

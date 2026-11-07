@@ -1,7 +1,7 @@
 {
-  "name": "นมัสการ.ไทย",
-  "short_name": "นมัสการ",
-  "description": "Worship song database, service plans and team scheduling",
+  "name": "OpenPlanner",
+  "short_name": "OpenPlanner",
+  "description": "Worship service plans, team scheduling and song library",
   "start_url": "team?source=pwa",
   "scope": "./",
   "display": "standalone",

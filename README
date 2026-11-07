@@ -2,10 +2,12 @@
 > It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`; configure `osd.base_url`/`OSD_BASE_URL`, optional `osd.token`/`OSD_TOKEN`) into a read-only local cache used by plan Play.
 > Song editing, imports, audio, storage, history and support live in opensongdatabase. Parts of this file written for the combined app describing them no longer apply. See `docs/SPLIT.md`.
 
-Songbook
-========
+OpenPlanner
+===========
 
-A PHP and MySQL song library. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
+A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a read-only song cache imported from opensongdatabase. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
+
+The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling.
 
 For AI-assisted maintenance, start with [AGENTS.md](AGENTS.md): the project file map, shared behavior, deployment rules and remote-testing workflow.
 
@@ -48,13 +50,7 @@ The interface is bilingual. Thai is the default, matching worship.in.th; use the
 
 ## Search engine indexing
 
-Public song pages render all language titles, lyrics and credits in the initial HTML, before JavaScript adds the interactive chart and transposition controls. Each song has its own title, description, canonical URL, Open Graph tags and MusicComposition structured data. Language, key and play-mode URL variants point to the same canonical song. Missing songs return HTTP 404; database failures return HTTP 503 rather than an empty success page.
-
-The homepage and song directory include ordinary crawlable song links with pagination. Submit `/sitemap.php` to Google Search Console and Bing Webmaster Tools after deploying to production. It is a sitemap index split into pages of 1,000 songs and updates automatically when songs are added or deleted. Apache also serves it at `/sitemap.xml` and serves `/robots.php` at `/robots.txt`; if nginx serves PHP directly, add internal rewrites for those two aliases.
-
-Optionally set `'site_url' => 'https://your-public-domain'` in `config.local.php` to fix the canonical origin (include any application subdirectory). Otherwise URLs use the request host and HTTPS scheme. Indexing defaults to disabled on localhost and hosts starting with stg, staging, dev or test. Set `'search_indexing' => false` on any other private/test deployment, or `true` to explicitly enable it. Disabled deployments emit noindex metadata and robots rules disallowing crawling. New-song editor and embedded song pages are also noindex. Do not copy production indexing settings to staging.
-
-Indexability does not guarantee placement in search results: discovery and ranking are controlled by search engines.
+The planner is private: all application pages require sign-in, `robots.php` always disallows crawling, and pages emit noindex metadata. There is no sitemap. The server-rendered song titles and structured data in `lib/seo.php` are only reachable by signed-in members.
 
 ## Accounts, 2FA and migrations
 

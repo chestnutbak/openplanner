@@ -5,6 +5,8 @@ require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/header.php';
 require_once __DIR__ . '/seo.php';
 
+requirePageUser();
+
 $page = $page ?? 'home';
 if (!in_array($page, ['home', 'songs', 'song'], true)) {
     $page = 'home';
@@ -12,7 +14,7 @@ if (!in_array($page, ['home', 'songs', 'song'], true)) {
 $embed = $page === 'song' && isset($_GET['embed']);
 $seoSong = null;
 $seoError = false;
-$seoTitle = $page === 'songs' ? 'Worship songs, lyrics and chords – นมัสการ.ไทย' : 'นมัสการ.ไทย';
+$seoTitle = $page === 'songs' ? 'Worship songs, lyrics and chords – OpenPlanner' : 'OpenPlanner';
 $seoDescription = 'Worship songs, lyrics and chords in Thai, English and Burmese. Transpose song chords in your browser.';
 $seoCanonical = seoBaseUrl() . ($page === 'home' ? '/' : '/' . $page);
 $seoNoindex = !seoIndexable() || $embed || isset($_GET['new']) || isset($_GET['q']);
@@ -43,11 +45,11 @@ if ($page === 'song' && !isset($_GET['new'])) {
         $seoSong = $id ? seoSong(db(), $id) : null;
         if ($seoSong) {
             $seoCanonical .= '?id=' . (int) $seoSong['id'];
-            $seoTitle = seoSongTitle($seoSong) . ' – นมัสการ.ไทย';
+            $seoTitle = seoSongTitle($seoSong) . ' – OpenPlanner';
             $seoDescription = seoSongTitle($seoSong) . ($seoSong['artist'] ? ' — ' . $seoSong['artist'] : '') . '. Lyrics, chords and browser transposition.';
         } else {
             http_response_code(404);
-            $seoTitle = 'Song not found – นมัสการ.ไทย';
+            $seoTitle = 'Song not found – OpenPlanner';
             $seoNoindex = true;
         }
     } catch (Throwable $error) {
@@ -466,7 +468,7 @@ if ($seoNoindex) {
 
         const messages = {
             en: {
-                brand: 'นมัสการ.ไทย', tagline: 'Worship song library', addSong: 'Add song', library: 'Library', libraryAria: 'Song library',
+                brand: 'OpenPlanner', tagline: 'Worship planning', addSong: 'Add song', library: 'Library', libraryAria: 'Song library',
                 allLetters: 'All', advanced: 'Advanced', searchIn: 'Search in', inTitle: 'Titles and artist', inLyrics: 'Lyrics', inCredits: 'Writers and translator', keyLabel: 'Original key', hasLang: 'Has a chart in', reset: 'Reset', anyOption: 'Any', searchPlaceholder: 'Find a song', searchAria: 'Search songs', edit: 'Edit', delete: 'Delete', editTitle: 'Edit song', deleteTitle: 'Delete song',
                 close: 'Close', audio: 'Audio', audioMp3: 'MP3', audioPick: 'Upload an MP3', audioRemove: 'Remove MP3', audioSaveFirst: 'Save the song first, then you can add an MP3.', audioPending: 'An MP3 found on the page will be downloaded to our server when you save.', audioFailed: 'The song was saved, but the MP3 could not be downloaded.', audioUploading: 'Uploading…', audioConfirm: 'Remove this MP3?', fieldTitle: 'Title', addLanguage: '+ Add language', removeLanguage: 'Remove this language', fieldKey: 'Original key', fieldArtist: 'Artist', fieldLyrics: 'Lyrics and chords',
                 lyricsPlaceholder: '[G]Write lyrics with [D]chords in brackets', save: 'Save song', cancel: 'Cancel', editSongHeading: 'Edit song',
@@ -489,7 +491,7 @@ if ($seoNoindex) {
                 infoHeading: 'Song information', listen: 'Listen', downloads: 'Downloads', songNumber: 'Song number', releaseDate: 'Release date', originalKey: 'Original key', artist: 'Artist', writers: 'Writers', translator: 'Translator', commaSeparated: 'Separate names with commas',
             },
             th: {
-                brand: 'นมัสการ.ไทย', tagline: 'คลังเพลงนมัสการ', addSong: 'เพิ่มเพลง', library: 'คลังเพลง', libraryAria: 'คลังเพลง',
+                brand: 'OpenPlanner', tagline: 'วางแผนนมัสการ', addSong: 'เพิ่มเพลง', library: 'คลังเพลง', libraryAria: 'คลังเพลง',
                 allLetters: 'ทั้งหมด', advanced: 'ค้นหาขั้นสูง', searchIn: 'ค้นหาใน', inTitle: 'ชื่อเพลงและศิลปิน', inLyrics: 'เนื้อเพลง', inCredits: 'ผู้แต่งและผู้แปล', keyLabel: 'คีย์ต้นฉบับ', hasLang: 'มีคอร์ดเป็นภาษา', reset: 'รีเซ็ต', anyOption: 'ทั้งหมด', searchPlaceholder: 'ค้นหาเพลง', searchAria: 'ค้นหาเพลง', edit: 'แก้ไข', delete: 'ลบ', editTitle: 'แก้ไขเพลง', deleteTitle: 'ลบเพลง',
                 close: 'ปิด', audio: 'เสียง', audioMp3: 'MP3', audioPick: 'อัปโหลดไฟล์ MP3', audioRemove: 'ลบ MP3', audioSaveFirst: 'บันทึกเพลงก่อน แล้วจึงเพิ่มไฟล์ MP3 ได้', audioPending: 'ไฟล์ MP3 ที่พบในหน้าเว็บจะถูกดาวน์โหลดมาเก็บไว้เมื่อคุณบันทึก', audioFailed: 'บันทึกเพลงแล้ว แต่ดาวน์โหลดไฟล์ MP3 ไม่สำเร็จ', audioUploading: 'กำลังอัปโหลด…', audioConfirm: 'ลบไฟล์ MP3 นี้หรือไม่?', fieldTitle: 'ชื่อเพลง', addLanguage: '+ เพิ่มภาษา', removeLanguage: 'ลบภาษานี้', fieldKey: 'คีย์ต้นฉบับ', fieldArtist: 'ศิลปิน', fieldLyrics: 'เนื้อเพลงและคอร์ด',
                 lyricsPlaceholder: '[G]พิมพ์เนื้อเพลงพร้อม[D]คอร์ดในวงเล็บ', save: 'บันทึกเพลง', cancel: 'ยกเลิก', editSongHeading: 'แก้ไขเพลง',

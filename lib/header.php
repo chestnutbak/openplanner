@@ -15,7 +15,7 @@ function renderHeader(string $active = '', array $options = []): void
     <header class="topbar"><div class="topbar-inner">
         <a class="brand" href="./">
             <span class="brand-mark" aria-hidden="true">♪</span>
-            <span class="brand-text"><span class="brand-title">นมัสการ.ไทย</span><?php if ($note): ?><span class="brand-note" data-wl-nav="tagline">Worship song library</span><?php endif; ?></span>
+            <span class="brand-text"><span class="brand-title">OpenPlanner</span><?php if ($note): ?><span class="brand-note" data-wl-nav="tagline">Worship planning</span><?php endif; ?></span>
         </a>
         <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topTools" aria-label="Account and language">
             <span class="menu-avatar" id="menuAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></svg></span>
@@ -41,7 +41,7 @@ function renderFooter(bool $bar = true): void
     if ($bar) {
         ?>
         <footer class="footer-bar"><div class="footer-inner">
-            <span>นมัสการ.ไทย</span>
+            <span>OpenPlanner</span>
             <nav class="policy-links" aria-label="Help and policies">
                 <a href="policies.php?page=privacy" data-wl-nav="privacy">Privacy</a>
                 <a href="policies.php?page=terms" data-wl-nav="terms">Terms</a>

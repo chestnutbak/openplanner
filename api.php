@@ -39,13 +39,13 @@ function attachVersionInfo(PDO $db, array $rows, array $langs, string $uiLang = 
     return $rows;
 }
 
-// Public library reads are identical for every visitor, so let nginx/browsers reuse them briefly and answer repeat requests with 304.
-function respondPublic(array $data, int $maxAge): never
+// Library reads require sign-in; responses are identical for every member, so browsers may privately cache them briefly and answer repeats with 304.
+function respondCached(array $data, int $maxAge): never
 {
     $body = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $etag = '"' . md5($body) . '"';
     header('Content-Type: application/json; charset=utf-8');
-    header("Cache-Control: public, max-age=$maxAge, stale-while-revalidate=120");
+    header("Cache-Control: private, max-age=$maxAge, stale-while-revalidate=120");
     header('ETag: ' . $etag);
     if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {
         http_response_code(304);
@@ -57,6 +57,8 @@ function respondPublic(array $data, int $maxAge): never
 
 try {
     $db = db();
+    requireUser();
+    session_write_close();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $wantedLangs = normalizeLangList($_GET['langs'] ?? ($_GET['lang'] ?? ''));
     $uiLang = validLang((string) ($_GET['ui'] ?? '')) ? (string) $_GET['ui'] : '';
@@ -82,7 +84,7 @@ try {
             $song['lyric_line_groups'] = $lineGroups;
             $song['files'] = [];
             $song['audio'] = [];
-            respondPublic(['song' => $song], 10);
+            respondCached(['song' => $song], 10);
         }
 
         // Lists never include lyrics; a song is fetched by id when opened. Titles sort in the user's first language.
@@ -95,7 +97,7 @@ try {
             $limit = max(1, min(50, (int) $_GET['recent']));
             $statement = $db->prepare("SELECT $columns $from ORDER BY s.created_at DESC, s.id DESC LIMIT $limit");
             $statement->execute(['first' => $first, 'second' => $second]);
-            respondPublic(['songs' => attachVersionInfo($db, $statement->fetchAll(), $wantedLangs, $uiLang), 'total' => $total], 20);
+            respondCached(['songs' => attachVersionInfo($db, $statement->fetchAll(), $wantedLangs, $uiLang), 'total' => $total], 20);
         }
 
         $query = trim((string) ($_GET['q'] ?? ''));
@@ -192,7 +194,7 @@ try {
         if ($letters !== null) {
             $out['letters'] = $letters;
         }
-        respondPublic($out, 20);
+        respondCached($out, 20);
     }
 
     header('Allow: GET');

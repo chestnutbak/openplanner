@@ -183,6 +183,18 @@ function requireUser(): array
     return $user;
 }
 
+// HTML pages are for signed-in members only; anonymous visitors land on the sign-in page.
+function requirePageUser(): array
+{
+    $user = currentUser();
+    if (!$user) {
+        header('Cache-Control: no-store');
+        header('Location: login', true, 302);
+        exit;
+    }
+    return $user;
+}
+
 function requireEditor(): array
 {
     $user = requireUser();

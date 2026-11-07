@@ -7,7 +7,7 @@ require __DIR__ . '/lib/totp.php';
 require __DIR__ . '/lib/migrations.php';
 require_once __DIR__ . '/lib/languages.php';
 
-const ISSUER = 'นมัสการ.ไทย';
+const ISSUER = 'OpenPlanner';
 
 function userRow(string $username): ?array
 {

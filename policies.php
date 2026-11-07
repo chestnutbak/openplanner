@@ -85,7 +85,7 @@ $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title><?= $escape($title) ?> – นมัสการ.ไทย</title>
+    <title><?= $escape($title) ?> – OpenPlanner</title>
     <link rel="stylesheet" href="assets/header.css">
     <style>
         * { box-sizing: border-box; }
@@ -136,7 +136,7 @@ $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
         const language = WL.ui === 'th' ? 'th' : 'en';
         for (const panel of document.querySelectorAll('[data-policy-lang]')) {
             panel.hidden = panel.dataset.policyLang !== language;
-            if (!panel.hidden) document.title = `${panel.querySelector('h1').textContent} – นมัสการ.ไทย`;
+            if (!panel.hidden) document.title = `${panel.querySelector('h1').textContent} – OpenPlanner`;
         }
         document.documentElement.lang = language;
     }

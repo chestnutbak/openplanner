@@ -7,18 +7,20 @@ async function get(path, status = 200) {
     assert.equal(response.status, status, `${path} status`);
     return response;
 }
+// Every application page is members-only; anonymous visitors are sent to the sign-in page.
+async function privatePage(path) {
+    const response = await fetch(base + path, { signal: AbortSignal.timeout(20000), redirect: 'manual' });
+    assert.equal(response.status, 302, `${path} redirects anonymous visitors`);
+    assert.match(response.headers.get('location') || '', /login$/, `${path} redirects to the sign-in page`);
+}
 (async () => {
-    await (await get('/')).arrayBuffer();
-    await (await get('/songs.php')).arrayBuffer();
-    const team = await (await get('/team.php')).text();
-    assert.ok(!team.includes('&mode=play'), 'Services list does not offer a direct Play mode shortcut');
-    assert.ok(team.includes("t('planSongs')"), 'Services retain the song plan entry point');
-    const plan = await (await get('/plan.php')).text();
-    assert.ok(plan.includes("text: `▶ ${t('play')}`") && plan.includes('onclick: () => showPlay('), 'Play mode remains available inside the song plan');
-    for (const page of ['admin.php']) {
-        const html = await (await get(`/${page}`)).text();
-        assert.ok(html.includes('href="assets/admin-buttons.css"'), `${page} shares admin button styles`);
+    for (const page of ['/', '/index.php', '/songs.php', '/song.php?id=1', '/team.php', '/plan.php', '/admin.php']) {
+        await privatePage(page);
     }
+    const login = await (await get('/login.php')).text();
+    assert.ok(login.includes("brand: 'OpenPlanner'"), 'Sign-in page carries the OpenPlanner brand');
+    const signup = await (await get('/signup.php')).text();
+    assert.ok(signup.includes("brand: 'OpenPlanner'"), 'Signup stays public with the OpenPlanner brand');
     const buttons = await (await get('/assets/admin-buttons.css')).text();
     assert.ok(buttons.includes('main .button-primary') && buttons.includes('main .button-danger'), 'Shared admin button variants are served');
     for (const policy of ['privacy', 'terms', 'storage', 'copyright']) {
@@ -34,32 +36,10 @@ async function get(path, status = 200) {
         }
     }
     await (await get('/policies.php?page=missing', 404)).arrayBuffer();
-    const list = await (await get('/api.php?limit=1')).json();
-    assert.ok(Array.isArray(list.songs));
-    if (list.songs.length) {
-        const id = list.songs[0].id;
-        const song = await (await get(`/api.php?id=${id}`)).json();
-        assert.equal(Number(song.song.id), Number(id));
-        assert.ok(Array.isArray(song.song.lyric_line_groups), 'Chart API identifies logical lyric lines for spacing');
-        const html = await (await get(`/song.php?id=${id}`)).text();
-        assert.ok(html.includes('family=Sarabun:wght@400;600;700'), 'Song display loads readable Thai typography');
-        assert.match(html, /\.lyrics\s*\{[^}]*font-family:\s*"Open Sans", "Sarabun", "Noto Sans Thai", "Noto Sans Myanmar"/, 'Thai song text prefers Sarabun without replacing English or Burmese fonts');
-        assert.ok(html.includes('id="serverSong"'), 'Server-rendered song');
-        assert.ok(html.includes('MusicComposition'), 'Structured data');
-        assert.ok(!html.includes('assets/musician.js'), 'Removed chord-style module is not loaded');
-        assert.ok(!html.includes('favouritesLink'), 'Removed favourites navigation is absent');
-        assert.ok(html.includes('id="songPlay"') && html.includes('id="exitSongPlay"'), 'Public song includes Play mode and exit controls');
-        assert.match(html, /class="toolbar-actions song-toolbar-actions">[\s\S]*?id="songPlay"[\s\S]*?id="toolbarActions"/, 'Play mode shares the right-hand editor action group');
-        assert.ok(html.includes('assets/song-layout.js'), 'Song charts load adaptive column measurement');
-        assert.ok(html.includes("zoomSelect.id = 'textZoom'") && html.includes('[75, 100, 125, 150, 175, 200]'), 'Song charts offer text zoom presets');
-        assert.ok(html.includes("chordSwitch.setAttribute('role', 'switch')") && html.includes('chordSwitch.checked = !chordsHidden'), 'Chord visibility uses a labelled switch with on meaning visible');
-        assert.ok(!html.includes("buttons.className = 'transpose-controls'"), 'Key changes no longer use step or reset buttons');
-        const embed = await (await get(`/song.php?id=${id}&embed=1&play=1`)).text();
-        assert.ok(!embed.includes('id="songPlay"'), 'Service embeds do not offer nested song Play mode');
-        assert.ok(embed.includes('assets/song-layout.js'), 'Service embeds use the same adaptive column layout');
-        assert.ok(embed.includes("zoomSelect.id = 'textZoom'"), 'Service embeds offer text zoom');
-    }
-    await (await get('/song.php?id=999999999', 404)).arrayBuffer();
+    await (await get('/api.php?limit=1', 401)).arrayBuffer();
+    await (await get('/api.php?id=1', 401)).arrayBuffer();
     await (await get('/osd_import.php?action=search&q=grace', 401)).arrayBuffer();
+    const robots = await (await get('/robots.php')).text();
+    assert.ok(robots.includes('Disallow: /'), 'Crawlers are disallowed everywhere');
     console.log('Anonymous HTTP regression checks passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

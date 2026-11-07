@@ -47,8 +47,8 @@ self.addEventListener('push', (event) => {
             const response = await fetch('push.php?action=inbox', { credentials: 'same-origin' });
             if (response.ok) items = (await response.json()).items || [];
         } catch (error) { /* offline: fall through to the generic notice */ }
-        if (!items.length) items = [{ id: 0, text: 'นมัสการ.ไทย', url: 'team' }];
-        await Promise.all(items.map((item) => self.registration.showNotification(item.organization ? `${item.organization} · นมัสการ.ไทย` : 'นมัสการ.ไทย', {
+        if (!items.length) items = [{ id: 0, text: 'OpenPlanner', url: 'team' }];
+        await Promise.all(items.map((item) => self.registration.showNotification(item.organization ? `${item.organization} · OpenPlanner` : 'OpenPlanner', {
             body: item.text, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', tag: item.id ? 'n' + item.id : 'wl', data: { url: item.url },
         })));
     })());
