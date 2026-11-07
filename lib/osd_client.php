@@ -133,7 +133,11 @@ function osdImportSong(PDO $db, int $sourceId, ?int $userId): array
 function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string $origin): array
 {
     $clean = osdCleanSong($song);
-    $db->beginTransaction();
+    // Join a caller-managed transaction when one is open (for example test fixtures).
+    $ownsTransaction = !$db->inTransaction();
+    if ($ownsTransaction) {
+        $db->beginTransaction();
+    }
     try {
         $find = $db->prepare('SELECT id FROM songs WHERE source_origin = ? AND source_song_id = ? FOR UPDATE');
         $find->execute([$origin, $sourceId]);
@@ -148,9 +152,11 @@ function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string 
             $localId = (int) $db->lastInsertId();
         }
         saveVersions($db, $localId, $clean['versions']);
-        $db->commit();
+        if ($ownsTransaction) {
+            $db->commit();
+        }
     } catch (Throwable $error) {
-        if ($db->inTransaction()) {
+        if ($ownsTransaction && $db->inTransaction()) {
             $db->rollBack();
         }
         throw $error;
