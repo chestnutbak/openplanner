@@ -10,9 +10,14 @@ try {
     $db = db();
     $user = requireUser();
     session_write_close();
-    $allowed = $db->prepare("SELECT COUNT(*) FROM org_members WHERE user_id = ? AND level IN ('scheduler', 'admin', 'owner')");
-    $allowed->execute([$user['id']]);
-    if ((int) $allowed->fetchColumn() === 0) {
+    // Site admins and editors manage the shared library; organization schedulers and above may also import.
+    $allowed = in_array($user['role'], ['admin', 'editor'], true);
+    if (!$allowed) {
+        $member = $db->prepare("SELECT COUNT(*) FROM org_members WHERE user_id = ? AND level IN ('scheduler', 'admin', 'owner')");
+        $member->execute([$user['id']]);
+        $allowed = (int) $member->fetchColumn() > 0;
+    }
+    if (!$allowed) {
         fail('forbidden', 'You do not have permission to do that.', 403);
     }
 

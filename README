@@ -1,5 +1,5 @@
 > **openplanner** — the planner half of the former Songbook monolith: organizations, people, teams, scheduling, service plans and notifications.
-> It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`; configure `osd.base_url`/`OSD_BASE_URL`, optional `osd.token`/`OSD_TOKEN`) into a read-only local cache used by plan Play.
+> It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`) into a read-only local cache used by plan Play; the songs page's floating **+** opens the same search/import dialog. The source base URL is set in Admin → System, overriding `osd.base_url`/`OSD_BASE_URL`; an optional `osd.token`/`OSD_TOKEN` stays in config. Home and song pages only show already-imported songs.
 > Song editing, imports, audio, storage, history and support live in opensongdatabase. Parts of this file written for the combined app describing them no longer apply. See `docs/SPLIT.md`.
 
 OpenPlanner

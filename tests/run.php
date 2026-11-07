@@ -56,5 +56,11 @@ foreach (['', 'http://songs.example.org', 'https://user@songs.example.org', 'htt
 }
 putenv('OSD_BASE_URL=https://songs.example.org/');
 check(osdBaseUrl() === 'https://songs.example.org', 'Source URL normalized');
+check(osdCleanBaseUrl('https://songs.example.org/') === 'https://songs.example.org', 'Admin source URL normalized');
+check(osdCleanBaseUrl('') === '', 'Empty admin source URL turns importing off');
+foreach (['http://songs.example.org', 'https://user@songs.example.org', 'https://songs.example.org/?x=1', "https://songs.example.org/\nbad", ['bad'], str_repeat('a', 1001)] as $url) {
+    try { osdCleanBaseUrl($url); throw new RuntimeException('Invalid admin source URL accepted'); }
+    catch (InvalidArgumentException $error) { check(true, 'Invalid admin source URL rejected'); }
+}
 check(count(splitSqlStatements('SELECT 1; SELECT 2;')) === 2, 'Migration statements split');
 echo "PHP regression checks passed\n";

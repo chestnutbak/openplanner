@@ -52,6 +52,16 @@ async function login(username) {
     const orgIds = [];
     try {
         await viewer('/osd_import.php?action=search&q=grace', 'GET', undefined, 403);
+        // Site admins may import without organization membership; an unconfigured source reports unavailable.
+        await admin('/osd_import.php?action=search&q=grace', 'GET', undefined, 502);
+        const osdStatus = await admin('/auth.php?action=osd_status', 'POST', {});
+        assert.equal(osdStatus.source, 'config', 'Source URL follows server configuration by default');
+        await admin('/auth.php?action=osd_save', 'POST', { base_url: 'http://songs.example.org' }, 422);
+        const osdSaved = await admin('/auth.php?action=osd_save', 'POST', { base_url: 'https://songs.example.org/' });
+        assert.ok(osdSaved.source === 'admin' && osdSaved.base_url === 'https://songs.example.org', 'Administrators can override the source URL');
+        const osdRestored = await admin('/auth.php?action=osd_save', 'POST', { use_config: true });
+        assert.equal(osdRestored.source, 'config', 'Removing the override returns to server configuration');
+        await viewer('/auth.php?action=osd_status', 'POST', {}, 403);
         await viewer('/api.php', 'POST', {}, 405);
         const viewerMe = (await viewer('/auth.php?action=me')).user;
         await viewer('/org.php?action=org_create_self', 'POST', { name: 'No CSRF' }, 403, false);

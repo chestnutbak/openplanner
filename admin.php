@@ -121,6 +121,9 @@
             alerts: 'Operational alerts', alertsHelp: 'Failures from imports, background jobs, exports and server requests. Repeated failures reopen acknowledged alerts. Only safe codes and numeric references are shown; check private server logs for details. Records expire after 30 days.',
             acknowledge: 'Acknowledge', refreshAlerts: 'Refresh alerts', noAlerts: 'No recent operational failures.',
             occurrences: 'Occurrences', lastSeen: 'Last seen (server time)', reference: 'Reference', acknowledged: 'Acknowledged',
+            osd: 'Song database source', osdUrl: 'Source base URL',
+            osdHelp: 'Songs are imported from this opensongdatabase deployment, e.g. https://worship.in.th. The value saved here overrides the config.local.php / OSD_BASE_URL server setting. Leave empty and save to turn importing off.',
+            osdSave: 'Save source', osdReset: 'Use server settings', osdSaved: 'Source saved.', osdConfig: 'Using server configuration', osdAdmin: 'Using administrator override', osdOff: 'No source URL: importing is turned off.',
         });
         Object.assign(messages.th, {
             cdn: 'การส่งไฟล์ผ่าน CDN', cdnUrl: 'URL หลักสาธารณะของ CDN', cdnHelp: 'ใช้เฉพาะไฟล์ดาวน์โหลดและ MP3 ที่เก็บบน S3 ใส่ HTTPS ของ pull zone หรือโดเมน CDN (เพิ่มเส้นทางนำหน้าได้) ต้นทาง CDN ต้องเข้าถึงไฟล์ด้วยคีย์เดียวกับ bucket เว้นว่างแล้วบันทึกเพื่อส่งไฟล์ผ่านเว็บไซต์ ไม่ได้ตั้งค่าที่เก็บไฟล์ ย้ายไฟล์ หรือเชื่อม Bunny Storage โดยตรง ข้อมูลลับยังอยู่บนเซิร์ฟเวอร์ แคชการเปลี่ยนเส้นทางอาจใช้เวลาถึง 5 นาที',
@@ -133,6 +136,9 @@
             alerts: 'การแจ้งเตือนระบบ', alertsHelp: 'ข้อผิดพลาดการนำเข้า งานเบื้องหลัง การส่งออก และคำขอเซิร์ฟเวอร์ ข้อผิดพลาดใหม่จะเปิดรายการที่รับทราบแล้วอีกครั้ง แสดงเฉพาะรหัสและหมายเลขอ้างอิง ดูรายละเอียดในบันทึกเซิร์ฟเวอร์ส่วนตัว เก็บข้อมูล 30 วัน',
             acknowledge: 'รับทราบ', refreshAlerts: 'รีเฟรชการแจ้งเตือน', noAlerts: 'ไม่มีข้อผิดพลาดระบบล่าสุด',
             occurrences: 'จำนวนครั้ง', lastSeen: 'พบล่าสุด (เวลาเซิร์ฟเวอร์)', reference: 'อ้างอิง', acknowledged: 'รับทราบแล้ว',
+            osd: 'แหล่งฐานข้อมูลเพลง', osdUrl: 'URL หลักของแหล่งเพลง',
+            osdHelp: 'นำเข้าเพลงจาก opensongdatabase ที่ระบุ เช่น https://worship.in.th ค่าที่บันทึกที่นี่จะแทนที่การตั้งค่า config.local.php / OSD_BASE_URL บนเซิร์ฟเวอร์ เว้นว่างแล้วบันทึกเพื่อปิดการนำเข้า',
+            osdSave: 'บันทึกแหล่งเพลง', osdReset: 'ใช้การตั้งค่าเซิร์ฟเวอร์', osdSaved: 'บันทึกแหล่งเพลงแล้ว', osdConfig: 'ใช้การตั้งค่าเซิร์ฟเวอร์', osdAdmin: 'ใช้ค่าที่ผู้ดูแลกำหนด', osdOff: 'ไม่มี URL แหล่งเพลง: ปิดการนำเข้า',
         });
         const adminTabs = ['users', 'orgs', 'system'];
         let tab = adminTabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'users';
@@ -246,7 +252,29 @@
 
 
         function systemView() {
-            return h('div', {}, alertsCard(), migrationsCard());
+            return h('div', {}, osdCard(), alertsCard(), migrationsCard());
+        }
+
+        function osdCard() {
+            const box = h('p', { class: 'message', role: 'alert' });
+            const status = h('p', { class: 'muted', text: t('loading') });
+            const input = h('input', { id: 'osdUrl', type: 'url', placeholder: 'https://worship.in.th', autocomplete: 'off' });
+            const show = (data) => {
+                input.value = data.base_url;
+                status.textContent = `${t(data.source === 'admin' ? 'osdAdmin' : 'osdConfig')}. ${data.base_url || t('osdOff')}`;
+            };
+            const update = async (button, body) => {
+                button.disabled = true; box.textContent = '';
+                try { show(await call('osd_save', body)); showMessage(box, t('osdSaved'), 'success'); }
+                catch (error) { showMessage(box, error.message); }
+                finally { button.disabled = false; }
+            };
+            const save = h('button', { class: 'button button-primary', type: 'button', text: t('osdSave'), onclick: (event) => update(event.target, { base_url: input.value.trim() }) });
+            const reset = h('button', { class: 'button', type: 'button', text: t('osdReset'), onclick: (event) => update(event.target, { use_config: true }) });
+            call('osd_status', {}).then(show).catch((error) => showMessage(box, error.message));
+            return h('section', { class: 'card stack' }, h('h2', { text: t('osd') }), h('p', { class: 'muted', text: t('osdHelp') }),
+                h('div', { class: 'field' }, h('label', { for: 'osdUrl', text: t('osdUrl') }), input),
+                h('div', { class: 'row' }, save, reset), status, box);
         }
 
         function alertsCard() {

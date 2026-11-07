@@ -300,6 +300,10 @@ if ($seoNoindex) {
         .inline-row { display: flex; flex-wrap: wrap; gap: 8px; }
         .inline-row input { flex: 1 1 220px; min-width: 0; }
         .inline-row input[type="file"] { height: auto; padding: 6px 9px; }
+        .osd-results { max-height: 320px; overflow-y: auto; }
+        .osd-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+        .osd-row:last-child { border-bottom: 0; }
+        .osd-row .grow { display: grid; min-width: 0; flex: 1; }
         .draft-note { margin: 0; padding: 10px 20px; background: #fff7e0; font-size: 13px; }
         .draft-note:empty { display: none; }
         .hidden { display: none !important; }
@@ -331,18 +335,15 @@ if ($seoNoindex) {
 </head>
 <body>
     <?php renderHeader($page === 'songs' ? 'songs' : '', ['note' => true, 'content' => true]); ?>
-    <button type="button" class="fab hidden" id="addSong" aria-label="Add song" title="Add song"></button>
+    <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"></button>
     <dialog id="addDialog" aria-labelledby="addDialogTitle">
-        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="addChooseTitle">Add a song</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close">×</button></div>
+        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close">×</button></div>
         <div class="song-form">
-            <button type="button" class="add-option" id="addManual"><strong data-i18n="addManual">Write it manually</strong><span data-i18n="addManualHint">Type or paste the lyrics and chords yourself.</span></button>
-            <h3 class="add-heading" data-i18n="addImportHeading">Import automatically</h3>
-            <form class="field" id="importUrlForm"><label for="importUrl" data-i18n="importUrlLabel">Link to a song page or PDF</label>
-                <div class="inline-row"><input id="importUrl" type="url" placeholder="https://…" autocomplete="off"><button type="submit" class="button button-primary" data-i18n="importUrlBtn">Import from link</button></div></form>
-            <form class="field" id="importFileForm"><label for="importFile" data-i18n="importFileLabel">Or upload a PDF, text or ChordPro file</label>
-                <div class="inline-row"><input id="importFile" type="file" accept=".pdf,.txt,.pro,.cho,.chordpro,.crd,.html,.htm,application/pdf,text/*"><button type="submit" class="button button-primary" data-i18n="importFileBtn">Import file</button></div></form>
+            <form class="field" id="osdSearchForm"><label for="osdSearch" data-i18n="importOsdLabel">Search by title or artist</label>
+                <div class="inline-row"><input id="osdSearch" type="search" autocomplete="off"><button type="submit" class="button button-primary" data-i18n="importOsdSearch">Search</button></div></form>
+            <div class="osd-results" id="osdResults"></div>
             <p class="muted" id="importStatus" role="status" aria-live="polite"></p>
-            <p class="muted" data-i18n="importHint">You can review and edit everything before saving.</p>
+            <p class="muted" data-i18n="importOsdHint">Songs are copied into the local library, so plans keep working if the source is offline.</p>
         </div>
     </dialog>
     <main class="page">
@@ -468,7 +469,10 @@ if ($seoNoindex) {
 
         const messages = {
             en: {
-                brand: 'OpenPlanner', tagline: 'Worship planning', addSong: 'Add song', library: 'Library', libraryAria: 'Song library',
+                brand: 'OpenPlanner', tagline: 'Worship planning', addSong: 'Import songs', library: 'Library', libraryAria: 'Song library',
+                importOsdTitle: 'Import from the song database', importOsdLabel: 'Search by title or artist', importOsdSearch: 'Search', osdSearching: 'Searching…',
+                importOsdHint: 'Songs are copied into the local library, so plans keep working if the source is offline.',
+                osdImport: 'Import', osdInLibrary: 'In library', osdImported: 'Imported',
                 allLetters: 'All', advanced: 'Advanced', searchIn: 'Search in', inTitle: 'Titles and artist', inLyrics: 'Lyrics', inCredits: 'Writers and translator', keyLabel: 'Original key', hasLang: 'Has a chart in', reset: 'Reset', anyOption: 'Any', searchPlaceholder: 'Find a song', searchAria: 'Search songs', edit: 'Edit', delete: 'Delete', editTitle: 'Edit song', deleteTitle: 'Delete song',
                 close: 'Close', audio: 'Audio', audioMp3: 'MP3', audioPick: 'Upload an MP3', audioRemove: 'Remove MP3', audioSaveFirst: 'Save the song first, then you can add an MP3.', audioPending: 'An MP3 found on the page will be downloaded to our server when you save.', audioFailed: 'The song was saved, but the MP3 could not be downloaded.', audioUploading: 'Uploading…', audioConfirm: 'Remove this MP3?', fieldTitle: 'Title', addLanguage: '+ Add language', removeLanguage: 'Remove this language', fieldKey: 'Original key', fieldArtist: 'Artist', fieldLyrics: 'Lyrics and chords',
                 lyricsPlaceholder: '[G]Write lyrics with [D]chords in brackets', save: 'Save song', cancel: 'Cancel', editSongHeading: 'Edit song',
@@ -491,7 +495,10 @@ if ($seoNoindex) {
                 infoHeading: 'Song information', listen: 'Listen', downloads: 'Downloads', songNumber: 'Song number', releaseDate: 'Release date', originalKey: 'Original key', artist: 'Artist', writers: 'Writers', translator: 'Translator', commaSeparated: 'Separate names with commas',
             },
             th: {
-                brand: 'OpenPlanner', tagline: 'วางแผนนมัสการ', addSong: 'เพิ่มเพลง', library: 'คลังเพลง', libraryAria: 'คลังเพลง',
+                brand: 'OpenPlanner', tagline: 'วางแผนนมัสการ', addSong: 'นำเข้าเพลง', library: 'คลังเพลง', libraryAria: 'คลังเพลง',
+                importOsdTitle: 'นำเข้าจากฐานข้อมูลเพลง', importOsdLabel: 'ค้นหาจากชื่อเพลงหรือศิลปิน', importOsdSearch: 'ค้นหา', osdSearching: 'กำลังค้นหา…',
+                importOsdHint: 'เพลงจะถูกคัดลอกเข้าคลังเพลงในระบบ แผนนมัสการจึงใช้งานได้แม้แหล่งที่มาออฟไลน์',
+                osdImport: 'นำเข้า', osdInLibrary: 'อยู่ในคลังแล้ว', osdImported: 'นำเข้าแล้ว',
                 allLetters: 'ทั้งหมด', advanced: 'ค้นหาขั้นสูง', searchIn: 'ค้นหาใน', inTitle: 'ชื่อเพลงและศิลปิน', inLyrics: 'เนื้อเพลง', inCredits: 'ผู้แต่งและผู้แปล', keyLabel: 'คีย์ต้นฉบับ', hasLang: 'มีคอร์ดเป็นภาษา', reset: 'รีเซ็ต', anyOption: 'ทั้งหมด', searchPlaceholder: 'ค้นหาเพลง', searchAria: 'ค้นหาเพลง', edit: 'แก้ไข', delete: 'ลบ', editTitle: 'แก้ไขเพลง', deleteTitle: 'ลบเพลง',
                 close: 'ปิด', audio: 'เสียง', audioMp3: 'MP3', audioPick: 'อัปโหลดไฟล์ MP3', audioRemove: 'ลบ MP3', audioSaveFirst: 'บันทึกเพลงก่อน แล้วจึงเพิ่มไฟล์ MP3 ได้', audioPending: 'ไฟล์ MP3 ที่พบในหน้าเว็บจะถูกดาวน์โหลดมาเก็บไว้เมื่อคุณบันทึก', audioFailed: 'บันทึกเพลงแล้ว แต่ดาวน์โหลดไฟล์ MP3 ไม่สำเร็จ', audioUploading: 'กำลังอัปโหลด…', audioConfirm: 'ลบไฟล์ MP3 นี้หรือไม่?', fieldTitle: 'ชื่อเพลง', addLanguage: '+ เพิ่มภาษา', removeLanguage: 'ลบภาษานี้', fieldKey: 'คีย์ต้นฉบับ', fieldArtist: 'ศิลปิน', fieldLyrics: 'เนื้อเพลงและคอร์ด',
                 lyricsPlaceholder: '[G]พิมพ์เนื้อเพลงพร้อม[D]คอร์ดในวงเล็บ', save: 'บันทึกเพลง', cancel: 'ยกเลิก', editSongHeading: 'แก้ไขเพลง',
@@ -1798,55 +1805,77 @@ if ($seoNoindex) {
 
         const addDialog = document.getElementById('addDialog');
         const importStatus = document.getElementById('importStatus');
-        const goToDraft = (draft, note) => {
-            addDialog.close();
-            if (PAGE === 'song') {
-                openEditor(draft, note);
-            } else {
-                try { sessionStorage.setItem('songDraft', JSON.stringify({ draft, note })); } catch (error) {}
-                location.href = 'song?new=1';
-            }
-        };
-        async function runImport(init) {
-            importStatus.textContent = t('importing');
-            for (const button of addDialog.querySelectorAll('button')) button.disabled = true;
-            try {
-                const response = await fetch('import_song.php', { method: 'POST', credentials: 'same-origin', ...init, headers: { 'X-CSRF-Token': auth.csrf, ...(init.headers || {}) } });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.error || t('networkError'));
-                const notes = [t(result.method === 'ai' ? 'importedAi' : 'importedNote')];
-                for (const warning of result.warnings || []) {
-                    if (warning === 'duplicate') notes.push(t('warnDuplicate', result.duplicate?.title || ''));
-                    else notes.push(t(`warn${warning[0].toUpperCase()}${warning.slice(1)}`));
-                }
-                importStatus.textContent = '';
-                goToDraft(result.draft, notes.join(' '));
-            } catch (error) {
-                importStatus.textContent = error.message || t('networkError');
-            } finally {
-                for (const button of addDialog.querySelectorAll('button')) button.disabled = false;
-            }
+        const osdResults = document.getElementById('osdResults');
+        const osdSearchInput = document.getElementById('osdSearch');
+        async function osdCall(url, init = {}) {
+            const response = await fetch(url, { credentials: 'same-origin', ...init, headers: { 'X-CSRF-Token': auth.csrf, ...(init.headers || {}) } });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || t('networkError'));
+            return result;
         }
-        document.getElementById('addSong').addEventListener('click', () => { importStatus.textContent = ''; addDialog.showModal(); });
+        function osdLibraryLink(id, label) {
+            const link = document.createElement('a');
+            link.className = 'button small';
+            link.href = `song?id=${encodeURIComponent(id)}`;
+            link.textContent = label;
+            return link;
+        }
+        // Each result from the source is importable; songs already copied in link to the local library instead.
+        function osdRow(song) {
+            const row = document.createElement('div');
+            row.className = 'osd-row';
+            const info = document.createElement('div');
+            info.className = 'grow';
+            const name = document.createElement('strong');
+            name.textContent = song.title;
+            const meta = document.createElement('span');
+            meta.className = 'muted';
+            meta.textContent = [song.artist, song.original_key].filter(Boolean).join(' · ');
+            info.append(name, meta);
+            let action;
+            if (song.local_id) {
+                action = osdLibraryLink(song.local_id, t('osdInLibrary'));
+            } else {
+                action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'button small button-primary';
+                action.textContent = t('osdImport');
+                action.addEventListener('click', async () => {
+                    action.disabled = true;
+                    importStatus.textContent = '';
+                    try {
+                        const result = await osdCall('osd_import.php?action=import', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ source_song_id: song.source_song_id }),
+                        });
+                        action.replaceWith(osdLibraryLink(result.song.id, t('osdImported')));
+                        if (PAGE !== 'song') loadSongs();
+                    } catch (error) {
+                        importStatus.textContent = errorText(error.message);
+                        action.disabled = false;
+                    }
+                });
+            }
+            row.append(info, action);
+            return row;
+        }
+        document.getElementById('osdSearchForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const query = osdSearchInput.value.trim();
+            if (!query) return;
+            importStatus.textContent = t('osdSearching');
+            osdResults.replaceChildren();
+            try {
+                const { songs } = await osdCall(`osd_import.php?action=search&q=${encodeURIComponent(query)}`);
+                if (osdSearchInput.value.trim() !== query) return;
+                importStatus.textContent = songs.length ? '' : t('noMatches');
+                osdResults.replaceChildren(...songs.map(osdRow));
+            } catch (error) {
+                importStatus.textContent = errorText(error.message);
+            }
+        });
+        document.getElementById('addSong').addEventListener('click', () => { importStatus.textContent = ''; addDialog.showModal(); osdSearchInput.focus(); });
         document.getElementById('closeAdd').addEventListener('click', () => addDialog.close());
-        document.getElementById('addManual').addEventListener('click', () => {
-            addDialog.close();
-            if (PAGE === 'song') openEditor(); else location.href = 'song?new=1';
-        });
-        document.getElementById('importUrlForm').addEventListener('submit', (event) => {
-            event.preventDefault();
-            const url = document.getElementById('importUrl').value.trim();
-            if (!url) { importStatus.textContent = t('importNeedInput'); return; }
-            runImport({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
-        });
-        document.getElementById('importFileForm').addEventListener('submit', (event) => {
-            event.preventDefault();
-            const file = document.getElementById('importFile').files[0];
-            if (!file) { importStatus.textContent = t('importNeedInput'); return; }
-            const body = new FormData();
-            body.append('file', file);
-            runImport({ body });
-        });
 
         applyStaticText();
         const authReady = loadAuth().then(() => { applyStaticText(); renderPage(); });
