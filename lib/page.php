@@ -301,9 +301,12 @@ if ($seoNoindex) {
         .inline-row input { flex: 1 1 220px; min-width: 0; }
         .inline-row input[type="file"] { height: auto; padding: 6px 9px; }
         .osd-results { max-height: 320px; overflow-y: auto; }
-        .osd-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-        .osd-row:last-child { border-bottom: 0; }
+        .osd-item { border-bottom: 1px solid var(--line); }
+        .osd-item:last-child { border-bottom: 0; }
+        .osd-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
         .osd-row .grow { display: grid; min-width: 0; flex: 1; }
+        .osd-preview { display: grid; gap: 4px; padding: 0 0 10px; }
+        .osd-preview-chart { max-height: 240px; margin: 0; padding: 10px; border-radius: 5px; background: var(--soft, #f4f4f6); font: 13px/1.6 "Open Sans", "Sarabun", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; }
         .draft-note { margin: 0; padding: 10px 20px; background: #fff7e0; font-size: 13px; }
         .draft-note:empty { display: none; }
         .hidden { display: none !important; }
@@ -472,7 +475,7 @@ if ($seoNoindex) {
                 brand: 'OpenPlanner', tagline: 'Worship planning', addSong: 'Import songs', library: 'Library', libraryAria: 'Song library',
                 importOsdTitle: 'Import from the song database', importOsdLabel: 'Search by title or artist', importOsdSearch: 'Search', osdSearching: 'Searching…',
                 importOsdHint: 'Songs are copied into the local library, so plans keep working if the source is offline.',
-                osdImport: 'Import', osdInLibrary: 'In library', osdImported: 'Imported',
+                osdImport: 'Import', osdInLibrary: 'In library', osdImported: 'Imported', osdPreview: 'Preview', osdPreviewLoading: 'Loading preview…',
                 allLetters: 'All', advanced: 'Advanced', searchIn: 'Search in', inTitle: 'Titles and artist', inLyrics: 'Lyrics', inCredits: 'Writers and translator', keyLabel: 'Original key', hasLang: 'Has a chart in', reset: 'Reset', anyOption: 'Any', searchPlaceholder: 'Find a song', searchAria: 'Search songs', edit: 'Edit', delete: 'Delete', editTitle: 'Edit song', deleteTitle: 'Delete song',
                 close: 'Close', audio: 'Audio', audioMp3: 'MP3', audioPick: 'Upload an MP3', audioRemove: 'Remove MP3', audioSaveFirst: 'Save the song first, then you can add an MP3.', audioPending: 'An MP3 found on the page will be downloaded to our server when you save.', audioFailed: 'The song was saved, but the MP3 could not be downloaded.', audioUploading: 'Uploading…', audioConfirm: 'Remove this MP3?', fieldTitle: 'Title', addLanguage: '+ Add language', removeLanguage: 'Remove this language', fieldKey: 'Original key', fieldArtist: 'Artist', fieldLyrics: 'Lyrics and chords',
                 lyricsPlaceholder: '[G]Write lyrics with [D]chords in brackets', save: 'Save song', cancel: 'Cancel', editSongHeading: 'Edit song',
@@ -498,7 +501,7 @@ if ($seoNoindex) {
                 brand: 'OpenPlanner', tagline: 'วางแผนนมัสการ', addSong: 'นำเข้าเพลง', library: 'คลังเพลง', libraryAria: 'คลังเพลง',
                 importOsdTitle: 'นำเข้าจากฐานข้อมูลเพลง', importOsdLabel: 'ค้นหาจากชื่อเพลงหรือศิลปิน', importOsdSearch: 'ค้นหา', osdSearching: 'กำลังค้นหา…',
                 importOsdHint: 'เพลงจะถูกคัดลอกเข้าคลังเพลงในระบบ แผนนมัสการจึงใช้งานได้แม้แหล่งที่มาออฟไลน์',
-                osdImport: 'นำเข้า', osdInLibrary: 'อยู่ในคลังแล้ว', osdImported: 'นำเข้าแล้ว',
+                osdImport: 'นำเข้า', osdInLibrary: 'อยู่ในคลังแล้ว', osdImported: 'นำเข้าแล้ว', osdPreview: 'ดูตัวอย่าง', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…',
                 allLetters: 'ทั้งหมด', advanced: 'ค้นหาขั้นสูง', searchIn: 'ค้นหาใน', inTitle: 'ชื่อเพลงและศิลปิน', inLyrics: 'เนื้อเพลง', inCredits: 'ผู้แต่งและผู้แปล', keyLabel: 'คีย์ต้นฉบับ', hasLang: 'มีคอร์ดเป็นภาษา', reset: 'รีเซ็ต', anyOption: 'ทั้งหมด', searchPlaceholder: 'ค้นหาเพลง', searchAria: 'ค้นหาเพลง', edit: 'แก้ไข', delete: 'ลบ', editTitle: 'แก้ไขเพลง', deleteTitle: 'ลบเพลง',
                 close: 'ปิด', audio: 'เสียง', audioMp3: 'MP3', audioPick: 'อัปโหลดไฟล์ MP3', audioRemove: 'ลบ MP3', audioSaveFirst: 'บันทึกเพลงก่อน แล้วจึงเพิ่มไฟล์ MP3 ได้', audioPending: 'ไฟล์ MP3 ที่พบในหน้าเว็บจะถูกดาวน์โหลดมาเก็บไว้เมื่อคุณบันทึก', audioFailed: 'บันทึกเพลงแล้ว แต่ดาวน์โหลดไฟล์ MP3 ไม่สำเร็จ', audioUploading: 'กำลังอัปโหลด…', audioConfirm: 'ลบไฟล์ MP3 นี้หรือไม่?', fieldTitle: 'ชื่อเพลง', addLanguage: '+ เพิ่มภาษา', removeLanguage: 'ลบภาษานี้', fieldKey: 'คีย์ต้นฉบับ', fieldArtist: 'ศิลปิน', fieldLyrics: 'เนื้อเพลงและคอร์ด',
                 lyricsPlaceholder: '[G]พิมพ์เนื้อเพลงพร้อม[D]คอร์ดในวงเล็บ', save: 'บันทึกเพลง', cancel: 'ยกเลิก', editSongHeading: 'แก้ไขเพลง',
@@ -1820,8 +1823,10 @@ if ($seoNoindex) {
             link.textContent = label;
             return link;
         }
-        // Each result from the source is importable; songs already copied in link to the local library instead.
+        // Each result from the source can be previewed read-only and imported; songs already copied in link to the local library instead.
         function osdRow(song) {
+            const item = document.createElement('div');
+            item.className = 'osd-item';
             const row = document.createElement('div');
             row.className = 'osd-row';
             const info = document.createElement('div');
@@ -1832,6 +1837,39 @@ if ($seoNoindex) {
             meta.className = 'muted';
             meta.textContent = [song.artist, song.original_key].filter(Boolean).join(' · ');
             info.append(name, meta);
+            const preview = document.createElement('div');
+            preview.className = 'osd-preview hidden';
+            let previewLoaded = false;
+            const previewButton = document.createElement('button');
+            previewButton.type = 'button';
+            previewButton.className = 'button small';
+            previewButton.textContent = t('osdPreview');
+            previewButton.addEventListener('click', async () => {
+                if (!preview.classList.contains('hidden')) { preview.classList.add('hidden'); return; }
+                if (!previewLoaded) {
+                    previewButton.disabled = true;
+                    importStatus.textContent = t('osdPreviewLoading');
+                    try {
+                        const result = await osdCall(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}`);
+                        for (const [code, version] of Object.entries(result.song.versions)) {
+                            const heading = document.createElement('strong');
+                            heading.textContent = version.title ? `${version.title} (${code.toUpperCase()})` : code.toUpperCase();
+                            const chart = document.createElement('pre');
+                            chart.className = 'osd-preview-chart';
+                            chart.textContent = version.lyrics;
+                            preview.append(heading, chart);
+                        }
+                        previewLoaded = true;
+                        importStatus.textContent = '';
+                    } catch (error) {
+                        importStatus.textContent = errorText(error.message);
+                        previewButton.disabled = false;
+                        return;
+                    }
+                    previewButton.disabled = false;
+                }
+                preview.classList.remove('hidden');
+            });
             let action;
             if (song.local_id) {
                 action = osdLibraryLink(song.local_id, t('osdInLibrary'));
@@ -1856,8 +1894,9 @@ if ($seoNoindex) {
                     }
                 });
             }
-            row.append(info, action);
-            return row;
+            row.append(info, previewButton, action);
+            item.append(row, preview);
+            return item;
         }
         document.getElementById('osdSearchForm').addEventListener('submit', async (event) => {
             event.preventDefault();

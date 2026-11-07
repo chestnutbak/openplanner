@@ -54,6 +54,8 @@ async function login(username) {
         await viewer('/osd_import.php?action=search&q=grace', 'GET', undefined, 403);
         // Site admins may import without organization membership; an unconfigured source reports unavailable.
         await admin('/osd_import.php?action=search&q=grace', 'GET', undefined, 502);
+        await admin('/osd_import.php?action=preview&id=x', 'GET', undefined, 422);
+        await admin('/osd_import.php?action=preview&id=1', 'GET', undefined, 502);
         const osdStatus = await admin('/auth.php?action=osd_status', 'POST', {});
         assert.equal(osdStatus.source, 'config', 'Source URL follows server configuration by default');
         await admin('/auth.php?action=osd_save', 'POST', { base_url: 'http://songs.example.org' }, 422);

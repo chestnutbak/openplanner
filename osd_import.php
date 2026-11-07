@@ -38,6 +38,22 @@ try {
             unset($song);
             respond(['songs' => $songs]);
         }
+        if ($method === 'GET' && $action === 'preview') {
+            $sourceId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!$sourceId) {
+                fail('invalid', 'Choose a song to preview.', 422);
+            }
+            $data = osdGet(['id' => $sourceId]);
+            if (!is_array($data['song'] ?? null) || (int) ($data['song']['id'] ?? 0) !== $sourceId) {
+                throw new UnexpectedValueException('Unexpected response from opensongdatabase.');
+            }
+            // Read-only look at the cleaned source song; nothing is stored until the import action runs.
+            $clean = osdCleanSong($data['song']);
+            respond(['song' => [
+                'source_song_id' => $sourceId, 'title' => $clean['title'], 'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
+                'versions' => array_map(static fn ($v) => ['title' => $v['title'], 'lyrics' => $v['lyrics']], $clean['versions']),
+            ]]);
+        }
         if ($method === 'POST' && in_array($action, ['import', 'refresh'], true)) {
             requireCsrf();
             $input = jsonBody();
