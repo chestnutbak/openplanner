@@ -46,7 +46,7 @@ async function login(username) {
         for (const name of ['', ['bad'], 'x'.repeat(151)]) {
             await viewer('/org.php?action=org_create_self', 'POST', { name }, 422);
         }
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 3; i++) {
             orgIds.push((await viewer('/org.php?action=org_create_self', 'POST', { name: `Multi-org fixture ${i}`, owner_id: 999999 }, 201)).id);
         }
         await viewer('/org.php?action=org_create_self', 'POST', { name: 'Over daily limit' }, 429);
