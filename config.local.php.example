@@ -1,0 +1,24 @@
+<?php
+return [
+    'host' => '127.0.0.1',
+    'port' => '3306',
+    'database' => 'songbook',
+    'username' => 'root',
+    'password' => '',
+    // Optional absolute public URL (no trailing slash), used for canonical links and the sitemap.
+    // 'site_url' => 'https://your-site.example',
+    // Defaults to false on stg/staging/dev/test hosts and localhost; true elsewhere.
+    // Set false on any other non-production deployment to keep it out of search results.
+    // 'search_indexing' => false,
+    // Enables https://your-site/migrate.php. Use a long random string (24+ chars), e.g. php -r "echo bin2hex(random_bytes(24));"
+    'migrate_token' => '',
+    // opensongdatabase: songs are searched and imported from this HTTPS base URL (http only for localhost). The token is optional.
+    // 'osd' => ['base_url' => 'https://songs.example.org', 'token' => ''],
+    // Optional captcha on sign in (after repeated failures), and registration.
+    // provider: 'hcaptcha', 'recaptcha' (v2 checkbox) or 'turnstile'. Without it the honeypot, speed check and spam filter still apply.
+    // 'captcha' => ['provider' => 'hcaptcha', 'site_key' => '', 'secret' => ''],
+    // Web push contact (optional): 'notify' => ['vapid_subject' => 'mailto:you@example.com'],
+    // Public details displayed on the policy drafts; never put private contact details here.
+    // Review policies.php with the operator/legal adviser before adopting the policies.
+    // 'policies' => ['operator' => 'Public operator name', 'contact_email' => 'public-contact@example.com'],
+];

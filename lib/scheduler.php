@@ -1,0 +1,139 @@
+<?php
+declare(strict_types=1);
+
+// Auto scheduler: fills each position's open slots on upcoming services with people who hold that position,
+// are active, have not blocked out the date, are not already serving on that service or date, and have not declined it.
+// Work is shared fairly: the person with the fewest recent and planned assignments is chosen first.
+
+function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
+{
+    $sql = 'SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= CURDATE())';
+    $args = [$orgId];
+    if ($serviceIds) {
+        $sql .= ' AND id IN (' . implode(',', array_fill(0, count($serviceIds), '?')) . ')';
+        array_push($args, ...array_map('intval', $serviceIds));
+    }
+    $statement = $db->prepare($sql . ' ORDER BY service_date IS NULL, service_date, service_time, id LIMIT 60');
+    $statement->execute($args);
+    $services = $statement->fetchAll();
+    if (!$services) {
+        return ['assignments' => [], 'unfilled' => []];
+    }
+
+    $positions = $db->prepare('SELECT p.id, p.name, p.slots, p.priority, t.name AS team FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? AND p.slots > 0 ORDER BY t.position_order, p.name, p.id');
+    $positions->execute([$orgId]);
+    $positions = $positions->fetchAll();
+
+    $people = $db->prepare('SELECT id, name FROM people WHERE org_id = ? AND active = 1');
+    $people->execute([$orgId]);
+    $people = array_column($people->fetchAll(), 'name', 'id');
+
+    $skills = [];
+    $links = $db->prepare('SELECT pp.person_id, pp.position_id FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?');
+    $links->execute([$orgId]);
+    foreach ($links->fetchAll() as $l) {
+        $skills[(int) $l['position_id']][(int) $l['person_id']] = true;
+    }
+
+    $blocks = [];
+    $rows = $db->prepare('SELECT b.person_id, b.start_date, b.end_date FROM blockouts b JOIN people pe ON pe.id = b.person_id WHERE pe.org_id = ? AND b.end_date >= CURDATE()');
+    $rows->execute([$orgId]);
+    foreach ($rows->fetchAll() as $b) {
+        $blocks[(int) $b['person_id']][] = [$b['start_date'], $b['end_date']];
+    }
+    $isBlocked = static function (int $personId, ?string $date) use ($blocks): bool {
+        foreach ($blocks[$personId] ?? [] as [$from, $to]) {
+            if ($date !== null && $date >= $from && $date <= $to) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Fairness: assignments in the last 90 days and already planned ones, plus the most recent service date per person.
+    $load = array_fill_keys(array_keys($people), 0);
+    $last = [];
+    $history = $db->prepare(
+        "SELECT a.person_id, s.service_date FROM service_assignments a JOIN services s ON s.id = a.service_id
+          WHERE s.org_id = ? AND a.status <> 'declined' AND (s.service_date IS NULL OR s.service_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY))"
+    );
+    $history->execute([$orgId]);
+    foreach ($history->fetchAll() as $h) {
+        $pid = (int) $h['person_id'];
+        if (isset($load[$pid])) {
+            $load[$pid]++;
+            if ($h['service_date'] && (!isset($last[$pid]) || $h['service_date'] > $last[$pid])) {
+                $last[$pid] = $h['service_date'];
+            }
+        }
+    }
+
+    $ids = array_map(static fn ($s) => (int) $s['id'], $services);
+    $existing = $db->prepare(
+        'SELECT service_id, person_id, position_id, status FROM service_assignments WHERE service_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+    );
+    $existing->execute($ids);
+    $filled = [];
+    $inService = [];
+    $declined = [];
+    $onDate = [];
+    $dateOf = array_column($services, 'service_date', 'id');
+    foreach ($existing->fetchAll() as $e) {
+        $sid = (int) $e['service_id'];
+        $pid = (int) $e['person_id'];
+        if ($e['status'] === 'declined') {
+            $declined[$sid][$pid] = true;
+            continue;
+        }
+        $filled[$sid][(int) $e['position_id']] = ($filled[$sid][(int) $e['position_id']] ?? 0) + 1;
+        $inService[$sid][$pid] = true;
+        if ($dateOf[$sid]) {
+            $onDate[$dateOf[$sid]][$pid] = true;
+        }
+    }
+
+    // Priority first; within a priority, preserve rare skills for scarce positions.
+    usort($positions, static fn ($a, $b) => ((int) $b['priority'] <=> (int) $a['priority'])
+        ?: (count($skills[(int) $a['id']] ?? []) <=> count($skills[(int) $b['id']] ?? [])));
+
+    $assignments = [];
+    $unfilled = [];
+    foreach ($services as $service) {
+        $sid = (int) $service['id'];
+        $date = $service['service_date'];
+        foreach ($positions as $position) {
+            $positionId = (int) $position['id'];
+            $missing = (int) $position['slots'] - ($filled[$sid][$positionId] ?? 0);
+            while ($missing > 0) {
+                $candidates = [];
+                foreach (array_keys($skills[$positionId] ?? []) as $pid) {
+                    if (isset($people[$pid]) && !isset($inService[$sid][$pid]) && !isset($declined[$sid][$pid])
+                        && !($date && isset($onDate[$date][$pid])) && !$isBlocked($pid, $date)) {
+                        $candidates[] = $pid;
+                    }
+                }
+                if (!$candidates) {
+                    break;
+                }
+                usort($candidates, static fn ($a, $b) => [$load[$a], $last[$a] ?? '', $people[$a]] <=> [$load[$b], $last[$b] ?? '', $people[$b]]);
+                $pid = $candidates[0];
+                $load[$pid]++;
+                $last[$pid] = $date ?? ($last[$pid] ?? '');
+                $inService[$sid][$pid] = true;
+                if ($date) {
+                    $onDate[$date][$pid] = true;
+                }
+                $assignments[] = [
+                    'service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'time' => $service['service_time'] ? substr((string) $service['service_time'], 0, 5) : '',
+                    'position_id' => $positionId, 'position' => $position['name'], 'team' => $position['team'], 'person_id' => $pid, 'person' => $people[$pid],
+                ];
+                $missing--;
+            }
+            if ($missing > 0) {
+                $unfilled[] = ['service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'position' => $position['name'], 'team' => $position['team'], 'missing' => $missing];
+            }
+        }
+    }
+    usort($assignments, static fn ($a, $b) => [$a['date'] ?? '9999', $a['time'], $a['team'], $a['position']] <=> [$b['date'] ?? '9999', $b['time'], $b['team'], $b['position']]);
+    return ['assignments' => $assignments, 'unfilled' => $unfilled];
+}

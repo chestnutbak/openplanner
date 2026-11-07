@@ -1,0 +1,115 @@
+// Shared header behaviour: translated labels, sign-in state, which links are visible and the mobile account dropdown.
+(() => {
+    const labels = {
+        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', suggestions: 'Suggestions', signIn: 'Sign in', tagline: 'Worship song library', account: 'Account', menu: 'Account and language' },
+        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', suggestions: 'ข้อเสนอแก้ไข', signIn: 'เข้าสู่ระบบ', tagline: 'คลังเพลงนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
+        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုသီချင်းစာကြည့်တိုက်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
+    };
+    let user = null;
+    Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
+    Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
+    let pendingCount = null;
+    let alertCount = null;
+    Object.assign(labels.en, { alertUnavailable: 'Operational alerts unavailable', operationalAlerts: 'Operational alerts' });
+    Object.assign(labels.th, { alertUnavailable: 'ไม่สามารถโหลดการแจ้งเตือนระบบ', operationalAlerts: 'การแจ้งเตือนระบบ' });
+    labels.en.skipContent = 'Skip to content';
+    labels.th.skipContent = 'ข้ามไปยังเนื้อหา';
+    const text = (key) => ((labels[window.WL?.ui] || labels.en)[key]) ?? labels.en[key];
+    const button = document.getElementById('menuBtn');
+    const tools = document.getElementById('topTools');
+    const personIcon = button?.querySelector('svg')?.outerHTML || '';
+
+    function paint() {
+        window.WLTheme?.refresh();
+        for (const node of document.querySelectorAll('[data-wl-nav]')) {
+            const key = node.dataset.wlNav;
+            if (key === 'signIn' && user) continue;
+            node.textContent = text(key);
+        }
+        const pill = document.getElementById('accountLink');
+        const avatar = document.getElementById('menuAvatar');
+        if (user) {
+            const name = user.display_name || user.username;
+            const initial = Array.from(name)[0] || '';
+            if (pill) { pill.textContent = name; pill.dataset.initial = initial; pill.title = text('account'); }
+            if (avatar) avatar.textContent = initial;
+        } else {
+            if (pill) { delete pill.dataset.initial; pill.removeAttribute('title'); }
+            if (avatar) avatar.innerHTML = personIcon;
+        }
+        button?.classList.toggle('signed-in', !!user);
+        button?.setAttribute('aria-label', text('menu'));
+        
+        document.getElementById('adminLink')?.classList.toggle('hidden', !user || user.role !== 'admin');
+        const admin = document.getElementById('adminLink');
+        if (admin && user?.role === 'admin') {
+            admin.href = alertCount ? 'admin#system' : 'admin';
+            if (alertCount === 'error') {
+                admin.textContent += ' (!)';
+                admin.title = text('alertUnavailable');
+            } else {
+                admin.textContent += alertCount ? ` (${alertCount})` : '';
+                admin.title = text('operationalAlerts');
+            }
+        }
+        const reviewer = !!user && ['admin', 'editor'].includes(user.role);
+        document.getElementById('suggestLink')?.classList.toggle('hidden', !reviewer);
+        if (reviewer && pendingCount === null) { pendingCount = 0; fetch('suggest.php?action=count', { credentials: 'same-origin' }).then((r) => r.json()).then((c) => { pendingCount = c.pending || 0; paint(); }).catch(() => {}); }
+        const link = document.getElementById('suggestLink');
+        if (link && pendingCount) link.textContent += ` (${pendingCount})`;
+        // Keep the current page's link visible when the nav row scrolls on narrow screens.
+        document.querySelector('.top-nav [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+
+    function setOpen(open) {
+        tools?.classList.toggle('open', open);
+        button?.setAttribute('aria-expanded', String(open));
+    }
+    button?.addEventListener('click', (event) => { event.stopPropagation(); setOpen(!tools.classList.contains('open')); });
+    document.addEventListener('click', (event) => { if (tools?.classList.contains('open') && !tools.contains(event.target)) setOpen(false); });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && tools?.classList.contains('open')) { setOpen(false); button?.focus(); }
+        const tab = event.target.closest?.('[role="tab"]');
+        if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const list = tab.closest('[role="tablist"]');
+        if (!list) return;
+        const groupIndex = [...document.querySelectorAll('[role="tablist"]')].indexOf(list);
+        const tabs = [...list.querySelectorAll('[role="tab"]')];
+        const at = tabs.indexOf(tab);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+            (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        event.preventDefault();
+        tabs[next].click();
+        document.querySelectorAll('[role="tablist"]')[groupIndex]?.querySelectorAll('[role="tab"]')[next]?.focus();
+    });
+    document.querySelector('.skip-link')?.addEventListener('click', (event) => {
+        const main = document.querySelector('main');
+        if (!main) return;
+        event.preventDefault(); main.tabIndex = -1; main.focus(); main.scrollIntoView({ block: 'start' });
+    });
+
+    paint();
+    if (window.WL) WL.onChange(paint);
+    async function loadAlerts() {
+        if (user?.role !== 'admin' || document.hidden) return;
+        try {
+            const response = await fetch('monitoring.php?action=count', { credentials: 'same-origin' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            alertCount = (await response.json()).pending;
+        } catch (error) {
+            alertCount = 'error';
+            console.error('Operational alerts unavailable:', error);
+        }
+        paint();
+    }
+    function loadUser() {
+        const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
+        session.then((me) => { user = me.user || null; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
+    }
+    loadUser();
+    // Pages that sign in or out without reloading fire this so the menu updates at once.
+    window.addEventListener('wl-auth', loadUser);
+    window.addEventListener('wl-alerts', loadAlerts);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAlerts(); });
+    setInterval(loadAlerts, 60000);
+})();

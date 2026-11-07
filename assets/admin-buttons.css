@@ -1,0 +1,40 @@
+main .button {
+    display: inline-flex;
+    box-sizing: border-box;
+    min-height: 44px;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #d5d8dc;
+    border-radius: 5px;
+    color: #3d4459;
+    background: #fff;
+    font: 500 15px/1.4 var(--heading-font, "Roboto", "Noto Sans Thai", system-ui, sans-serif);
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+main .button:hover:not(:disabled) { border-color: #252b49; color: #252b49; background: #f4f4f6; }
+main .button-primary { border-color: #252b49; color: #fff; background: #252b49; }
+main .button-primary:hover:not(:disabled) { border-color: #a91b30; color: #fff; background: #a91b30; }
+main .button-danger { border-color: #a91b30; color: #a91b30; }
+main .button-danger:hover:not(:disabled) { border-color: #a91b30; color: #fff; background: #a91b30; }
+main .button:disabled { opacity: .5; cursor: not-allowed; }
+main .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid #d5d8dc; }
+main .tabs button {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    color: #3d4459;
+    background: transparent;
+    font: 600 15px/1.4 var(--heading-font, "Roboto", "Noto Sans Thai", system-ui, sans-serif);
+    white-space: nowrap;
+}
+main .tabs button:hover:not(:disabled) { color: #252b49; background: #f4f4f6; }
+main .tabs button[aria-selected="true"], main .tabs button[aria-pressed="true"] { border-bottom-color: #a91b30; color: #252b49; }

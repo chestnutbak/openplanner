@@ -1,0 +1,75 @@
+.theme-toggle {
+    display: inline-flex;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+.theme-toggle svg { pointer-events: none; }
+.single-play-bar { gap: 8px; }
+@media screen {
+    html[data-theme="dark"] {
+        color-scheme: dark;
+        --white: #141b29;
+        --ink: #f1f3f8;
+        --text: #d5dae5;
+        --muted: #a9b3c6;
+        --line: #46516a;
+        --link: #bbccf4;
+        --soft: #20293b;
+        --crimson: #ff8fa3;
+    }
+    html[data-theme="dark"] body { color: var(--text); background: var(--white); }
+    html[data-theme="dark"] :is(h1, h2, h3) { color: var(--ink); }
+    html[data-theme="dark"] main a { color: var(--link); }
+    html[data-theme="dark"] body :is(.muted, .source-meta, .hero p, .song-row-artist, .empty-list, .comment, .inline-comment, .support-note, .search-match) { color: var(--muted); }
+    html[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+        color: var(--ink);
+        background-color: var(--soft) !important;
+        border-color: var(--line);
+    }
+    html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: var(--muted); opacity: 1; }
+    html[data-theme="dark"] select:not([multiple]) {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23d5dae5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+    }
+    html[data-theme="dark"] body :is(.button, .add-option, .ver-tabs button, .play-list .item) { color: var(--link); background: var(--soft); border-color: var(--line); }
+    html[data-theme="dark"] body :is(.button, .ver-tabs button, .play-list .item):hover:not(:disabled) { color: var(--ink); background: #2b3750; border-color: var(--link); }
+    html[data-theme="dark"] body :is(.button-primary, .ver-tabs button[aria-selected="true"], .lang-badge:not(.off)) { color: #fff; background: #35446b; border-color: #687fac; }
+    html[data-theme="dark"] body .button-primary:hover:not(:disabled) { color: #fff; background: #485e8f; }
+    html[data-theme="dark"] body .button-danger { color: var(--crimson); border-color: var(--crimson); }
+    html[data-theme="dark"] body .button-danger:hover:not(:disabled) { color: #fff; background: #803247; }
+    html[data-theme="dark"] body :is(.single-play-bar, .play, .play-list, .song-frame, .tabbar, dialog, pre.diff) { background: var(--white); color: var(--text); }
+    html[data-theme="dark"] :is(.adv-panel, .notice, .match-label, .draft-note) { background: var(--soft); color: var(--text); }
+    html[data-theme="dark"] .song-row mark { background: #665320; color: #fff3c4; }
+    html[data-theme="dark"] .lang-badge.off { color: var(--muted); }
+    html[data-theme="dark"] .badge.off { color: var(--text); background: #39445b; }
+    html[data-theme="dark"] :is(.badge.error, .fab) { color: #fff; background: #8e384e; }
+    html[data-theme="dark"] .editor-section > summary { color: var(--link); }
+    html[data-theme="dark"] body .tabs button { color: var(--link); }
+    html[data-theme="dark"] body .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--crimson); }
+    html[data-theme="dark"] body .tabs button:hover:not(:disabled) { background: var(--soft); }
+    html[data-theme="dark"] .chord-switch input { border-color: var(--muted); background: #59627a; }
+    html[data-theme="dark"] .chord-switch input::before { background: #fff; }
+    html[data-theme="dark"] .chord-switch input:checked { background: #8e384e; border-color: var(--crimson); }
+    html[data-theme="dark"] body .play-bar .button { background: transparent; color: #fff; border-color: #a9b3c6; }
+    html[data-theme="dark"] .play-list .item.active { background: #2b3750; }
+    html[data-theme="dark"] #songView .transpose-bar :is(.button, select):hover:not(:disabled) { color: var(--ink); border-color: var(--link); }
+    html[data-theme="dark"] .letter-nav a:hover { color: var(--ink); }
+    html[data-theme="dark"] .letter-nav a[aria-current] { color: #fff; background: #35446b; }
+    html[data-theme="dark"] .wl-pop { background: var(--soft); color: var(--ink); border-color: var(--line); }
+    html[data-theme="dark"] .wl-note { color: var(--muted); }
+    html[data-theme="dark"] .wl-list :is(button, label):hover, html[data-theme="dark"] .wl-list [aria-current="true"] { background: #35446b; }
+    html[data-theme="dark"] :is(.wl-btn.inline, .wl-pop input[type="search"]) { color: var(--ink); background: var(--soft); border-color: var(--line); }
+    html[data-theme="dark"] :is(.added, .diff-cell.add, .diff-meta .add, pre.diff .add, .badge.accepted) { background: #183d30; color: #b6efc8; }
+    html[data-theme="dark"] :is(.removed, .diff-cell.del, .diff-meta .del, pre.diff .del, .badge.declined) { background: #4a2534; color: #ffd1da; }
+    html[data-theme="dark"] :is(.message.ok, .new) { color: #98e3b2; }
+    html[data-theme="dark"] #supportMessage.error { color: var(--crimson); }
+    html[data-theme="dark"] body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #ffb1c0 !important; }
+}

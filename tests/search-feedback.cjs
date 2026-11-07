@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { parts } = require('../assets/search-feedback.js');
+assert.deepEqual(parts('Amazing grace GRACE', 'grace').filter(p => p.match).map(p => p.text), ['grace', 'GRACE']);
+assert.equal(parts('พระคุณพระองค์', 'พระคุณ')[0].match, true);
+assert.equal(parts('[G] <script>&', '[G]')[0].text, '[G]');
+assert.equal(parts('a.b aXb', 'a.b').filter(p => p.match).length, 1);
+assert.equal(parts('😀 Grace', 'grace').map(p => p.text).join(''), '😀 Grace');
+assert.equal(parts('Grace', '').length, 1);
+console.log('Search highlight checks passed');

@@ -1,0 +1,244 @@
+> **openplanner** — the planner half of the former Songbook monolith: organizations, people, teams, scheduling, service plans and notifications.
+> It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`; configure `osd.base_url`/`OSD_BASE_URL`, optional `osd.token`/`OSD_TOKEN`) into a read-only local cache used by plan Play.
+> Song editing, imports, audio, storage, history and support live in opensongdatabase. Parts of this file written for the combined app describing them no longer apply. See `docs/SPLIT.md`.
+
+Songbook
+========
+
+A PHP and MySQL song library. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
+
+For AI-assisted maintenance, start with [AGENTS.md](AGENTS.md): the project file map, shared behavior, deployment rules and remote-testing workflow.
+
+## Display theme
+
+Thai song titles, lyrics and section labels use the looped Sarabun font for readability in normal and Play views. English and Burmese retain their existing fonts; Thai falls back to Noto Sans Thai if Sarabun cannot load.
+
+The moon/sun button toggles an optional dark theme across the site, including individual-song Play and service-plan Play. On narrower screens it is in the account/language menu; Play has its own always-available button. Light mode remains the default. The choice is stored only in this browser (`wl_theme` local storage), stays in sync across open tabs and embedded plan charts, and does not change account preferences. If browser storage is blocked, the current page can still change theme but cannot remember it. Printed charts/PDF exports retain their normal light appearance.
+
+## Public support and bug reports
+
+The shared footer's **Help / Report a problem** link opens `support.php`, available without an account. Visitors choose a bug report or support request, provide a subject/message and optionally a reply email and affected page. Only the local page path and a public song ID are retained; other query parameters/fragments are discarded. Reports are private, visible only in **Admin → Support inbox**, where admins can close, reopen and permanently delete them. Replies are manual; the site does not send support emails or promise response times. There are no attachments or public ticket lookup.
+
+Apply migration `032_support_reports.sql` before submissions are enabled. The API requires a session CSRF token, bounded input, the shared spam filter, and a minimum fill time/optional configured CAPTCHA for visitors. An atomic database bucket limits each network address to three submissions per hour, including signed-in users; a SHA-256 address hash, not the raw address, is kept in the rate-limit table. Buckets older than one day are pruned on new submissions. Reports/email remain until an admin deletes them. Hosting logs may separately contain addresses. Do not send passwords, private plans or sensitive personal information.
+
+Requirements
+------------
+
+- PHP 8.1+ with PDO MySQL, mbstring and SimpleXML enabled
+- MySQL 8.0+ or MariaDB 10.2+
+- A MySQL account with permission to create the `songbook` database and tables
+
+Setup
+-----
+
+1. Create the database and run the migrations (a new database gets `schema/baseline.sql`; older ones upgrade through `migrations/`, applied by `php migrate.php` or Admin → System):
+
+	mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS songbook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+2. Copy `config.local.php.example` to `config.local.php` in the application root and enter your MySQL connection details. `config.php` resolves this path relative to its own directory, not the current working directory. Alternatively, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the environment. Then run `php migrate.php`.
+
+3. Start the PHP development server from this directory:
+
+	php -S localhost:8000
+
+4. Open http://localhost:8000.
+
+Enter chords in square brackets in the lyrics, for example `[G]Amazing [D]grace`. The database retains that original chart and key; transposition is only applied in the browser.
+
+The interface is bilingual. Thai is the default, matching worship.in.th; use the TH/EN switch in the header or open `?lang=en`. The choice is remembered in the browser.
+
+## Search engine indexing
+
+Public song pages render all language titles, lyrics and credits in the initial HTML, before JavaScript adds the interactive chart and transposition controls. Each song has its own title, description, canonical URL, Open Graph tags and MusicComposition structured data. Language, key and play-mode URL variants point to the same canonical song. Missing songs return HTTP 404; database failures return HTTP 503 rather than an empty success page.
+
+The homepage and song directory include ordinary crawlable song links with pagination. Submit `/sitemap.php` to Google Search Console and Bing Webmaster Tools after deploying to production. It is a sitemap index split into pages of 1,000 songs and updates automatically when songs are added or deleted. Apache also serves it at `/sitemap.xml` and serves `/robots.php` at `/robots.txt`; if nginx serves PHP directly, add internal rewrites for those two aliases.
+
+Optionally set `'site_url' => 'https://your-public-domain'` in `config.local.php` to fix the canonical origin (include any application subdirectory). Otherwise URLs use the request host and HTTPS scheme. Indexing defaults to disabled on localhost and hosts starting with stg, staging, dev or test. Set `'search_indexing' => false` on any other private/test deployment, or `true` to explicitly enable it. Disabled deployments emit noindex metadata and robots rules disallowing crawling. New-song editor and embedded song pages are also noindex. Do not copy production indexing settings to staging.
+
+Indexability does not guarantee placement in search results: discovery and ranking are controlled by search engines.
+
+## Accounts, 2FA and migrations
+
+Viewing songs is public. Adding, editing and deleting require signing in (`login.php`, linked in the header). Site roles: **Admin** (manages users, organizations, migrations and storage, and songs), **Editor** (manages songs) and **User** (no site-wide rights; can view songs and use the organizations they belong to). What a user may do in an organization depends only on their level there: **Member** (own assignments, block-outs and the plans they are scheduled on), **Scheduler** (people, teams and schedules), **Admin** (members, invites and settings) and **Owner** (everything, including other owners). Site admins are not automatically members of any organization. Sessions: a browser session ends after 4 hours of inactivity; the installed app stays signed in for 30 days; a password or 2FA change signs the account out on its other devices . Churches register at `/signup` (public, rate-limited): it creates a user account plus a new organization that the account owns (`/signup?invite=TOKEN` skips the organization and returns to the invitation). The Team page is public and shows a feature overview with a registration link to signed-out visitors. Site admins can still create organizations from /admin. An open plan shows its set list on the left and the selected song (with transposing) on the right. Each user can optionally enable authenticator-app 2FA with recovery codes.
+
+1. Add `'migrate_token' => '<24+ random characters>'` to `config.local.php`.
+2. Apply database migrations: `php migrate.php` (CLI), as an admin with the "Run migrations" button on the account page (`login.php`), or POST `migrate_token` to `migrate.php`. `migrations/legacy/` (000-023) is folded into `schema/baseline.sql` for new installs. Schema changes go into new numbered files in `migrations/` starting at 024 (never edit applied ones); a new install runs the baseline and then those files.
+3. Open `setup.php` once and enter the token to create the first admin. It only works while no users exist.
+
+A song's number is its database id (`00018` is id 18). To import the songs from worship.in.th, run `php import_worship.php` (add `--overwrite` to refresh existing songs), or POST to `import_worship.php` as a signed-in admin with the CSRF token. Songs that already exist are skipped by default.
+
+Titles are stored per language (`title_en`, `title_th`) so lists sort and search in the selected UI language.
+
+## Languages
+
+Songs are stored as one shared `songs` row (artist, key, writers, release date) plus one `song_versions` row per language (title, chart, Spotify and YouTube links). Any two languages can be shown together: the server merges the versions (`lib/languages.php`) section by section and line by line, so the browser's transposition, PDF and downloads work on the combined chart. A signed-in user picks up to two song languages and one interface language (saved on the account, kept in the browser for visitors). Interface languages live in `assets/langs.js`; song languages are also listed in `lib/languages.php` (English, Thai and Burmese so far). Migrations `010` and `011` create `song_versions` and split existing interleaved charts by script; the old `songs.title_en`, `title_th`, `lyrics`, `spotify_*` and `youtube_*` columns are kept but no longer used.
+## Library tools and maintenance
+
+Apply all pending migrations before using these features. Migration 029 saves a baseline revision of existing songs and backfills source links from published importer items; it cannot recover edits made before revision tracking was enabled. Migration 030 permanently removes collections, favourites and saved song preferences, including their stored data. Historical migration 028 remains unchanged so existing and fresh installations follow the same migration sequence.
+
+- **Revision history:** editors open a song's “History, usage and song tools” link to compare previous charts/credits with the current copy and restore a revision. Restores create a new history entry and regenerate exports; a conflict check prevents restoring over a newer edit. History covers song metadata and language versions, not MP3 bytes, aliases or deleted songs. API edits, approved suggestions and importer saves use the shared revision writer. Authors are retained by user ID (display name shown) or System for CLI imports.
+- **Transposition:** standard browser key selection and explicit `?key=` links remain available; plan embeds keep the service's key. Nashville numbers, capo suggestions and per-song saved keys/chord styles have been removed, along with favourites and collections.
+- **Service usage:** the song tools page lists past uses, last-used date, next planned date and recent services for a selected organization. Only members of that organization can see its usage, including when the account is a site administrator. Dates describe scheduled services, not proof the song was actually performed.
+- **Play mode:** open a service's song plan first to launch Play mode; service-list cards show the song plan link rather than a separate Play shortcut. Existing direct Play links still work.
+- **Individual song Play mode:** an outlined Play mode button in the right-hand action group alongside Edit/Delete opens a distraction-free chart with larger lyrics, without requiring sign-in. Its label stays visible on mobile. Transposition and chord visibility stay available and retain their state. Exit or Escape restores the normal page and scroll position; service embeds do not show this extra control.
+- **Chart columns:** Play mode (including service Play embeds) offers Auto (default), 1 column and 2 columns. Auto uses two columns only when every line fits; manual choices override this even on mobile or when lines wrap. Normal song views always use Auto. Play choices are retained when exiting/re-entering Play on the current page; reloading starts in Auto. PDF layout is independent.
+- **Chart line spacing:** a small gap separates lyric lines in normal and Play views. Translations of the same line stay grouped with their chords, with no added gap inside the group. Spacing scales with Play text zoom; exported files are unchanged.
+- **PDF spacing:** generated A4 song PDFs use margins of at most 1 cm on every side, leaving more room for the chart.
+- **Text size:** Play mode and service Play embeds offer 75–200% text zoom, scaling lyrics, chords and section labels together and rechecking Auto columns. Normal views use 100%; Play zoom is retained for the current page and does not change PDF exports. Public charts use only the key selector for transposition; service embeds retain the planned key.
+- **Song controls:** normal views place a headed Song controls panel above the headed Song information panel beside the chart (below it on narrow screens). Play controls remain above the chart. Buttons and dropdowns share 44px minimum height, 16px typography, borders and corners.
+- **Chord visibility:** the labelled Chords switch is on when chords are visible. It supports keyboard Space, keeps focus after switching and retains its state between normal and Play views. Switching chords off also removes chord-only lines (including rhythm slashes/bars) and their empty section headings; sections with lyrics keep their headings. Sidebar control labels and inputs share aligned columns.
+- **Search:** normal search includes lyric fragments (without ChordPro markers), titles, artists and credits. Advanced search retains explicit scope/key/language filters. Editors can save up to 20 alternative search titles per song. If no exact title-scope results exist, a bounded Unicode-aware typo search checks the first 3,000 title/alias rows; fuzzy results are labelled and preserve key/language filters. This is a conservative fallback, not an unrestricted full-text/fuzzy scan of the entire catalog.
+- **Search feedback:** results include a `match` object (`kind`, `text`, `lang`) identifying title, alternative-title, artist, credit, lyric or similar-title evidence. Lyric excerpts strip ChordPro markup; the browser highlights literal query text using text nodes, never injected HTML. Similar-title matches are explicitly labelled rather than presented as exact matches.
+- **Editor layout:** titles, lyrics, artist and original key stay visible. Credits/release details, listening links/audio, and metadata lookup are expandable sections. Collapsing a section does not clear values; language switches preserve all fields. Invalid fields open their section, and server/lookup errors appear inside the dialog.
+- **Import sources:** source links and import timestamps survive deletion of the review batch. Single-link, bulk, worship.in.th and ChordPro imports record provenance. Historical bulk-import links are recovered where their original queue rows still exist.
+- **Maintenance:** Admin → System → Library maintenance shows link and source reports. Each click checks at most two URLs. Global/CLI checks select items last checked more than seven days ago; song-specific checks can recheck immediately. HTTP 404/410 are broken; blocks/rate limits/network failures are unverified rather than proof of a broken song. MP3 source-link failures do not remove stored audio. Sources compare raw page bytes against the original baseline (or establish a baseline on their first check), flagging potential updates without editing songs. Layout/advertising changes can cause source-change flags. Successful HTTP responses do not guarantee media playback.
+- **Information lookup:** the editor's “Find song information” button searches the newest 1,000 library songs by title/lyric similarity and queries Apple's public search API using title and artist only. Lyrics stay local. Review candidates, fill empty credits/listening links, and explicitly choose a suggested or estimated key; existing fields and lyrics are not silently replaced. Keys inferred from chords are labelled low-confidence estimates. Apple recording dates are not necessarily composition dates. Apple audio suggestions are previews, saved as per-language preview links under Listen, not downloaded as full MP3s. Lookups require an editor and CSRF token, allow five attempts per minute per user, and show upstream/truncation warnings.
+
+Bulk import is under **Admin → Song library → Bulk song import**, separate from account management and system maintenance.
+
+Administration, bulk import, suggestion review and library tools share button styles: consistent 44px minimum targets, typography and spacing, with navy primary actions, crimson destructive actions and matching disabled/focus states. Navigation tabs retain a distinct selected underline.
+
+### Operational alerts and accessibility
+
+Apply migration 031 for **Admin → System → Operational alerts**. Administrators see a pending-alert count beside Admin, refreshed once per minute while the page is visible. Alerts cover HTTP 5xx responses through the shared API bootstrap, PHP fatal errors, exhausted import/AI retries, publishing/scanning failures, stale importer workers when detected, export generation and final push-delivery failures. Repeated failures aggregate by source/code and reopen acknowledged alerts. Acknowledge requires CSRF and rejects stale versions. Lists show the latest 50 alert types; records expire after 30 days.
+
+Only fixed failure codes, numeric references, counts and timestamps enter this dashboard; no request payloads, exception messages, credentials, song text or organization details are copied there. Detailed diagnostics remain in private server logs. If database persistence is unavailable (or a transaction is still active), the failure is explicitly logged instead. This is an in-app admin notification system, not email/push paging or an independent uptime monitor; it cannot alert remotely when the whole host/database is offline.
+
+Shared pages include skip navigation, visible keyboard focus, reduced-motion support and larger mobile controls. Admin/editor tabs support arrow keys and Home/End with labelled panels; editor dialogs are labelled and optional sections use native keyboard-operable disclosures. Shared assets revalidate online and remain cached as an offline fallback. This is a targeted accessibility pass, not a claim of full WCAG certification.
+
+Language pickers use a globe for **Site language** (menus and buttons) and music notes for **Song languages** (up to two languages for available song titles and lyrics), alongside the current selections. Tooltips, accessible names and help inside each picker explain its scope in the selected interface language.
+
+On mobile, the account menu keeps Sign in/the account link on its own row with theme and both language controls together underneath. Language popovers span the menu width, and all controls retain 44px touch targets.
+
+Modal song editor, suggestion and import popups dim and blur the page behind them while keeping the popup sharp. Browsers without backdrop-filter support retain the dimmed backdrop.
+
+### Public policy drafts
+
+The shared footer links to `policies.php?page=privacy`, `terms`, `storage` and `copyright`. All four have server-rendered Thai/English versions, work without signing in or database access, and are explicitly marked as noindex drafts pending operator/legal review. They describe the application's actual storage, offline cache, optional providers and metadata/AI data flows, not a guarantee of legal compliance.
+
+Policy content follows the global interface language (including the signed-in account preference), updates when the shared language picker changes, and has no separate language selector. Burmese uses the English policy fallback until translations are available.
+
+Set public `policies.operator` and `policies.contact_email` in `config.local.php` (see the example). Missing details are clearly stated, never invented. Before adopting these drafts, confirm the actual operator/contact, jurisdiction and legal bases, hosting/provider arrangements, retention and backup deletion periods, and complaint/takedown process. Adding contact configuration does not automatically remove the draft notice.
+
+Optional bounded maintenance cron (adjust the application path):
+
+```cron
+*/30 * * * * php /path/to/maintenance_worker.php --links --sources --limit=20
+```
+
+### Regression checks
+
+Run `php tests/run.php`, `php tests/lookup.php`, `node tests/diff.cjs`, `node tests/search-feedback.cjs` and `node tests/check-js.cjs` for pure helper/export and syntax checks. The PHP tests need mbstring. Against a **disposable migrated test database only**, run `TEST_DATABASE=1 php tests/database.php` (song fixtures are rolled back; alert fixtures are deleted after testing aggregation, recurrence and retention). Set `TEST_BASE_URL` to a test server and run `node tests/http.cjs` for read-only public-page and anonymous-permission checks.
+
+For authenticated integration checks, use a **disposable database only**: set `TEST_DATABASE=1` and `TEST_AUTH_PASSWORD` to a throwaway password, run `php tests/http-fixture.php`, then run `node tests/authenticated.cjs` with `TEST_BASE_URL` pointing to that database's test server. This creates admin/viewer test accounts plus an organization and past/future service fixtures. Checks cover history/restore conflicts, CSRF, removed feature endpoints, aliases/lyrics/typo search, local lookup, preview persistence, provenance and member-only usage history. The HTTP-created song is deleted afterward; seeded accounts and usage fixtures remain in the disposable database. Never seed these accounts on a public deployment.
+
+The GitHub Actions workflow runs syntax/helper tests, fresh MySQL migrations, migration idempotency, transactional data tests and anonymous/authenticated HTTP checks on pushes to staging/main and pull requests. These checks do not replace authenticated browser checks or automatically gate an independent hosting provider's auto-deploy; configure deployment protection to require the workflow before promoting changes to production.
+
+## Adding songs
+
+The floating **+** button (admins and editors) offers manual entry or an automatic import from a link, or from an uploaded PDF, text, ChordPro or HTML file (`import_song.php`). The import never saves: it fills the editor with a draft to review.
+
+- Pages on worship.in.th are read with the dedicated reader (including the ProChord text file).
+- Other pages and files go through a built-in reader that finds chords-over-lyrics charts (also `<pre>` blocks and ChordPro) and converts them to ChordPro, and a pure-PHP PDF text reader. It works for clean text charts and text-based PDFs.
+- For messy pages, non-standard layouts and scanned/image PDFs, enable the optional AI extractor, which uses Google Gemini (get a key at https://aistudio.google.com/apikey). PDFs are sent to Gemini directly, so scans work too. The page or PDF text is sent to Google. Add to `config.local.php`:
+
+```php
+'ai' => ['api_key' => 'AIza...', 'model' => 'gemini-2.5-flash'],
+```
+
+Song numbers are assigned by the server (the next free number); they are not entered by hand. Saving a song whose English or Thai title matches an existing song (ignoring case and punctuation) asks for confirmation first, and the import screen warns about it too.
+
+Links to private or internal addresses are refused, redirects are checked at every hop, and the connection is pinned to the validated IP (no DNS rebinding).
+
+## Security
+
+- Import (and so the AI) needs a signed-in editor/admin plus a CSRF token, and is rate limited per user and globally; every use is logged in `import_log` (migration 009). Tune with `'ai' => [..., 'limits' => ['per_minute' => 5, 'per_day_user' => 50, 'per_day_total' => 200]]`. Remove the `ai` key to switch the AI off. Also set a spend cap/quota on the key in Google AI Studio.
+- All responses carry `nosniff`, `X-Frame-Options: SAMEORIGIN`, a Content-Security-Policy, Referrer-Policy, Permissions-Policy and HSTS (over HTTPS) via `lib/security.php`.
+- Keep `config.local.php` out of reach: best is to move it above the web root. The root `.htaccess` blocks it (and `lib/`, `migrations/`, `storage/`, SQL files) on Apache, including when nginx is only a reverse proxy in front of Apache. Only if nginx serves PHP directly, add:
+
+```nginx
+location ~ ^/(lib|migrations|storage|\.git)/ { deny all; }
+location ~ ^/(config(\.local)?\.php|schema\.sql|README.*)$ { deny all; }
+```
+
+## Downloads
+
+Every song page offers ProChord text, PDF, PowerPoint and ProPresenter 7 (`.pro`) downloads (`download.php?id=&format=txt|pdf|pptx|pro`). Saving or importing a song regenerates the txt, pptx and pro files on the server in plain PHP. The PDF is rendered by an editor's browser (for correct Thai text) and uploaded through `files.php` the first time a signed-in editor opens a song without one. The `.pro` and `.pptx` files are generated from the published formats; check them in the real applications.
+
+### File storage
+
+The `song_files` table only stores a pointer; the bytes live in the configured driver (`lib/storage.php`). Choose it in `config.local.php`:
+
+```php
+'storage' => [
+    'driver' => 'local',                    // local | s3 | gdrive
+    'dir'    => '/var/www/worship-files',   // local: folder writable by PHP, ideally outside the web root (default: ./storage/files)
+    's3' => [                               // any S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, MinIO
+        'endpoint' => 'https://<account>.r2.cloudflarestorage.com',
+        'region' => 'auto', 'bucket' => 'worship', 'access_key' => '...', 'secret_key' => '...',
+        'public_url' => 'https://cdn.example.com',   // optional CDN in front of the bucket: downloads redirect there
+    ],
+    'gdrive' => [                           // Google Drive through a service account
+        'service_account_file' => '/path/to/service-account.json',
+        'folder_id' => '...',               // share this folder (or Shared Drive) with the service account's email
+    ],
+],
+```
+
+New and regenerated files go to the configured driver. After changing driver (or after migration 008), sign in as admin, open the account page and press **Move files to current driver** to move older files (database blobs or the previous driver) over. Without `public_url`, and for Google Drive, downloads are proxied through PHP. Service accounts have no Drive quota of their own, so use a Shared Drive folder.
+
+
+After migration `033_cdn_settings.sql`, **Admin → System → CDN delivery** manages a public HTTPS CDN base URL without editing server configuration. Save a URL to override `storage.s3.public_url`, save an empty field to disable CDN redirects, or choose **Use server settings** to remove the override. Changes persist in MySQL across deployments and apply to S3-stored downloads and MP3s (including older S3 files); local/Drive files and the site's static assets are unaffected. Existing cached redirects can remain for up to five minutes. The CDN origin must expose the same object paths, including any base-path prefix. For Bunny use a Pull Zone backed by the S3 bucket; direct Bunny Storage is not an implemented driver. Bucket credentials and upload driver configuration remain server-side. The form does not test reachability or move any files.
+
+## Teams and scheduling
+
+Organization admins can set each position's priority to High, Normal (the default), or Low on Teams. Auto-scheduling fills higher-priority positions first; within each priority it retains scarce-skill ordering and fair workload selection. Existing assignments are unchanged. Manual scheduling groups positions under their team headings and still filters people by the selected position. Apply migration 034 before deploying this feature.
+
+App notifications are account-wide: enabling push once on a device covers every organization the account currently belongs to, irrespective of the open Team page. The notification title identifies the organization; tapping it opens that organization's Team page. Membership and account notification preferences are checked on delivery; revoked memberships cannot read pending inbox entries. Device/browser push permission, a working subscription and the notification worker are still required.
+
+One account can belong to multiple organizations with independent roles and roster entries. Accept another organization's invitation while signed in to join it with the same account. **New organization** appears only during Team onboarding when the account has no organization, not on My Schedule or other existing-organization tabs. Self-service creation is limited to three organizations per account in 24 hours; there is no membership-count limit. Site admins can still create an organization for another owner through site administration.
+
+The labeled **Switch organization** selector appears when you have multiple memberships. Switching clears the previous organization's service editor and updates the Team URL; the browser remembers your selection. Each organization's schedules, people, roles and permissions remain separate. Plans show the organization name and a selector that returns to the selected organization's Services after a discard confirmation. Back to services keeps the plan's organization. Availability remains organization-specific, not automatically shared across organizations.
+
+`team.php` is a mobile-first Planning-Center-style area. Each organization (tenant) has its own teams, positions, people and service schedule. Access levels inside an organization: member (own schedule and block-out dates), scheduler (people and assignments), admin (teams, positions, access, invitations) and owner. Site admins are not automatically members of an organization. Invitations are single-use links valid for 7 days.
+
+Notifications are queued and delivered by cron: `* * * * * php /path/to/notify_worker.php`.
+
+### LINE and Messenger
+Removed for now (webhooks, linking and sending). The database columns remain unused, so they can be brought back later.
+
+### Installable app and native notifications
+Every page links `manifest.webmanifest` and registers `sw.js`, so the site can be installed to a phone's home screen (Android/desktop: Install button on the Team page; iPhone/iPad: Share > Add to Home Screen). Installed users can turn on push notifications on the Team page ("App and notifications"). In `Notify via` choose `App` or leave `Automatic`.
+
+Push uses Web Push with VAPID. The key pair is generated automatically on first use and stored in `app_settings` (requires PHP's openssl extension); optionally set `notify.vapid_subject` (a `mailto:` or https URL) in `config.local.php`. Pushes carry no content: the service worker fetches the pending message from `push.php?action=inbox` after waking up. iOS delivers web push only to apps added to the home screen (iOS 16.4+). The site must be served over HTTPS.
+
+### Pretty URLs
+Pages are served without the extension (/songs, /song?id=1, /plan, /team, /login, /signup) and the home page lives at the bare domain; /songs.php and /index.php redirect permanently. The rules are in .htaccess (Apache mod_rewrite, `RewriteBase /`). API endpoints such as uth.php and org.php keep their names. If nginx serves the site directly it needs the equivalent: `location / { try_files $uri $uri.php $uri/ =404; }` for the page names.
+
+
+### Scheduling, profile and plans
+- **Service plans belong to a team.** There is no global plan link; open a service on the Team page and use its song plan link (`plan?org=ID&id=ID`). Schedulers and above can edit, members can read.
+- **Auto-schedule** (Team > Services) fills each position's open slots (set the people needed per service in Team > Teams) with people who hold that position, are active, have no block-out on the date, are not already serving that service or date, and have not declined it. Work is shared fairly by recent and planned assignments. It shows a preview first and notifies people when you confirm.
+- **Notification settings** live on the account page (`/login`): preferred channel (stored per user) and app/push enable. Migration 016 adds `positions.slots` and `users.notify_pref`.
+- **ChordPro importer**: `import_chordpro.php` (admin POST in batches, or CLI `php import_chordpro.php [start] [end]`) imports charts from rperrett.net/chordpro as songs 100000 + source id, skipping titles that already exist. It publishes straight away; prefer the bulk import queue below.
+- **Bulk import queue** (site admins only, Admin > Bulk song import, `import.php`, `import_queue.php`, `lib/import_queue.php`, `lib/import_crawl.php`, migrations 020-022): paste any website address and the scanner follows the site's links, sitemap and search forms, queueing every page that holds a chord chart (tick "Only import these exact pages" to skip the scan). Songs are fetched into a staging table and checked by rules: songs without chords are ignored, English-only charts are ignored unless they are another language of a song already in the library or batch (matched by title or chord progression), in which case approving merges them in as an extra language version; any language in lib/languages.php (Thai, Burmese, ...) works the same way, a chart in a non-English language with no match imports normally, and in the duplicate panel you can merge any match that lacks a language of the draft (`Merge into this song`) so one song keeps every version, or mark it as a separate song; other checks cover missing title or lyrics, junk titles, garbled text, key mismatch, and duplicates in the library or the batch. Review them by hand (edit, approve, reject), run the AI check (score, issues and an optional corrected version; needs the `ai` config), or approve every clean song at once, optionally above a minimum AI score. Nothing is added to the library until approved. The single-song import (the **+** button) stays available to editors.
+- **Importer background worker** (import_worker.php, lib/import_worker.php, migration 027): Fetch songs and AI check all run on the server as a detached CLI process started by the website, so they keep going when the browser closes; the page only shows progress (it polls every 3s) and you can edit songs meanwhile. A failed page or song is retried 3 times (growing pause) before it is marked as an error and the worker moves on; the AI check does the same and stops if the AI service fails for 3 songs in a row. Each batch has one worker (a MariaDB GET_LOCK), which reports a heartbeat; if it dies the next status poll restarts it. If PHP's disable_functions blocks xec, add cron instead: `* * * * * php /path/to/import_worker.php --watch`.
+- **Suggested edits** (`suggest.php`, `suggestions.php`, `lib/song_edit.php`, migrations 024-025): on a song page, anyone who is not an editor (signed in or not) sees **Suggest edit**. It opens the normal edit form, but Send stores the proposed song in `song_suggestions` instead of changing it. Editors and admins review the queue at `/suggestions` (a count shows in the menu), see a field-by-field and line-by-line diff, and approve (applies it to the song) or reject. Anonymous senders can leave a name; a hidden spam field, one pending suggestion per song, 10 pending in total and 5 per hour per IP 
+- **Spam protection** (`lib/antispam.php`, `assets/captcha.js`): sign in, registration and anonymous suggested edits all use a hidden honeypot field, a 3-second minimum fill time (registration and suggestions), a spam filter (links and promo words in names/notes; anonymous suggestions cannot add links to a song) and the existing per-IP limits. An optional captcha is switched on by adding `'captcha' => ['provider' => 'hcaptcha' | 'recaptcha' | 'turnstile', 'site_key' => '...', 'secret' => '...']` to `config.local.php` (see `config.local.php.example`; reCAPTCHA must be a v2 checkbox key). It is then required for registration and anonymous suggestions, and for sign in after 3 failed attempts from the same IP. Without keys the captcha is simply off.
+- **Media and MP3s** (`lib/media.php`, `audio.php`, migration 026): each language version of a song can have one MP3 stored on our server (storage driver from the config; served through `audio.php` with seeking, or redirected to the CDN for S3). Editors upload or remove it in the song edit form, and `audio.php?id=&lang=` is public. Every importer (bulk queue, single-song import) now scans the page for YouTube and Spotify links and `.mp3` links (audio tags, links, embedded JSON) and puts them in the draft; MP3 links appear in the importer review as a textarea, and on approve/save the first working one is downloaded (max 30 MB, SSRF-guarded) and attached. Only import from your own and friends' sites. Upload size is limited by PHP `upload_max_filesize` / `post_max_size`.
+
+## Scaling to hundreds of concurrent users
+
+Done in code:
+- Public song reads (`api.php` list and song fetch) send `Cache-Control: public` (10-20s) plus an ETag, so nginx and browsers absorb repeat traffic and answer with 304.
+- The song list is paged: the Songs page loads 50 rows at a time (`api.php?limit=50&offset=N`, response has `matched` and `has_more`) as you scroll, and search is a debounced AJAX call that fetches only the first page, so a search never transfers the whole library. Identical queries are served from the public cache.
+- Advanced search on the Songs page (`api.php?in=title,credits,lyrics&key=C&has=th`) can also search lyrics (chords and {directives} are stripped before matching, minimum 2 characters), writers/translator, original key and available chart language. Lyrics search is a LIKE scan over song_versions.lyrics, so it only runs when the Lyrics box is ticked; results are cached like other public reads.
+- Static assets are cached by the service worker; pages and per-user API calls always hit the network.
+
+Recommended server-side steps, in order of impact:
+1. PHP-FPM sized to RAM: `pm = dynamic`, `pm.max_children` about (free RAM / 60 MB), and enable OPcache (`opcache.enable=1`, `opcache.validate_timestamps=0` in production, 128 MB+).
+2. nginx `fastcgi_cache` (or proxy_cache) for `api.php` GET requests without the `wsid` cookie, honouring the Cache-Control above; gzip/brotli for json, css and js; long `expires` for `/assets/`.
+3. MariaDB: `innodb_buffer_pool_size` about 50-70% of DB RAM, `max_connections` at or above PHP-FPM children, slow query log on. Song search uses `LIKE '%q%'`; if the library passes about 50k songs add a FULLTEXT index.
+4. Sessions (implemented): install `php-redis` and Redis, then add `'session' => ['redis' => 'tcp://127.0.0.1:6379']` to `config.php` (optionally `?auth=PASSWORD&prefix=wl:`). Without the extension or if Redis is down the app falls back to file sessions automatically.
+5. Notifications (implemented): nothing sends from a web request. Assignments, reminders and the "Send test" button only queue rows; `* * * * * php /path/to/notify_worker.php` delivers them (guarded by a DB lock against overlapping runs).
+6. Rate-limit login and import endpoints at nginx (`limit_req`) and keep `import_*.php` admin-only.
+7. Load test before launch (`k6` or `hey` against `/songs`, `api.php?q=` and `api.php?id=`) and watch PHP-FPM `slowlog`, DB connections and CPU.

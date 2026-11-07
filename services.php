@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+// Service plans: ordered song lists that belong to a team (organization). Members can read them; schedulers and above can change them.
+require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/songs.php';
+require_once __DIR__ . '/lib/languages.php';
+require __DIR__ . '/lib/orgs.php';
+
+function readServiceInput(array $input): array
+{
+    $title = trim((string) ($input['title'] ?? ''));
+    $date = trim((string) ($input['service_date'] ?? ''));
+    $notes = trim((string) ($input['notes'] ?? ''));
+    $songs = $input['songs'] ?? [];
+    if ($title === '' || mb_strlen($title) > 200 || mb_strlen($notes) > 2000 || !is_array($songs) || count($songs) > 100) {
+        fail('invalid', 'Enter a service name and a valid song list.');
+    }
+    if ($date !== '' && !(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date) !== false)) {
+        fail('invalid', 'Enter a service name and a valid song list.');
+    }
+    $clean = [];
+    foreach (array_values($songs) as $song) {
+        $songId = filter_var($song['song_id'] ?? null, FILTER_VALIDATE_INT);
+        $key = (string) ($song['key'] ?? '');
+        if (!$songId || $songId < 1 || ($key !== '' && !in_array($key, validKeys(), true))) {
+            fail('invalid', 'Enter a service name and a valid song list.');
+        }
+        $clean[] = [$songId, $key];
+    }
+    return [$title, $date === '' ? null : $date, $notes, $clean];
+}
+
+function loadService(PDO $db, int $id): ?array
+{
+    $statement = $db->prepare('SELECT s.id, s.org_id, s.title, s.service_date, s.notes, s.owner_id, u.display_name AS owner_name, u.username AS owner_username FROM services s LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ?');
+    $statement->execute([$id]);
+    $service = $statement->fetch();
+    if (!$service) {
+        return null;
+    }
+    $songs = $db->prepare(
+        'SELECT ss.song_id, ss.song_key AS `key`, g.title, g.artist, g.original_key
+           FROM service_songs ss JOIN songs g ON g.id = ss.song_id WHERE ss.service_id = ? ORDER BY ss.position, ss.id'
+    );
+    $songs->execute([$id]);
+    $service['songs'] = $songs->fetchAll();
+    foreach ($service['songs'] as &$row) {
+        $versions = loadVersions($db, (int) $row['song_id']);
+        $row['titles'] = (object) array_map(static fn ($v) => $v['title'], $versions);
+        $row['media'] = [];
+        foreach ($versions as $lang => $v) {
+            foreach (['spotify', 'youtube'] as $kind) {
+                if (($v[$kind] ?? '') !== '') {
+                    $row['media'][] = ['lang' => (string) $lang, 'kind' => $kind, 'url' => $v[$kind]];
+                }
+            }
+        }
+    }
+    unset($row);
+    return $service;
+}
+
+function saveServiceSongs(PDO $db, int $serviceId, array $songs): void
+{
+    $db->prepare('DELETE FROM service_songs WHERE service_id = ?')->execute([$serviceId]);
+    $insert = $db->prepare('INSERT INTO service_songs (service_id, song_id, position, song_key) VALUES (?, ?, ?, ?)');
+    foreach ($songs as $position => [$songId, $key]) {
+        $insert->execute([$serviceId, $songId, $position, $key]);
+    }
+}
+
+try {
+    $db = db();
+    $user = requireUser();
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+    if ($method === 'GET') {
+        if (isset($_GET['id'])) {
+            $service = loadService($db, (int) $_GET['id']);
+            if (!$service || !$service['org_id']) {
+                fail('not_found', 'Service not found.', 404);
+            }
+            $level = requireOrg($db, $user, (int) $service['org_id']);
+            $service['can_edit'] = orgLevelAtLeast($level, 'scheduler');
+            respond(['service' => $service]);
+        }
+        $orgId = (int) filter_var($_GET['org'] ?? 0, FILTER_VALIDATE_INT);
+        $level = requireOrg($db, $user, $orgId);
+        $statement = $db->prepare(
+            'SELECT s.id, s.title, s.service_date, s.service_time, s.owner_id, COUNT(ss.id) AS song_count
+               FROM services s LEFT JOIN service_songs ss ON ss.service_id = s.id
+              WHERE s.org_id = ?
+              GROUP BY s.id ORDER BY s.service_date IS NULL, s.service_date DESC, s.id DESC LIMIT 200'
+        );
+        $statement->execute([$orgId]);
+        respond(['services' => $statement->fetchAll(), 'can_edit' => orgLevelAtLeast($level, 'scheduler')]);
+    }
+
+    if (!in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
+        header('Allow: GET, POST, PUT, DELETE');
+        fail('method', 'Method not allowed.', 405);
+    }
+    requireCsrf();
+    $input = jsonBody();
+
+    if ($method === 'POST') {
+        $orgId = (int) filter_var($input['org'] ?? 0, FILTER_VALIDATE_INT);
+        requireOrg($db, $user, $orgId, 'scheduler');
+        [$title, $date, $notes, $songs] = readServiceInput($input);
+        $db->beginTransaction();
+        $db->prepare('INSERT INTO services (org_id, title, service_date, notes, owner_id) VALUES (?, ?, ?, ?, ?)')->execute([$orgId, $title, $date, $notes, $user['id']]);
+        $id = (int) $db->lastInsertId();
+        saveServiceSongs($db, $id, $songs);
+        $db->commit();
+        respond(['id' => $id], 201);
+    }
+
+    $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
+    $service = $id ? loadService($db, (int) $id) : null;
+    if (!$service) {
+        fail('not_found', 'Service not found.', 404);
+    }
+    requireOrg($db, $user, (int) $service['org_id'], 'scheduler');
+
+    if ($method === 'PUT') {
+        [$title, $date, $notes, $songs] = readServiceInput($input);
+        $db->beginTransaction();
+        $db->prepare('UPDATE services SET title = ?, service_date = ?, notes = ? WHERE id = ?')->execute([$title, $date, $notes, $id]);
+        saveServiceSongs($db, (int) $id, $songs);
+        $db->commit();
+        respond(['ok' => true]);
+    }
+
+    $db->prepare('DELETE FROM services WHERE id = ?')->execute([$id]);
+    respond(['ok' => true]);
+} catch (Throwable $error) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    error_log($error->__toString());
+    fail('server', 'The database is unavailable. Check the MySQL service, schema, credentials, and PDO MySQL extension.', 500);
+}

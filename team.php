@@ -1,0 +1,412 @@
+<?php require_once __DIR__ . '/lib/security.php'; require_once __DIR__ . '/lib/header.php'; ?>
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#252B49">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="robots" content="noindex">
+    <title>นมัสการ.ไทย</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
+    <link rel="stylesheet" href="assets/header.css">
+    <style>
+        :root { color-scheme: light; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
+        * { box-sizing: border-box; }
+        body { display: flex; min-width: 0; min-height: 100vh; flex-direction: column; margin: 0; color: var(--text); background: #fff; font: 15px "Open Sans", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+        a { color: var(--link); }
+        .lang-switch { display: inline-flex; overflow: hidden; border: 2px solid white; border-radius: 999px; }
+        .lang-switch button { min-width: 40px; height: 32px; padding: 0 10px; border: 0; color: white; background: transparent; }
+        .lang-switch button[aria-pressed="true"] { color: var(--navy); background: white; }
+        main { width: 100%; max-width: 860px; flex: 1; margin: 0 auto; padding: 16px 14px 90px; }
+        h1, h2, h3 { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        h1 { margin: 0 0 14px; font-size: 24px; }
+        h2 { margin: 0 0 10px; font-size: 18px; }
+        .card { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+        .stack { display: grid; gap: 12px; }
+        .field { display: grid; gap: 6px; }
+        .field label { color: var(--link); font-size: 13px; font-weight: 600; }
+        .field input, .field select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+        input:focus, select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgb(37 43 73 / 14%); outline: 0; }
+        .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; color: var(--link); background: white; font-family: var(--heading-font); font-weight: 500; text-decoration: none; }
+        .button.small { min-height: 38px; padding: 0 12px; font-size: 13px; }
+        .button-primary { border-color: var(--navy); color: white; background: var(--navy); }
+        .button-danger { color: var(--crimson); }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .row.between { justify-content: space-between; }
+        .grow { flex: 1; min-width: 0; }
+        .muted { color: var(--muted); font-size: 13px; }
+        .message { min-height: 22px; margin: 0; font-size: 14px; }
+        .message.error { color: var(--crimson); }
+        .message.ok { color: #1f7a3d; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
+        .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
+        .badge.declined { color: var(--crimson); background: #fbe5e8; }
+        .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .item:last-child { border-bottom: 0; }
+        .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        .tabbar { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; border-top: 1px solid var(--line); background: white; padding-bottom: env(safe-area-inset-bottom); }
+        .tabbar button { flex: 1; min-height: 56px; padding: 4px; border: 0; color: var(--muted); background: transparent; font-family: var(--heading-font); font-size: 12px; font-weight: 600; }
+        .tabbar button[aria-selected="true"] { color: var(--crimson); box-shadow: inset 0 3px 0 var(--crimson); }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+        @media (min-width: 700px) { main { padding-top: 28px; } }
+    </style>
+</head>
+<body>
+    <?php renderHeader('team'); ?>
+    <main id="root"></main>
+    <nav class="tabbar" id="tabs" role="tablist"></nav>
+<?php renderFooter(false); ?>
+<script src="assets/langs.js"></script>
+<script src="assets/datepick.js"></script>
+<script>
+(() => {
+    const messages = {
+        en: {
+            songs: 'Songs', plans: 'Service plans', team: 'Team', my: 'My schedule', services: 'Services', people: 'People', teams: 'Teams', members: 'Access',
+            org: 'Organization', newOrg: 'New organization', orgName: 'Organization name', create: 'Create', noOrg: 'You are not in an organization yet. Open an invitation link from your church, or register a new church with a separate account.', landTitle: 'Plan your church’s worship team', landIntro: 'Team helps your church organize everyone who serves, and share the song library with them.', landF1: 'Teams and positions, such as vocals, band, sound and slides', landF2: 'Schedule people for each service, with accept or decline replies', landF3: 'Automatic scheduling that shares the work fairly and respects unavailable dates', landF4: 'Notifications to the installed app, with reminders before each service', landF5: 'Invite volunteers and give leaders the access they need', landCta: 'Register your church', landCtaInvite: 'Create an account to join', landSignIn: 'Sign in', landHave: 'Already have an account?', landInvite: 'You have been invited to join a team. Sign in, or create an account, to accept.', createInAdmin: 'Create an organization in Admin',
+            accept: 'Accept', decline: 'Decline', declineNote: 'Reason (optional)', nothing: 'Nothing scheduled.', confirmDeleteService: 'Delete this service, its song plan and all its team assignments?', blockouts: 'Dates I am unavailable', from: 'From', to: 'To', reason: 'Reason', add: 'Add', remove: 'Remove', save: 'Save', saved: 'Saved.',
+            noPerson: 'You are not on this organization’s roster.', title: 'Title', date: 'Date', time: 'Time', newService: 'New service', playMode: 'Play mode', editSchedule: 'Edit schedule', nobodyScheduled: 'Nobody is scheduled yet.', noServices: 'No services yet.', backToServices: 'Back to services', serviceDetails: 'Service details', whoServes: 'Who is serving', addPerson: 'Add someone', pickPosition: 'Choose a position…', pickPerson: 'Choose a person…', pickBoth: 'Choose a position and a person.', assignBtn: 'Add to schedule', assign: 'Assign…', unassign: 'Remove',
+            name: 'Name', phone: 'Phone', email: 'Email', notify: 'Notify via', positions: 'Positions', addPerson: 'Add person', team1: 'Team name', addTeam: 'Add team', position1: 'New position', confirm: 'Are you sure?',
+            invite: 'Create invitation link', level: 'Level', copy: 'Link (valid 7 days):', member: 'Member', scheduler: 'Scheduler', admin: 'Admin', owner: 'Owner', auto: 'Automatic', push: 'App', none: 'None',
+            pending: 'Pending', accepted: 'Accepted', declined: 'Declined', joined: 'You joined the organization.', blocked: 'This person is unavailable on that date. Assign anyway?', edit: 'Edit', del: 'Delete', linked: 'linked',
+            app: 'App and notifications', installBtn: 'Install app', installHelp: 'Install this site as an app on your device for quick access and notifications.', iosHint: 'On iPhone/iPad: tap Share, then "Add to Home Screen", then open the app from your home screen to enable notifications.', installed: 'Installed as an app.',
+            notifySettings: 'Notification settings', notifyHelp: 'Notifications are set in your profile.', planSongs: 'Song plan', autoSchedule: 'Auto-schedule', autoHelp: 'Fill open positions on upcoming services using each person\'s positions and unavailable dates.', autoNone: 'Nothing to fill. Check that people have positions and positions have slots.', autoConfirm: 'Assign and notify', autoUnfilled: 'Could not fill', autoDone: 'Scheduled and notified.', slots: 'People needed per service', pushOn: 'Notifications are on for this device.', pushOff: 'Turn on notifications', pushDisable: 'Turn off', pushTest: 'Send test', pushUnsupported: 'Notifications are not available in this browser.', pushDenied: 'Notifications are blocked. Allow them in your browser settings.', pushFail: 'Could not enable notifications.', pushSent: 'Test sent.', pushNone: 'No device received the test.',
+            requestFailed: 'Request failed.', networkError: 'Could not reach the server.', linkCode: 'Link LINE / Messenger', linkHelp: 'Send this code to the organization’s LINE or Messenger account to receive notifications:',
+        },
+        th: {
+            songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', my: 'ตารางของฉัน', services: 'การนมัสการ', people: 'บุคคล', teams: 'ทีม', members: 'สิทธิ์',
+            org: 'องค์กร', newOrg: 'องค์กรใหม่', orgName: 'ชื่อองค์กร', create: 'สร้าง', noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เปิดลิงก์เชิญจากคริสตจักรของคุณ หรือลงทะเบียนคริสตจักรใหม่ด้วยบัญชีอื่น', landTitle: 'จัดทีมนมัสการของคริสตจักรคุณ', landIntro: 'ทีมช่วยให้คริสตจักรจัดระเบียบผู้ที่รับใช้ทั้งหมด และใช้คลังเพลงร่วมกัน', landF1: 'ทีมและตำแหน่ง เช่น นักร้อง วงดนตรี เสียง และสไลด์', landF2: 'จัดคนเข้าเวรแต่ละนมัสการ พร้อมตอบรับหรือปฏิเสธ', landF3: 'จัดตารางอัตโนมัติอย่างเป็นธรรม โดยเคารพวันที่ไม่สะดวก', landF4: 'แจ้งเตือนไปยังแอปที่ติดตั้ง พร้อมเตือนก่อนนมัสการ', landF5: 'เชิญอาสาสมัคร และให้สิทธิ์ที่จำเป็นแก่ผู้นำ', landCta: 'ลงทะเบียนคริสตจักรของคุณ', landCtaInvite: 'สร้างบัญชีเพื่อเข้าร่วม', landSignIn: 'เข้าสู่ระบบ', landHave: 'มีบัญชีอยู่แล้ว?', landInvite: 'คุณได้รับเชิญเข้าร่วมทีม เข้าสู่ระบบหรือสร้างบัญชีเพื่อตอบรับ', createInAdmin: 'สร้างองค์กรในหน้าผู้ดูแล',
+            accept: 'ตอบรับ', decline: 'ปฏิเสธ', declineNote: 'เหตุผล (ไม่บังคับ)', nothing: 'ยังไม่มีตาราง', confirmDeleteService: 'ลบการนมัสการนี้ รวมถึงแผนเพลงและการมอบหมายทีมทั้งหมดหรือไม่?', blockouts: 'วันที่ฉันไม่ว่าง', from: 'ตั้งแต่', to: 'ถึง', reason: 'เหตุผล', add: 'เพิ่ม', remove: 'เอาออก', save: 'บันทึก', saved: 'บันทึกแล้ว',
+            noPerson: 'คุณไม่ได้อยู่ในรายชื่อขององค์กรนี้', title: 'ชื่อ', date: 'วันที่', time: 'เวลา', newService: 'การนมัสการใหม่', playMode: 'โหมดนมัสการ', editSchedule: 'แก้ไขตาราง', nobodyScheduled: 'ยังไม่มีใครถูกจัดตาราง', noServices: 'ยังไม่มีการนมัสการ', backToServices: 'กลับไปที่รายการ', serviceDetails: 'รายละเอียด', whoServes: 'ผู้ที่รับใช้', addPerson: 'เพิ่มบุคลากร', pickPosition: 'เลือกตำแหน่ง…', pickPerson: 'เลือกบุคคล…', pickBoth: 'กรุณาเลือกตำแหน่งและบุคคล', assignBtn: 'เพิ่มในตาราง', assign: 'มอบหมาย…', unassign: 'เอาออก',
+            name: 'ชื่อ', phone: 'โทรศัพท์', email: 'อีเมล', notify: 'แจ้งเตือนทาง', positions: 'ตำแหน่ง', addPerson: 'เพิ่มบุคคล', team1: 'ชื่อทีม', addTeam: 'เพิ่มทีม', position1: 'ตำแหน่งใหม่', confirm: 'แน่ใจหรือไม่?',
+            invite: 'สร้างลิงก์เชิญ', level: 'ระดับ', copy: 'ลิงก์ (ใช้ได้ 7 วัน):', member: 'สมาชิก', scheduler: 'ผู้จัดตาราง', admin: 'ผู้ดูแล', owner: 'เจ้าของ', auto: 'อัตโนมัติ', push: 'แอป', none: 'ไม่แจ้ง',
+            pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว', joined: 'เข้าร่วมองค์กรแล้ว', blocked: 'บุคคลนี้ไม่ว่างในวันนั้น ต้องการมอบหมายต่อหรือไม่?', edit: 'แก้ไข', del: 'ลบ', linked: 'เชื่อมแล้ว',
+            app: 'แอปและการแจ้งเตือน', installBtn: 'ติดตั้งแอป', installHelp: 'ติดตั้งเว็บไซต์นี้เป็นแอปบนอุปกรณ์เพื่อเข้าถึงได้เร็วและรับการแจ้งเตือน', iosHint: 'บน iPhone/iPad: แตะแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" จากนั้นเปิดแอปจากหน้าจอโฮมเพื่อเปิดการแจ้งเตือน', installed: 'ติดตั้งเป็นแอปแล้ว',
+            notifySettings: 'ตั้งค่าการแจ้งเตือน', notifyHelp: 'ตั้งค่าการแจ้งเตือนได้ในโปรไฟล์ของคุณ', planSongs: 'แผนเพลง', autoSchedule: 'จัดตารางอัตโนมัติ', autoHelp: 'เติมตำแหน่งว่างในบริการที่จะมาถึง โดยดูตำแหน่งของแต่ละคนและวันที่ไม่ว่าง', autoNone: 'ไม่มีอะไรให้เติม ตรวจสอบว่าบุคลากรมีตำแหน่งและตำแหน่งมีจำนวนคนที่ต้องการ', autoConfirm: 'มอบหมายและแจ้งเตือน', autoUnfilled: 'ไม่สามารถเติมได้', autoDone: 'จัดตารางและแจ้งเตือนแล้ว', slots: 'จำนวนคนต่อบริการ', pushOn: 'เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว', pushOff: 'เปิดการแจ้งเตือน', pushDisable: 'ปิด', pushTest: 'ส่งทดสอบ', pushUnsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน', pushDenied: 'การแจ้งเตือนถูกบล็อก กรุณาอนุญาตในการตั้งค่าเบราว์เซอร์', pushFail: 'ไม่สามารถเปิดการแจ้งเตือนได้', pushSent: 'ส่งทดสอบแล้ว', pushNone: 'ไม่มีอุปกรณ์ได้รับข้อความทดสอบ',
+            requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', linkCode: 'เชื่อม LINE / Messenger', linkHelp: 'ส่งรหัสนี้ไปที่บัญชี LINE หรือ Messenger ขององค์กรเพื่อรับการแจ้งเตือน:',
+        },
+    };
+    const auth = { user: null, csrf: '' };
+    const root = document.getElementById('root');
+    const tabs = document.getElementById('tabs');
+    let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
+
+    const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
+    function h(tag, attrs = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(attrs)) {
+            if (value === false || value == null) continue;
+            if (key === 'class') node.className = value;
+            else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+            else if (key === 'text') node.textContent = value;
+            else if (key === 'value') node.value = value;
+            else node.setAttribute(key, value === true ? '' : value);
+        }
+        for (const child of children.flat()) if (child != null) node.append(child);
+        return node;
+    }
+    async function call(path, options = {}) {
+        let response;
+        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } }); }
+        catch (error) { throw new Error(t('networkError')); }
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) { const e = new Error(result.error || t('requestFailed')); e.status = response.status; e.code = result.code; throw e; }
+        return result;
+    }
+    const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
+    const post = (action, body = {}) => call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
+    const atLeast = (need) => ['member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['member', 'scheduler', 'admin', 'owner'].indexOf(need);
+    const field = (label, input) => h('div', { class: 'field' }, h('label', { text: label }), input);
+    const dmyToIso = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) ? iso : ''; };
+    const dateInput = (props = {}) => h('input', { type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, ...props });
+    const fmtDate = (d, tm) => [String(d || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), String(tm || '').slice(0, 5)].filter(Boolean).join(' ');
+    const msg = h('p', { class: 'message', role: 'status' });
+    const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
+    const act = (fn) => async (event) => { try { await fn(event); } catch (error) { say(error.message); } };
+
+    Object.assign(messages.en, { noOrg: 'You are not in an organization yet. Join using an invitation link, or create an organization with this account.', createHelp: 'Use this account in multiple organizations. You own organizations you create; each organization has its own members, roles and schedules.', switchOrg: 'Switch organization', discardOrg: 'Switch organization and discard any unsaved changes?', createdOrg: 'Organization created.' });
+    Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
+    Object.assign(messages.en, { priority: 'Priority', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityHelp: 'Auto-scheduling fills High priority positions first, then Normal and Low. Within each priority, scarce skills and fair workload still apply.' });
+    Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงก่อน ตามด้วยปกติและต่ำ ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม' });
+    let renderVersion = 0;
+    function createOrgForm() {
+        const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
+        const submit = h('button', { type: 'submit', class: 'button button-primary', text: t('create') });
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        const form = h('form', { class: 'stack', onsubmit: async event => {
+            event.preventDefault();
+            if (editId !== null && !confirm(t('discardOrg'))) return;
+            submit.disabled = true; errorBox.textContent = '';
+            try {
+                const result = await post('org_create_self', { name: name.value });
+                editId = null; tab = 'my'; landed = false;
+                history.replaceState(null, '', location.pathname + location.search);
+                await loadOrgs(result.id);
+                say(t('createdOrg'), true);
+            } catch (error) { errorBox.textContent = error.message; }
+            finally { submit.disabled = false; }
+        } }, h('p', { class: 'muted', text: t('createHelp') }), h('div', { class: 'field' }, h('label', { for: 'newOrgName', text: t('orgName') }), name), submit, errorBox);
+        return h('details', { class: 'card' }, h('summary', { text: t('newOrg') }), form);
+    }
+    function rememberOrg() {
+        try { localStorage.setItem('wl_org', String(orgId)); }
+        catch (error) { console.warn('Organization selection cannot be saved.', error); }
+        const url = new URL(location.href);
+        url.searchParams.set('org', orgId);
+        url.searchParams.delete('invite');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    async function render() {
+        const version = ++renderVersion;
+        if (!auth.user) { tabs.replaceChildren(); renderLanding(); return; }
+        document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
+        document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
+        document.title = `${t('team')} – นมัสการ.ไทย`;
+        if (!orgs.length) {
+            root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),
+                createOrgForm(), msg);
+            return;
+        }
+        const overview = await get('overview');
+        if (version !== renderVersion) return;
+        data = overview;
+        if (location.hash === '#services' && !landed) { tab = 'services'; landed = true; }
+        const hm = location.hash.match(/^#service-(\d+|new)$/);
+        if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
+        const list = [['my', t('my')], ['services', t('services')]];
+        if (atLeast('scheduler')) list.push(['people', t('people')]);
+        if (atLeast('admin')) list.push(['teams', t('teams')], ['members', t('members')]);
+        if (!list.some(([k]) => k === tab)) tab = 'my', editId = null, landed = false;
+        // Keep the tab bar in place between renders and only update it when the set of tabs or their labels change.
+        const signature = list.map(([k, l]) => k + l).join('|');
+        if (tabs.dataset.sig !== signature) {
+            tabs.dataset.sig = signature;
+            tabs.replaceChildren(...list.map(([key, label]) => h('button', { role: 'tab', 'data-key': key, text: label, onclick: () => { tab = key; editId = null; if (location.hash) history.pushState(null, '', location.pathname + location.search); msg.textContent = ''; render(); } })));
+        }
+        for (const button of tabs.children) button.setAttribute('aria-selected', String(button.dataset.key === tab));
+        const picker = h('select', { id: 'organizationPicker', 'aria-label': t('switchOrg'), onchange: act(async (e) => {
+            if (editId !== null && !confirm(t('discardOrg'))) { e.target.value = String(orgId); return; }
+            orgId = +e.target.value; editId = null; landed = false; msg.textContent = '';
+            const url = new URL(location.href); url.hash = '';
+            history.replaceState(null, '', url.pathname + url.search);
+            rememberOrg(); await render();
+        }) },
+            orgs.map((o) => h('option', { value: o.id, text: o.name, selected: o.id === orgId })));
+        const body = await ({ my: viewMy, services: viewServices, people: viewPeople, teams: viewTeams, members: viewMembers })[tab]();
+        if (version !== renderVersion) return;
+        const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
+        root.replaceChildren(h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === tab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null), body, msg);
+    }
+
+    const statusBadge = (s) => h('span', { class: 'badge ' + s, text: t(s) });
+
+    async function viewMy() {
+        const me = await get('my');
+        const settings = h('a', { class: 'button', href: 'login', text: t('notifySettings') });
+        if (!me.person) return h('div', {}, h('p', { text: t('noPerson') }), settings);
+        const items = me.assignments.map((a) => h('div', { class: 'item' },
+            h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
+            h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
+            a.status === 'pending' ? h('div', { class: 'row', style: 'margin-top:8px' },
+                h('button', { class: 'button small button-primary', text: t('accept'), onclick: act(async () => { await post('respond', { id: a.id, status: 'accepted' }); render(); }) }),
+                h('button', { class: 'button small button-danger', text: t('decline'), onclick: act(async () => { const note = prompt(t('declineNote')) ?? ''; await post('respond', { id: a.id, status: 'declined', note }); render(); }) })) : null));
+        const start = dateInput({ required: true }), end = dateInput(), why = h('input', { maxlength: 200 });
+        return h('div', {}, h('div', { class: 'card stack' }, h('p', { class: 'muted', text: t('notifyHelp') }), settings),
+            h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
+            h('div', { class: 'card stack' }, h('h2', { text: t('blockouts') }),
+                me.blockouts.map((b) => h('div', { class: 'row between item' }, h('span', { text: `${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} ${b.reason}` }),
+                    h('button', { class: 'button small', text: t('remove'), onclick: act(async () => { await post('blockout_delete', { id: b.id }); render(); }) }))),
+                h('form', { class: 'stack', onsubmit: act(async (e) => { e.preventDefault(); const s = dmyToIso(start.value), e2 = end.value ? dmyToIso(end.value) : s; if (!s || !e2) { alert('dd/mm/yyyy'); return; } await post('blockout_add', { start_date: s, end_date: e2, reason: why.value }); render(); }) },
+                    field(t('from'), start), field(t('to'), end), field(t('reason'), why), h('button', { class: 'button button-primary', text: t('add') }))));
+    }
+
+    async function viewServices() {
+        if (editId !== null) return viewServiceEdit();
+        const { services } = await get('schedule');
+        const nodes = services.map((s) => {
+            const card = h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('span', { class: 'name', text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) })));
+            if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
+            for (const a of s.assignments) {
+                card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
+                    a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null));
+            }
+            card.append(h('div', { class: 'row' },
+                atLeast('scheduler') ? h('button', { class: 'button button-primary', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null,
+                h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` })));
+            return card;
+        });
+        if (!nodes.length) nodes.push(h('p', { class: 'muted', text: t('noServices') }));
+        if (atLeast('scheduler')) {
+            nodes.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: `+ ${t('newService')}`, onclick: () => openEdit('new') })));
+        }
+        if (atLeast('scheduler')) {
+            const out = h('div', { class: 'stack' });
+            const run = async (commit) => {
+                const r = await post('autoschedule', { commit });
+                out.replaceChildren();
+                if (commit) { say(t('autoDone'), true); render(); return; }
+                if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
+                out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
+                if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.position} ×${u.missing})`).join('; ') }));
+                if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: act(() => run(true)) }));
+            };
+            nodes.splice(1, 0, h('details', { class: 'card' }, h('summary', { text: t('autoSchedule') }), h('div', { class: 'stack', style: 'margin-top:10px' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: act(() => run(false)) }), out)));
+        }
+        return h('div', {}, nodes);
+    }
+
+    function openEdit(id) { editId = id; history.pushState(null, '', `#service-${id}`); render(); }
+    function closeEdit() { editId = null; history.pushState(null, '', location.pathname + location.search); render(); }
+    window.addEventListener('popstate', () => { const m = location.hash.match(/^#service-(\d+|new)$/); editId = m ? (m[1] === 'new' ? 'new' : +m[1]) : null; if (auth.user) { tab = 'services'; render(); } });
+
+    // Manual scheduling page for one service: details plus who serves in each position.
+    async function viewServiceEdit() {
+        const isNew = editId === 'new';
+        const { services } = await get('schedule');
+        const s = isNew ? { title: '', service_date: '', service_time: '', assignments: [] } : services.find((x) => x.id === editId);
+        if (!s) { editId = null; return viewServices(); }
+        const title = h('input', { maxlength: 200, required: true, value: s.title }), date = dateInput({ value: fmtDate(s.service_date) }), time = h('input', { type: 'time', value: String(s.service_time || '').slice(0, 5) });
+        const details = h('form', { class: 'card stack', onsubmit: act(async (e) => {
+            e.preventDefault();
+            if (date.value.trim() && !dmyToIso(date.value)) { say('dd/mm/yyyy'); return; }
+            const r = await post('service_save', { id: isNew ? undefined : s.id, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value });
+            if (isNew) { editId = r.id; history.replaceState(null, '', `#service-${r.id}`); }
+            say(t('saved'), true); render();
+        }) }, h('h2', { text: t('serviceDetails') }), field(t('title'), title), h('div', { class: 'row' }, field(t('date'), date), field(t('time'), time)), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') })));
+        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })), details];
+        if (!isNew) {
+            const card = h('div', { class: 'card stack' }, h('h2', { text: t('whoServes') }));
+            if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
+            for (const a of s.assignments) {
+                card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
+                    a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null,
+                    h('button', { class: 'button small', type: 'button', text: t('unassign'), onclick: act(async () => { await post('unassign', { id: a.id }); render(); }) })));
+            }
+            const pos = h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }), data.teams.map(team => {
+                const positions = data.positions.filter(p => p.team_id === team.id);
+                return positions.length ? h('optgroup', { label: team.name }, positions.map(p => h('option', { value: p.id, text: p.name }))) : null;
+            }));
+            const who = h('select', { 'aria-label': t('people') }, h('option', { value: '', text: t('people') }));
+            const fill = () => { who.replaceChildren(h('option', { value: '', text: t('pickPerson') }), ...data.people.filter((p) => p.active && (!pos.value || p.position_ids.includes(+pos.value))).map((p) => h('option', { value: p.id, text: p.name }))); };
+            pos.addEventListener('change', fill); fill();
+            const add = act(async () => {
+                if (!pos.value || !who.value) { say(t('pickBoth')); return; }
+                const body = { service_id: s.id, person_id: +who.value, position_id: +pos.value };
+                try { await post('assign', body); } catch (error) { if (error.status === 409 && confirm(t('blocked'))) await post('assign', { ...body, force: true }); else throw error; }
+                render();
+            });
+            card.append(h('div', { class: 'stack item' }, h('strong', { text: t('addPerson') }), pos, who, h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: t('assignBtn'), onclick: add }))));
+            nodes.push(card);
+            nodes.push(h('div', { class: 'row' }, h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }),
+                h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) })));
+        }
+        return h('div', { class: 'stack' }, nodes);
+    }
+
+    async function viewPeople() {
+        const nodes = data.people.map((p) => {
+            const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
+            const checks = data.positions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
+            return h('details', { class: 'card' }, h('summary', {}, h('span', { class: 'name', text: p.name })),
+                h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: act(async (e) => {
+                    e.preventDefault();
+                    await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: checks.filter((c) => c.firstChild.checked).map((c) => +c.firstChild.value) });
+                    render();
+                }) }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email), h('div', { class: 'chips' }, checks),
+                    h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
+                        atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
+                        h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))));
+        });
+        const name = h('input', { maxlength: 120, required: true });
+        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); render(); }) }, h('h2', { text: t('addPerson') }), field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
+        return h('div', {}, nodes);
+    }
+
+    async function viewTeams() {
+        const nodes = data.teams.map((team) => {
+            const pos = h('input', { maxlength: 100, placeholder: t('position1'), required: true });
+            return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
+                h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
+                h('p', { class: 'muted', text: t('priorityHelp') }),
+                data.positions.filter((p) => p.team_id === team.id).map((p) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: p.name }),
+                    field(t('priority'), h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
+                        const select = e.target;
+                        select.disabled = true;
+                        try { await post('position_priority', { id: p.id, priority: +select.value }); p.priority = +select.value; }
+                        catch (error) { select.value = String(p.priority); throw error; }
+                        finally { select.disabled = false; }
+                    }) }, [[2, 'priorityHigh'], [1, 'priorityNormal'], [0, 'priorityLow']].map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
+                    h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': t('slots'), title: t('slots'), style: 'width:64px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) }),
+                    h('button', { class: 'button small', text: t('remove'), onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))),
+                h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => { e.preventDefault(); await post('position_save', { team_id: team.id, name: pos.value }); render(); }) }, h('div', { class: 'grow' }, pos), h('button', { class: 'button small button-primary', text: t('add') })));
+        });
+        const name = h('input', { maxlength: 100, required: true });
+        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) }, field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam') })));
+        return h('div', {}, nodes);
+    }
+
+    async function viewMembers() {
+        const levels = ['member', 'scheduler', 'admin', 'owner'];
+        const nodes = data.members.map((m) => h('div', { class: 'row item' }, h('span', { class: 'grow name', text: m.display_name || m.username }),
+            h('select', { 'aria-label': t('level'), onchange: act(async (e) => { await post('member_set', { user_id: m.id, level: e.target.value }); render(); }) },
+                levels.map((l) => h('option', { value: l, text: t(l), selected: l === m.level })), h('option', { value: 'remove', text: t('remove') }))));
+        const level = h('select', {}, levels.slice(0, data.level === 'owner' ? 4 : 3).map((l) => h('option', { value: l, text: t(l) })));
+        return h('div', {}, h('div', { class: 'card' }, nodes),
+            h('div', { class: 'card stack' }, field(t('level'), level), h('button', { class: 'button button-primary', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: level.value }); prompt(t('copy'), r.url); }) })));
+    }
+
+    async function loadOrgs(select) {
+        orgs = (await call('org.php?action=orgs')).orgs.map((o) => ({ ...o, id: +o.id }));
+        let stored = 0;
+        try { stored = +(localStorage.getItem('wl_org') || 0); }
+        catch (error) { console.warn('Organization selection cannot be read.', error); }
+        const saved = +(select || stored);
+        orgId = orgs.some((o) => o.id === saved) ? saved : (orgs[0]?.id || 0);
+        if (orgId) rememberOrg();
+        await render();
+    }
+
+    function renderLanding() {
+        const invite = new URLSearchParams(location.search).get('invite');
+        document.title = ` – นมัสการ.ไทย`;
+        const signup = invite ? `signup?invite=${encodeURIComponent(invite)}` : 'signup';
+        root.replaceChildren(...[h('h1', { text: t('landTitle') }), h('p', { class: 'muted', text: t('landIntro') }),
+            invite ? h('p', { class: 'message ok', text: t('landInvite') }) : null,
+            h('ul', { class: 'card stack', style: 'padding-left:38px' }, ['landF1', 'landF2', 'landF3', 'landF4', 'landF5'].map((k) => h('li', { text: t(k) }))),
+            h('div', { class: 'row' }, h('a', { class: 'button button-primary', href: signup, text: t(invite ? 'landCtaInvite' : 'landCta') })),
+            h('p', { class: 'muted' }, t('landHave') + ' ', h('a', { href: 'login', text: t('landSignIn') }))].filter(Boolean));
+    }
+
+    async function boot() {
+        const invite = new URLSearchParams(location.search).get('invite');
+        if (invite) {
+            try { const r = await call('org.php?action=invite_accept', { method: 'POST', body: JSON.stringify({ token: invite }) }); history.replaceState(null, '', 'team'); await loadOrgs(r.org_id); say(t('joined'), true); return; }
+            catch (error) { await loadOrgs(); say(error.message); return; }
+        }
+        const org = +(new URLSearchParams(location.search).get('org') || 0);
+        await loadOrgs(org);
+    }
+
+    WL.mountUiPicker(document.getElementById('uiLangPicker'));
+    WL.mountContentPicker(document.getElementById('contentLangPicker'));
+    WL.onChange(() => { lang = WL.ui; render().catch(() => {}); });
+    document.addEventListener('wl-pwa', () => { if (auth.user && tab === 'my') render().catch(() => {}); });
+    WL.sessionInfo().then((me) => {
+        if (!me.user) { WL.init(me); lang = WL.ui; renderLanding(); return; }
+        auth.user = me.user; auth.csrf = me.csrf || '';
+        WL.init(me); lang = WL.ui;
+        return boot();
+    }).catch((error) => { root.textContent = error.message || t('networkError'); });
+})();
+</script>
+<script src="assets/pwa.js" defer></script>
+</body>
+</html>

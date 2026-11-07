@@ -1,0 +1,32 @@
+Options -Indexes
+
+# Never serve configuration, source helpers, SQL or stored files directly (Apache; nginx needs equivalent rules, see README).
+<FilesMatch "^(config(\.local)?\.php|config\.local\.php\.example|schema\.sql|.*\.sql|.*\.md|README.*)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+    RewriteRule ^robots\.txt$ robots.php [L]
+    RewriteRule ^(lib|migrations|schema|storage|tests|\.github|\.git)(/|$) - [F,L]
+
+    # Pretty URLs: /songs instead of /songs.php and the home page at the bare domain.
+    # Only direct browser requests are redirected (THE_REQUEST), so the internal rewrite below cannot loop. API endpoints keep their .php names.
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteCond %{THE_REQUEST} \s/index\.php[\s?]
+    RewriteRule ^index\.php$ / [R=301,L,QSA]
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteRule ^users(\.php)?/?$ /admin [R=301,L]
+    RewriteCond %{THE_REQUEST} \s/(songs|song|plan|team|login|signup|setup|admin)\.php[\s?]
+    RewriteRule ^(songs|song|plan|team|login|signup|setup|admin)\.php$ /$1 [R=301,L,QSA]
+    RewriteRule ^index/?$ / [R=301,L]
+    RewriteCond %{DOCUMENT_ROOT}/$1.php -f
+    RewriteRule ^(songs|song|plan|team|login|signup|setup|admin)$ $1.php [L,QSA]
+</IfModule>
+
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

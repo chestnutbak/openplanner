@@ -1,0 +1,444 @@
+<?php
+declare(strict_types=1);
+
+// Organizations (tenants), teams, people and scheduling. GET reads, POST changes (JSON body + X-CSRF-Token).
+// Levels inside an organization: member (own assignments and block-outs), scheduler (people and schedules),
+// admin (teams, positions, members, invites), owner (everything).
+require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/orgs.php';
+require __DIR__ . '/lib/notify.php';
+require __DIR__ . '/lib/scheduler.php';
+require_once __DIR__ . '/lib/antispam.php';
+
+function intParam(array $source, string $key): int
+{
+    return (int) filter_var($source[$key] ?? 0, FILTER_VALIDATE_INT);
+}
+
+function validDate(mixed $value): ?string
+{
+    $text = (string) $value;
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) && strtotime($text) !== false ? $text : null;
+}
+
+function personForUser(PDO $db, int $orgId, int $userId): ?array
+{
+    $statement = $db->prepare('SELECT * FROM people WHERE org_id = ? AND user_id = ?');
+    $statement->execute([$orgId, $userId]);
+    return $statement->fetch() ?: null;
+}
+
+function baseUrl(): string
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\');
+}
+
+try {
+    $db = db();
+    $user = requireUser();
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $action = (string) ($_GET['action'] ?? '');
+
+    if ($method === 'GET') {
+        if ($action === 'orgs') {
+            respond(['orgs' => userOrgs($db, $user['id'])]);
+        }
+        if ($action === 'admin_orgs') {
+            requireAdmin();
+            $rows = $db->query("SELECT o.id, o.name, o.created_at, (SELECT COUNT(*) FROM org_members m WHERE m.org_id = o.id) AS members, (SELECT COUNT(*) FROM people p WHERE p.org_id = o.id) AS people, (SELECT u.username FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = o.id AND m.level = 'owner' ORDER BY m.user_id LIMIT 1) AS owner FROM organizations o ORDER BY o.name")->fetchAll();
+            respond(['orgs' => $rows]);
+        }
+        $orgId = intParam($_GET, 'org');
+        $level = requireOrg($db, $user, $orgId);
+
+        if ($action === 'overview') {
+            $teams = $db->prepare('SELECT id, name FROM teams WHERE org_id = ? ORDER BY position_order, name');
+            $teams->execute([$orgId]);
+            $teams = $teams->fetchAll();
+            $positions = $db->prepare('SELECT p.id, p.team_id, p.name, p.slots, p.priority FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name');
+            $positions->execute([$orgId]);
+            $people = $db->prepare('SELECT id, user_id, name, phone, email, notify_pref, active FROM people WHERE org_id = ? ORDER BY name');
+            $people->execute([$orgId]);
+            $people = $people->fetchAll();
+            $links = $db->prepare('SELECT pp.person_id, pp.position_id FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?');
+            $links->execute([$orgId]);
+            $byPerson = [];
+            foreach ($links->fetchAll() as $l) {
+                $byPerson[(int) $l['person_id']][] = (int) $l['position_id'];
+            }
+            foreach ($people as &$person) {
+                $person['position_ids'] = $byPerson[(int) $person['id']] ?? [];
+                if (!orgLevelAtLeast($level, 'scheduler')) {
+                    $person['phone'] = $person['email'] = '';
+                }
+            }
+            unset($person);
+            $members = [];
+            if (orgLevelAtLeast($level, 'admin')) {
+                $m = $db->prepare('SELECT u.id, u.username, u.display_name, m.level FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? ORDER BY u.username');
+                $m->execute([$orgId]);
+                $members = $m->fetchAll();
+            }
+            respond(['level' => $level, 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+        }
+
+        if ($action === 'schedule') {
+            $from = validDate($_GET['from'] ?? '') ?? date('Y-m-d');
+            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= ?) ORDER BY service_date IS NULL, service_date, service_time LIMIT 60');
+            $services->execute([$orgId, $from]);
+            $services = $services->fetchAll();
+            $assignments = $db->prepare(
+                "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, a.decline_note, pe.name AS person, po.name AS position, t.name AS team
+                   FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN people pe ON pe.id = a.person_id
+                   JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
+                  WHERE s.org_id = ? AND (s.service_date IS NULL OR s.service_date >= ?) ORDER BY t.position_order, po.name"
+            );
+            $assignments->execute([$orgId, $from]);
+            $byService = [];
+            foreach ($assignments->fetchAll() as $a) {
+                $byService[(int) $a['service_id']][] = $a;
+            }
+            foreach ($services as &$service) {
+                $service['assignments'] = $byService[(int) $service['id']] ?? [];
+            }
+            unset($service);
+            respond(['services' => $services]);
+        }
+
+        if ($action === 'my') {
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) {
+                respond(['person' => null, 'assignments' => [], 'blockouts' => []]);
+            }
+            $mine = $db->prepare(
+                "SELECT a.id, a.status, s.id AS service_id, s.title, s.service_date, s.service_time, po.name AS position, t.name AS team
+                   FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
+                  WHERE a.person_id = ? AND (s.service_date IS NULL OR s.service_date >= CURDATE()) ORDER BY s.service_date, s.service_time"
+            );
+            $mine->execute([$person['id']]);
+            $blocks = $db->prepare('SELECT id, start_date, end_date, reason FROM blockouts WHERE person_id = ? AND end_date >= CURDATE() ORDER BY start_date');
+            $blocks->execute([$person['id']]);
+            respond(['person' => ['id' => (int) $person['id'], 'name' => $person['name']], 'assignments' => $mine->fetchAll(), 'blockouts' => $blocks->fetchAll()]);
+        }
+        fail('not_found', 'Unknown action.', 404);
+    }
+
+    if ($method !== 'POST') {
+        fail('method', 'Method not allowed.', 405);
+    }
+    requireCsrf();
+    $input = jsonBody();
+
+    // Self-service creation always makes the caller the owner; admin creation can choose an owner.
+    if ($action === 'org_create' || $action === 'org_create_self') {
+        $self = $action === 'org_create_self';
+        if (!$self) requireAdmin();
+        $name = $input['name'] ?? '';
+        if (!is_string($name) || !mb_check_encoding($name, 'UTF-8') || trim($name) === '' || mb_strlen($name) > 150 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
+            fail('invalid', 'Enter an organization name of 1-150 characters.');
+        }
+        $name = trim($name);
+        if ($self) rejectSpam($name);
+        $ownerId = $self ? $user['id'] : (int) ($input['owner_id'] ?? $user['id']);
+        $owner = $db->prepare('SELECT id, username, display_name FROM users WHERE id = ? AND active = 1');
+        $owner->execute([$ownerId]);
+        $owner = $owner->fetch();
+        if (!$owner) {
+            fail('invalid', 'Choose an active user as owner.');
+        }
+        $db->beginTransaction();
+        if ($self) {
+            $lock = $db->prepare('SELECT id FROM users WHERE id = ? FOR UPDATE');
+            $lock->execute([$user['id']]);
+            $recent = $db->prepare('SELECT COUNT(*) FROM organizations WHERE created_by = ? AND created_at >= NOW() - INTERVAL 1 DAY');
+            $recent->execute([$user['id']]);
+            if ((int) $recent->fetchColumn() >= 3) {
+                $db->rollBack();
+                fail('rate_limited', 'You can create up to three organizations in 24 hours. Please try again later.', 429);
+            }
+        }
+        $orgId = createOrganization($db, $name, $user['id'], $owner);
+        $db->commit();
+        respond(['id' => $orgId], 201);
+    }
+
+    if ($action === 'org_update' || $action === 'org_delete') {
+        requireAdmin();
+        $targetId = intParam($input, 'id');
+        $exists = $db->prepare('SELECT id FROM organizations WHERE id = ?');
+        $exists->execute([$targetId]);
+        if (!$exists->fetchColumn()) {
+            fail('not_found', 'Not found.', 404);
+        }
+        if ($action === 'org_update') {
+            $name = cleanText($input['name'] ?? '', 150);
+            if ($name === '') {
+                fail('invalid', 'Enter a name.');
+            }
+            $db->prepare('UPDATE organizations SET name = ? WHERE id = ?')->execute([$name, $targetId]);
+            respond(['ok' => true]);
+        }
+        // Services have no foreign key to the organization, so they are removed here (their songs and assignments cascade).
+        $db->beginTransaction();
+        $db->prepare('DELETE FROM services WHERE org_id = ?')->execute([$targetId]);
+        $db->prepare('DELETE FROM organizations WHERE id = ?')->execute([$targetId]);
+        $db->commit();
+        respond(['ok' => true]);
+    }
+
+    if ($action === 'invite_accept') {
+        $hash = hash('sha256', (string) ($input['token'] ?? ''));
+        $statement = $db->prepare('SELECT * FROM org_invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()');
+        $statement->execute([$hash]);
+        $invite = $statement->fetch();
+        if (!$invite) {
+            fail('invite', 'This invitation is invalid or has expired.', 404);
+        }
+        $db->beginTransaction();
+        $db->prepare('INSERT IGNORE INTO org_members (org_id, user_id, level) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $invite['level']]);
+        if ($invite['person_id']) {
+            $db->prepare('UPDATE people SET user_id = ? WHERE id = ? AND org_id = ? AND user_id IS NULL')->execute([$user['id'], $invite['person_id'], $invite['org_id']]);
+        } elseif (!personForUser($db, (int) $invite['org_id'], $user['id'])) {
+            $db->prepare('INSERT INTO people (org_id, user_id, name) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $user['display_name'] ?: $user['username']]);
+        }
+        $db->prepare('UPDATE org_invites SET used_at = NOW() WHERE id = ?')->execute([$invite['id']]);
+        $db->commit();
+        respond(['org_id' => (int) $invite['org_id']]);
+    }
+
+    $orgId = intParam($input, 'org');
+    $level = requireOrg($db, $user, $orgId);
+
+    switch ($action) {
+        case 'team_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            $name = cleanText($input['name'] ?? '', 100);
+            if ($name === '') {
+                fail('invalid', 'Enter a name.');
+            }
+            if (!empty($input['id'])) {
+                orgRow($db, 'teams', (int) $input['id'], $orgId);
+                $db->prepare('UPDATE teams SET name = ? WHERE id = ?')->execute([$name, (int) $input['id']]);
+                respond(['id' => (int) $input['id']]);
+            }
+            $db->prepare('INSERT INTO teams (org_id, name) VALUES (?, ?)')->execute([$orgId, $name]);
+            respond(['id' => (int) $db->lastInsertId()], 201);
+
+        case 'team_delete':
+            requireOrg($db, $user, $orgId, 'admin');
+            orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            $db->prepare('DELETE FROM teams WHERE id = ?')->execute([intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'position_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            orgRow($db, 'teams', intParam($input, 'team_id'), $orgId);
+            $name = cleanText($input['name'] ?? '', 100);
+            if ($name === '') {
+                fail('invalid', 'Enter a name.');
+            }
+            $db->prepare('INSERT INTO positions (team_id, name) VALUES (?, ?)')->execute([intParam($input, 'team_id'), $name]);
+            respond(['id' => (int) $db->lastInsertId()], 201);
+
+        case 'position_priority':
+            requireOrg($db, $user, $orgId, 'admin');
+            positionInOrg($db, intParam($input, 'id'), $orgId);
+            $priority = $input['priority'] ?? null;
+            if (!is_int($priority) || !in_array($priority, [0, 1, 2], true)) {
+                fail('invalid', 'Choose Low, Normal or High priority.');
+            }
+            $db->prepare('UPDATE positions SET priority = ? WHERE id = ?')->execute([$priority, intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'position_slots':
+            requireOrg($db, $user, $orgId, 'admin');
+            positionInOrg($db, intParam($input, 'id'), $orgId);
+            $db->prepare('UPDATE positions SET slots = ? WHERE id = ?')->execute([max(0, min(20, intParam($input, 'slots'))), intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'autoschedule':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $serviceIds = array_values(array_filter(array_map('intval', (array) ($input['service_ids'] ?? []))));
+            $result = autoSchedule($db, $orgId, $serviceIds);
+            if (!empty($input['commit'])) {
+                $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
+                foreach ($result['assignments'] as $a) {
+                    $insert->execute([$a['service_id'], $a['person_id'], $a['position_id']]);
+                    $assignmentId = (int) $db->lastInsertId();
+                    if ($assignmentId && $insert->rowCount()) {
+                        queueNotification($db, $orgId, (int) $a['person_id'], 'scheduled', [
+                            'assignment_id' => $assignmentId, 'service' => $a['service'], 'position' => $a['position'], 'date' => $a['date'] ?? '', 'time' => $a['time'],
+                            'url' => baseUrl() . '/team?org=' . $orgId,
+                        ]);
+                    }
+                }
+            }
+            respond($result + ['committed' => !empty($input['commit'])]);
+
+        case 'position_delete':
+            requireOrg($db, $user, $orgId, 'admin');
+            positionInOrg($db, intParam($input, 'id'), $orgId);
+            $db->prepare('DELETE FROM positions WHERE id = ?')->execute([intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'person_save':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $name = cleanText($input['name'] ?? '', 120);
+            if ($name === '') {
+                fail('invalid', 'Enter a name.');
+            }
+            $pref = in_array($input['notify_pref'] ?? '', ['auto', 'push', 'email', 'none'], true) ? $input['notify_pref'] : null;
+            $fields = [$name, cleanText($input['phone'] ?? '', 40), cleanText($input['email'] ?? '', 190), !empty($input['active']) || !isset($input['active']) ? 1 : 0];
+            $db->beginTransaction();
+            if (!empty($input['id'])) {
+                $personId = (int) $input['id'];
+                orgRow($db, 'people', $personId, $orgId);
+                $db->prepare('UPDATE people SET name = ?, phone = ?, email = ?, active = ?, notify_pref = COALESCE(?, notify_pref) WHERE id = ?')->execute([...$fields, $pref, $personId]);
+            } else {
+                $db->prepare('INSERT INTO people (org_id, name, phone, email, active, notify_pref) VALUES (?, ?, ?, ?, ?, ?)')->execute([$orgId, ...$fields, $pref ?? 'auto']);
+                $personId = (int) $db->lastInsertId();
+            }
+            if (isset($input['position_ids']) && is_array($input['position_ids'])) {
+                $db->prepare('DELETE FROM person_positions WHERE person_id = ?')->execute([$personId]);
+                $link = $db->prepare('INSERT IGNORE INTO person_positions (person_id, position_id) VALUES (?, ?)');
+                foreach (array_unique(array_map('intval', $input['position_ids'])) as $positionId) {
+                    positionInOrg($db, $positionId, $orgId);
+                    $link->execute([$personId, $positionId]);
+                }
+            }
+            $db->commit();
+            respond(['id' => $personId]);
+
+        case 'person_delete':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            orgRow($db, 'people', intParam($input, 'id'), $orgId);
+            $db->prepare('DELETE FROM people WHERE id = ?')->execute([intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'member_set':
+            requireOrg($db, $user, $orgId, 'admin');
+            $target = intParam($input, 'user_id');
+            $newLevel = (string) ($input['level'] ?? '');
+            $current = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
+            $current->execute([$orgId, $target]);
+            $currentLevel = $current->fetchColumn();
+            if ($currentLevel === false) {
+                fail('not_found', 'Not found.', 404);
+            }
+            // Only an owner may touch owners or grant ownership, and the last owner cannot be removed.
+            if (($currentLevel === 'owner' || $newLevel === 'owner') && $level !== 'owner') {
+                fail('forbidden', 'Only an owner can do that.', 403);
+            }
+            $owners = $db->prepare("SELECT COUNT(*) FROM org_members WHERE org_id = ? AND level = 'owner'");
+            $owners->execute([$orgId]);
+            if ($currentLevel === 'owner' && $newLevel !== 'owner' && (int) $owners->fetchColumn() <= 1) {
+                fail('last_owner', 'An organization needs at least one owner.');
+            }
+            if ($newLevel === 'remove') {
+                $db->prepare('DELETE FROM org_members WHERE org_id = ? AND user_id = ?')->execute([$orgId, $target]);
+            } elseif (isset(ORG_LEVELS[$newLevel])) {
+                $db->prepare('UPDATE org_members SET level = ? WHERE org_id = ? AND user_id = ?')->execute([$newLevel, $orgId, $target]);
+            } else {
+                fail('invalid', 'Unknown level.');
+            }
+            respond(['ok' => true]);
+
+        case 'invite_create':
+            requireOrg($db, $user, $orgId, 'admin');
+            $inviteLevel = (string) ($input['level'] ?? 'member');
+            if (!isset(ORG_LEVELS[$inviteLevel]) || ($inviteLevel === 'owner' && $level !== 'owner')) {
+                fail('invalid', 'Unknown level.');
+            }
+            $personId = !empty($input['person_id']) ? intParam($input, 'person_id') : null;
+            if ($personId) {
+                orgRow($db, 'people', $personId, $orgId);
+            }
+            $token = bin2hex(random_bytes(24));
+            $db->prepare('INSERT INTO org_invites (org_id, token_hash, level, person_id, created_by, expires_at) VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 7 DAY))')
+                ->execute([$orgId, hash('sha256', $token), $inviteLevel, $personId, $user['id']]);
+            respond(['url' => baseUrl() . '/team?invite=' . $token], 201);
+
+        case 'assign':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $person = orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
+            $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
+            $blocked = $db->prepare('SELECT COUNT(*) FROM blockouts WHERE person_id = ? AND ? BETWEEN start_date AND end_date');
+            $blocked->execute([$person['id'], $service['service_date']]);
+            if ($service['service_date'] && (int) $blocked->fetchColumn() > 0 && empty($input['force'])) {
+                fail('blocked', 'This person has blocked out that date.', 409);
+            }
+            $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)')->execute([$service['id'], $person['id'], $position['id']]);
+            $assignmentId = (int) $db->lastInsertId();
+            if ($assignmentId) {
+                queueNotification($db, $orgId, (int) $person['id'], 'scheduled', [
+                    'assignment_id' => $assignmentId,
+                    'service' => $service['title'], 'position' => $position['name'], 'date' => $service['service_date'] ?? '', 'time' => $service['service_time'] ? substr((string) $service['service_time'], 0, 5) : '',
+                    'url' => baseUrl() . '/team?org=' . $orgId,
+                ]);
+            }
+            respond(['ok' => true], 201);
+
+        case 'unassign':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $db->prepare('DELETE a FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.id = ? AND s.org_id = ?')->execute([intParam($input, 'id'), $orgId]);
+            respond(['ok' => true]);
+
+        case 'respond':
+            $person = personForUser($db, $orgId, $user['id']);
+            $status = (string) ($input['status'] ?? '');
+            if (!$person || !in_array($status, ['accepted', 'declined'], true)) {
+                fail('invalid', 'Invalid request.');
+            }
+            $statement = $db->prepare('UPDATE service_assignments a JOIN services s ON s.id = a.service_id SET a.status = ?, a.responded_at = NOW(), a.decline_note = ? WHERE a.id = ? AND a.person_id = ? AND s.org_id = ?');
+            $statement->execute([$status, $status === 'declined' ? cleanText($input['note'] ?? '', 300) : '', intParam($input, 'id'), $person['id'], $orgId]);
+            respond(['ok' => true]);
+
+        case 'blockout_add':
+            $person = personForUser($db, $orgId, $user['id']);
+            $start = validDate($input['start_date'] ?? '');
+            $end = validDate($input['end_date'] ?? '') ?? $start;
+            if (!$person || !$start || $end < $start) {
+                fail('invalid', 'Choose valid dates.');
+            }
+            $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, cleanText($input['reason'] ?? '', 200)]);
+            respond(['id' => (int) $db->lastInsertId()], 201);
+
+        case 'blockout_delete':
+            $person = personForUser($db, $orgId, $user['id']);
+            if ($person) {
+                $db->prepare('DELETE FROM blockouts WHERE id = ? AND person_id = ?')->execute([intParam($input, 'id'), $person['id']]);
+            }
+            respond(['ok' => true]);
+
+        case 'service_delete':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $service = orgRow($db, 'services', intParam($input, 'id'), $orgId);
+            $db->prepare('DELETE FROM services WHERE id = ?')->execute([$service['id']]);
+            respond(['ok' => true]);
+
+        case 'service_save':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $title = cleanText($input['title'] ?? '', 200);
+            $date = validDate($input['service_date'] ?? '');
+            $time = preg_match('/^\d{2}:\d{2}$/', (string) ($input['service_time'] ?? '')) ? $input['service_time'] . ':00' : null;
+            if ($title === '') {
+                fail('invalid', 'Enter a title.');
+            }
+            if (!empty($input['id'])) {
+                orgRow($db, 'services', intParam($input, 'id'), $orgId);
+                $db->prepare('UPDATE services SET title = ?, service_date = ?, service_time = ? WHERE id = ?')->execute([$title, $date, $time, intParam($input, 'id')]);
+                respond(['id' => intParam($input, 'id')]);
+            }
+            $db->prepare('INSERT INTO services (org_id, title, service_date, service_time, owner_id) VALUES (?, ?, ?, ?, ?)')->execute([$orgId, $title, $date, $time, $user['id']]);
+            respond(['id' => (int) $db->lastInsertId()], 201);
+    }
+    fail('not_found', 'Unknown action.', 404);
+} catch (Throwable $error) {
+    if (isset($db) && $db instanceof PDO && $db->inTransaction()) {
+        $db->rollBack();
+    }
+    error_log($error->__toString());
+    fail('server', 'Something went wrong. Please try again.', 500);
+}

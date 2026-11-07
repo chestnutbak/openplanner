@@ -1,0 +1,423 @@
+<?php require_once __DIR__ . '/lib/security.php'; require_once __DIR__ . '/lib/header.php'; ?>
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#252B49">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="robots" content="noindex">
+    <title>นมัสการ.ไทย</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
+    <link rel="stylesheet" href="assets/header.css">
+    <style>
+        :root { color-scheme: light; --white: #fff; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", sans-serif; }
+        * { box-sizing: border-box; }
+        body { display: flex; min-width: 0; min-height: 100vh; flex-direction: column; margin: 0; color: var(--text); background: var(--white); font: 15px "Open Sans", "Noto Sans Thai", sans-serif; }
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+        a { color: var(--link); }
+        .lang-switch { display: inline-flex; overflow: hidden; border: 1px solid rgb(255 255 255 / 55%); border-radius: 5px; }
+        .lang-switch button { min-width: 40px; height: 36px; padding: 0 10px; border: 0; color: white; background: transparent; font-family: "Varela Round", "Noto Sans Thai", sans-serif; }
+        .lang-switch button[aria-pressed="true"] { color: var(--navy); background: white; }
+        main { width: 100%; max-width: 860px; flex: 1; margin: 0 auto; padding: 40px 20px 56px; }
+        h1, h2, h3 { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        h1 { margin: 0 0 22px; font-size: 30px; }
+        h2 { margin: 0 0 14px; font-size: 20px; }
+        .card { margin-bottom: 22px; padding: 22px; border: 1px solid var(--line); border-radius: 5px; }
+        .stack { display: grid; gap: 14px; }
+        .field { display: grid; gap: 6px; }
+        .field label { color: var(--link); font-size: 13px; font-weight: 600; }
+        .field input, .field select, .field textarea { width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+        .field input, .field select { height: 40px; }
+        .field textarea { min-height: 70px; padding: 8px 10px; resize: vertical; }
+        input:focus, select:focus, textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgb(37 43 73 / 14%); outline: 0; }
+        .button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 5px; color: var(--link); background: white; font-family: var(--heading-font); font-weight: 500; text-decoration: none; }
+        .button:hover { border-color: var(--navy); color: var(--navy); }
+        .button.small { min-height: 32px; padding: 0 10px; font-size: 13px; }
+        .button-primary { border-color: var(--navy); color: white; background: var(--navy); }
+        .button-primary:hover { border-color: var(--crimson); color: white; background: var(--crimson); }
+        .button-danger { color: var(--crimson); }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .row.between { justify-content: space-between; }
+        .muted { color: var(--muted); font-size: 13px; }
+        .message { min-height: 22px; margin: 0; font-size: 14px; }
+        .message.error { color: var(--crimson); }
+        .message.ok { color: #1f7a3d; }
+        .form-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+        .plan-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .plan-row .grow { flex: 1; min-width: 0; }
+        .plan-row .name { display: block; color: var(--ink); font-family: var(--heading-font); font-weight: 600; text-decoration: none; }
+        .plan-row .num { width: 26px; color: var(--muted); font-family: var(--heading-font); font-weight: 600; text-align: right; }
+        .plan-row select { height: 34px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+        .results { margin-top: 8px; border: 1px solid var(--line); border-radius: 5px; }
+        .results .plan-row { padding: 8px 12px; }
+        .results .plan-row:last-child { border-bottom: 0; }
+        .hidden { display: none !important; }
+        main.wide { max-width: 1380px; padding-top: 24px; }
+        .plan-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+        .playlist { position: sticky; top: 12px; max-height: calc(100vh - 24px); margin: 0; padding: 16px; overflow-y: auto; }
+        .playlist h1 { margin-bottom: 14px; font-size: 22px; overflow-wrap: anywhere; }
+        .playlist h2 { margin: 6px 0 0; font-size: 16px; }
+        .playlist .form-grid { grid-template-columns: 1fr; }
+        .plan-settings { padding: 8px 0; }
+        .listen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .listen .button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+        .plan-settings summary { margin-bottom: 10px; color: var(--link); font-weight: 600; cursor: pointer; }
+        .pl-item { flex-wrap: wrap; gap: 6px; padding: 10px 6px; border-radius: 5px; }
+        .pl-item.active { background: var(--soft); box-shadow: inset 3px 0 0 var(--crimson); }
+        .pl-item select { max-width: 130px; }
+        .workspace { min-width: 0; }
+        .song-frame { display: block; width: 100%; height: calc(100vh - 80px); min-height: 520px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+        .workspace-empty { padding: 60px 20px; text-align: center; }
+        .song-nav { margin-bottom: 8px; gap: 10px; }
+        .nav-title { min-width: 0; overflow: hidden; color: var(--ink); font-family: var(--heading-font); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+        body.playing > header, body.playing > footer, body.playing .site-header, body.playing .site-footer { display: none !important; }
+        body.playing { height: 100dvh; overflow: hidden; }
+        .play { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #fff; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+        .play-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: #fff; background: var(--navy); }
+        .play-bar .play-title { flex: 1; min-width: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-family: var(--heading-font); font-weight: 600; }
+        .play-bar .play-title small { display: block; font-weight: 400; opacity: .75; }
+        .play-bar .button { min-height: 44px; border-color: rgb(255 255 255 / 50%); color: #fff; background: transparent; }
+        .play-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+        .play-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--soft); }
+        .play-nav .button { min-height: 56px; font-size: 18px; }
+        .play-list { position: absolute; inset: 0; z-index: 2; overflow-y: auto; padding: 12px; background: #fff; }
+        .play-list .item { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 17px; text-align: left; }
+        .play-list .item.active { border-color: var(--crimson); box-shadow: inset 4px 0 0 var(--crimson); }
+        .play-list .item .num { width: 28px; color: var(--muted); font-weight: 600; }
+        .play-list .item .grow { flex: 1; }
+        .play-list .item .key { color: var(--muted); font-size: 14px; }
+        @media (max-width: 900px) { .plan-layout { grid-template-columns: minmax(0, 1fr); } .playlist { position: static; max-height: none; } .song-frame { height: 80vh; } }
+        @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <?php renderHeader('team', ['content' => true]); ?>
+    <main id="root"></main>
+    <?php renderFooter(); ?>
+<script src="assets/langs.js"></script>
+<script src="assets/datepick.js"></script>
+<script>
+(() => {
+    const messages = {
+        en: {
+            brand: 'นมัสการ.ไทย', songs: 'Songs', plans: 'Service plans', newPlan: 'New service plan', empty: 'No service plans yet.', songCount: (n) => `${n} song${n === 1 ? '' : 's'}`,
+            name: 'Service name', date: 'Service date', notes: 'Notes', addSongs: 'Add songs', searchSongs: 'Search songs by title or artist…', add: 'Add', save: 'Save', delete: 'Delete', cancel: 'Back to services',
+            setlist: 'Set list', noSongs: 'No songs in this plan yet.', up: 'Move up', down: 'Move down', remove: 'Remove', key: 'Key', original: 'Original', saved: 'Saved.',
+            confirmDelete: 'Delete this service plan? Its set list and team assignments will be removed too.', readOnly: 'Only schedulers and admins of this team can change plans.', team: 'Team', noTeam: 'Service plans belong to a team. Join or create a team first.', openTeam: 'Open Team', by: 'by', open: 'Open', noResults: 'No songs found.', fromOsd: 'More from opensongdatabase', importAdd: 'Import and add', osdUnavailable: 'opensongdatabase is not available right now.',
+            requestFailed: 'Request failed.', networkError: 'Could not reach the server.', unnamed: 'Untitled service', workspace: 'Song', prev: 'Previous', next: 'Next', pickSong: 'Select a song from the set list, or add songs to start.', planDetails: 'Service details', play: 'Play mode', exitPlay: 'Exit', songList: 'Songs', ofN: (i, n) => `Song ${i} of ${n}`, playHelp: 'Use the Previous and Next buttons or the arrow keys.', playEmpty: 'This plan has no songs yet.',
+        },
+        th: {
+            brand: 'นมัสการ.ไทย', songs: 'เพลง', plans: 'แผนนมัสการ', newPlan: 'สร้างแผนนมัสการใหม่', empty: 'ยังไม่มีแผนนมัสการ', songCount: (n) => `${n} เพลง`,
+            name: 'ชื่อการนมัสการ', date: 'วันที่', notes: 'บันทึก', addSongs: 'เพิ่มเพลง', searchSongs: 'ค้นหาเพลงจากชื่อหรือศิลปิน…', add: 'เพิ่ม', save: 'บันทึก', delete: 'ลบ', cancel: 'กลับไปที่การนมัสการ',
+            setlist: 'ลำดับเพลง', noSongs: 'ยังไม่มีเพลงในแผนนี้', up: 'เลื่อนขึ้น', down: 'เลื่อนลง', remove: 'เอาออก', key: 'คีย์', original: 'ต้นฉบับ', saved: 'บันทึกแล้ว',
+            confirmDelete: 'ลบแผนนมัสการนี้หรือไม่? รายการเพลงและการมอบหมายทีมจะถูกลบด้วย', readOnly: 'เฉพาะผู้จัดตารางและผู้ดูแลของทีมเท่านั้นที่แก้ไขแผนได้', team: 'ทีม', noTeam: 'แผนนมัสการเป็นของทีม กรุณาเข้าร่วมหรือสร้างทีมก่อน', openTeam: 'เปิดหน้าทีม', by: 'โดย', open: 'เปิด', noResults: 'ไม่พบเพลง', fromOsd: 'เพิ่มเติมจาก opensongdatabase', importAdd: 'นำเข้าและเพิ่ม', osdUnavailable: 'ตอนนี้ไม่สามารถเชื่อมต่อ opensongdatabase ได้',
+            requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', unnamed: 'การนมัสการที่ไม่มีชื่อ', workspace: 'เพลง', prev: 'ก่อนหน้า', next: 'ถัดไป', pickSong: 'เลือกเพลงจากรายการเพลง หรือเพิ่มเพลงเพื่อเริ่มต้น', planDetails: 'รายละเอียดการนมัสการ', play: 'โหมดนมัสการ', exitPlay: 'ออก', songList: 'เพลง', ofN: (i, n) => `เพลงที่ ${i} จาก ${n}`, playHelp: 'ใช้ปุ่มก่อนหน้า/ถัดไป หรือปุ่มลูกศร', playEmpty: 'แผนนี้ยังไม่มีเพลง',
+        },
+    };
+    const keys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
+    let lang = WL.ui;
+    const auth = { user: null, csrf: '' };
+    const root = document.getElementById('root');
+    let plan = null;
+    let orgId = 0;
+    let orgs = [];
+    let canEdit = false;
+
+    const t = (key, ...args) => { const value = (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key; return typeof value === 'function' ? value(...args) : value; };
+    const songTitle = (song) => song.display_title || [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || Object.values(song.titles || {}).find(Boolean) || song.title || '';
+    function h(tag, attrs = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(attrs)) {
+            if (value === false || value == null) continue;
+            if (key === 'class') node.className = value;
+            else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+            else if (key === 'text') node.textContent = value;
+            else if (key === 'value') node.value = value;
+            else node.setAttribute(key, value === true ? '' : value);
+        }
+        for (const child of children.flat()) if (child != null) node.append(child);
+        return node;
+    }
+    async function call(path, options = {}) {
+        let response;
+        try {
+            response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } });
+        } catch (error) { throw new Error(t('networkError')); }
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || t('requestFailed'));
+        return result;
+    }
+    const send = (method, body) => call('services.php', { method, body: JSON.stringify({ org: orgId, ...body }) });
+    const planUrl = (id) => `plan?org=${orgId}${id ? `&id=${id}` : ''}`;
+    const isoToDmy = (value) => { const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+    const dmyToIso = (value) => {
+        const text = String(value || '').trim();
+        if (!text) return '';
+        const m = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!m) return null;
+        const [d, mo, y] = [+m[1], +m[2], +m[3]];
+        const date = new Date(Date.UTC(y, mo - 1, d));
+        if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+        return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    };
+
+    function renderChrome() {
+        document.documentElement.lang = lang;
+        for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+        const pill = document.getElementById('accountLink');
+        pill.textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
+        if (auth.user) pill.dataset.initial = Array.from(pill.textContent)[0] || '';
+        document.title = `${t('plans')} – ${t('brand')}`;
+    }
+
+    // Plans are opened from the Services tab on the Team page; there is no separate list here.
+    function showList() { location.href = `team?org=${orgId}#services`; return new Promise(() => {}); }
+
+    let wakeLock = null;
+    async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (error) { wakeLock = null; } }
+    function endPlay(service) {
+        document.body.classList.remove('playing');
+        document.removeEventListener('keydown', playKeys);
+        document.removeEventListener('visibilitychange', playVisible);
+        wakeLock?.release?.().catch(() => {}); wakeLock = null;
+        // Drop the cached songs so edits made after the service show up the next time Play mode opens.
+        if (window.caches) caches.delete('wl-songs-v3').catch(() => {});
+        playKeys = playVisible = null;
+        history.replaceState(null, '', planUrl(service.id));
+        showEditor(service);
+    }
+    let playKeys = null, playVisible = null;
+
+    // The service worker keeps play=1 requests in its song cache, so each song's page and data are warmed here and reopen instantly.
+    const playSrc = (song) => `song?embed=1&play=1&id=${encodeURIComponent(song.song_id)}&lang=${lang}${song.key ? `&key=${encodeURIComponent(song.key)}` : ''}`;
+    const playApi = (song) => `api.php?id=${encodeURIComponent(song.song_id)}&langs=${WL.content.join(',')}&ui=${lang}&play=1`;
+    let playActive = false;
+    async function prefetchPlay(songs, first) {
+        playActive = true;
+        const order = [...songs.slice(first), ...songs.slice(0, first)];
+        for (const song of order) {
+            if (!document.body.classList.contains('playing')) return;
+            await Promise.allSettled([fetch(playApi(song), { credentials: 'same-origin' }), fetch(playSrc(song), { credentials: 'same-origin' })]);
+        }
+    }
+
+    // Full-screen mode for use during a service: big Previous/Next buttons, a tappable set list and no site chrome.
+    function showPlay(service) {
+        plan = { ...service, songs: service.songs.map((s) => ({ ...s })) };
+        history.replaceState(null, '', `plan?org=${orgId}&id=${service.id}&mode=play`);
+        document.body.classList.add('playing');
+        const storeKey = `wl_play_${service.id}`;
+        let index = Math.min(Math.max(Number(sessionStorage.getItem(storeKey)) || 0, 0), Math.max(plan.songs.length - 1, 0));
+        const frame = h('iframe', { class: 'play-frame', title: t('workspace'), allow: 'fullscreen' });
+        const title = h('div', { class: 'play-title' });
+        const prev = h('button', { class: 'button', type: 'button', text: `← ${t('prev')}`, onclick: () => go(index - 1) });
+        const next = h('button', { class: 'button button-primary', type: 'button', text: `${t('next')} →`, onclick: () => go(index + 1) });
+        const list = h('div', { class: 'play-list hidden' });
+        const screen = h('div', { class: 'play' },
+            h('div', { class: 'play-bar' },
+                h('button', { class: 'button', type: 'button', text: `× ${t('exitPlay')}`, onclick: () => endPlay(service) }), title, WLTheme.button(),
+                h('button', { class: 'button', type: 'button', text: `☰ ${t('songList')}`, onclick: () => { buildList(); list.classList.toggle('hidden'); } })),
+            plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
+            h('div', { class: 'play-nav' }, prev, next), list);
+        function buildList() {
+            list.replaceChildren(...plan.songs.map((song, i) => h('button', { class: `item${i === index ? ' active' : ''}`, type: 'button', onclick: () => { list.classList.add('hidden'); go(i); } },
+                h('span', { class: 'num', text: String(i + 1) }), h('span', { class: 'grow', text: songTitle(song) }), h('span', { class: 'key', text: song.key || song.original_key || '' }))));
+        }
+        function go(i) {
+            if (i < 0 || i >= plan.songs.length) return;
+            index = i; sessionStorage.setItem(storeKey, String(i));
+            const song = plan.songs[i];
+            const src = playSrc(song);
+            if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+            title.replaceChildren(songTitle(song), h('small', { text: t('ofN', i + 1, plan.songs.length) }));
+            prev.disabled = i === 0; next.disabled = i === plan.songs.length - 1;
+        }
+        playKeys = (event) => {
+            if (event.target.closest?.('input, textarea, select')) return;
+            if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
+            else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
+        };
+        playVisible = () => { if (document.visibilityState === 'visible') keepAwake(); };
+        document.addEventListener('keydown', playKeys);
+        document.addEventListener('visibilitychange', playVisible);
+        root.className = '';
+        root.replaceChildren(screen);
+        WLTheme.refresh();
+        if (plan.songs.length) go(index); else title.textContent = service.title;
+        prefetchPlay(plan.songs, index);
+        keepAwake();
+    }
+
+    async function openPlan(id) {
+        const { service } = await call(`services.php?id=${encodeURIComponent(id)}`);
+        orgId = Number(service.org_id);
+        showEditor(service);
+    }
+
+    function showEditor(source) {
+        plan = { ...source, songs: source.songs.map((s) => ({ ...s })) };
+        if (plan.id) history.replaceState(null, '', planUrl(plan.id));
+        const editable = plan.id ? !!plan.can_edit : canEdit;
+        const message = h('p', { class: 'message', role: 'alert' });
+        const setlist = h('div');
+        const results = h('div', { class: 'results hidden' });
+        const search = h('input', { type: 'search', placeholder: t('searchSongs'), autocomplete: 'off' });
+        let timer;
+        let currentSong = plan.songs[0] || null;
+        const frame = h('iframe', { class: 'song-frame', title: t('workspace') });
+        const placeholder = h('p', { class: 'muted workspace-empty', text: t('pickSong') });
+        const nav = h('div', { class: 'row between song-nav' });
+        const workspace = h('section', { class: 'workspace' });
+
+        function loadFrame() {
+            if (!currentSong) { workspace.replaceChildren(placeholder); return; }
+            const src = `song?embed=1&id=${encodeURIComponent(currentSong.song_id)}&lang=${lang}${currentSong.key ? `&key=${encodeURIComponent(currentSong.key)}` : ''}`;
+            if (!frame.isConnected) workspace.replaceChildren(nav, frame);
+            if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+            renderNav();
+        }
+        function renderNav() {
+            const index = plan.songs.indexOf(currentSong);
+            nav.replaceChildren(
+                h('button', { class: 'button small', type: 'button', text: `← ${t('prev')}`, disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }),
+                h('strong', { class: 'nav-title', text: currentSong ? songTitle(currentSong) : '' }),
+                h('button', { class: 'button small', type: 'button', text: `${t('next')} →`, disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }));
+        }
+        function select(song, scroll) {
+            currentSong = song; loadFrame(); renderSetlist();
+            if (scroll && window.matchMedia('(max-width: 900px)').matches) workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderSetlist() {
+            setlist.replaceChildren(...(plan.songs.length ? plan.songs.map((song, index) => h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('select, button')) select(song, true); } },
+                h('span', { class: 'num', text: String(index + 1) }),
+                h('div', { class: 'grow' },
+                    h('a', { class: 'name', href: `song?id=${song.song_id}${song.key ? `&key=${encodeURIComponent(song.key)}` : ''}`, text: songTitle(song), onclick: (event) => { event.preventDefault(); } }),
+                    h('span', { class: 'muted', text: song.artist || '' }),
+                    song.media?.length ? h('div', { class: 'listen' }, song.media.map((m) => h('a', { class: 'button small', href: m.url, target: '_blank', rel: 'noopener noreferrer', title: WL.name(m.lang), text: `${m.kind === 'spotify' ? '🎧 Spotify' : '▶ YouTube'}${song.media.some((o) => o.kind === m.kind && o !== m) ? ` (${m.lang.toUpperCase()})` : ''}`, onclick: (event) => event.stopPropagation() }))) : null),
+                h('select', { disabled: !editable, title: t('key'), 'aria-label': t('key'), onchange: (event) => { song.key = event.target.value; if (song === currentSong) loadFrame(); } },
+                    h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
+                    keys.map((k) => h('option', { value: k, text: k, selected: song.key === k }))),
+                editable ? h('button', { class: 'button small', type: 'button', title: t('up'), text: '↑', disabled: index === 0, onclick: () => { plan.songs.splice(index - 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
+                editable ? h('button', { class: 'button small', type: 'button', title: t('down'), text: '↓', disabled: index === plan.songs.length - 1, onclick: () => { plan.songs.splice(index + 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
+                editable ? h('button', { class: 'button small button-danger', type: 'button', title: t('remove'), text: '×', onclick: () => { plan.songs.splice(index, 1); if (song === currentSong) { currentSong = plan.songs[0] || null; loadFrame(); } renderSetlist(); } }) : null,
+            )) : [h('p', { class: 'muted', text: t('noSongs') })]));
+        }
+
+        const addToPlan = (song) => { plan.songs.push({ song_id: song.id, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
+
+        // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
+        async function osdRows(query, localIds) {
+            let found;
+            try { found = (await call(`osd_import.php?action=search&q=${encodeURIComponent(query)}`)).songs; }
+            catch (error) { return error.message === t('networkError') ? [] : [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('osdUnavailable') })]; }
+            const rows = found.filter((song) => !localIds.has(song.local_id));
+            if (!rows.length) return [];
+            return [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('fromOsd') }), ...rows.slice(0, 10).map((song) => h('div', { class: 'plan-row' },
+                h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
+                h('button', { class: 'button small', type: 'button', text: `+ ${t('importAdd')}`, onclick: async (event) => {
+                    event.target.disabled = true;
+                    try { addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id }) })).song); }
+                    catch (error) { message.className = 'message error'; message.textContent = error.message; }
+                    event.target.disabled = false;
+                } })))];
+        }
+
+        async function runSearch() {
+            const query = search.value.trim();
+            if (!query) { results.classList.add('hidden'); return; }
+            const { songs } = await call(`api.php?ui=${lang}&langs=${WL.content.join(",")}&q=${encodeURIComponent(query)}&limit=30`);
+            const remote = editable ? await osdRows(query, new Set(songs.map((song) => song.id))) : [];
+            if (search.value.trim() !== query) return;
+            results.replaceChildren(...(songs.length ? songs.slice(0, 15).map((song) => h('div', { class: 'plan-row' },
+                h('div', { class: 'grow' }, h('span', { class: 'name', text: songTitle(song) }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
+                h('button', { class: 'button small', type: 'button', text: `+ ${t('add')}`, onclick: () => addToPlan(song) }),
+            )) : remote.length ? [] : [h('p', { class: 'muted', style: 'padding:10px 12px;margin:0', text: t('noResults') })]), ...remote);
+            results.classList.remove('hidden');
+        }
+        search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => runSearch().catch((error) => { message.className = 'message error'; message.textContent = error.message; }), 200); });
+
+        const form = h('form', { class: 'stack', onsubmit: async (event) => {
+            event.preventDefault();
+            const data = new FormData(form);
+            const serviceDate = dmyToIso(data.get('date'));
+            if (serviceDate === null) { message.className = 'message error'; message.textContent = 'dd/mm/yyyy'; return; }
+            const payload = { title: data.get('title'), service_date: serviceDate, notes: data.get('notes'), songs: plan.songs.map((s) => ({ song_id: s.song_id, key: s.key || '' })) };
+            try {
+                if (plan.id) await send('PUT', { ...payload, id: plan.id });
+                else plan.id = (await send('POST', payload)).id;
+            plan.can_edit = true;
+                await openPlan(plan.id);
+                const ok = root.querySelector('.message');
+                if (ok) { ok.className = 'message ok'; ok.textContent = t('saved'); }
+            } catch (error) { message.className = 'message error'; message.textContent = error.message; }
+        } },
+            h('details', { class: 'plan-settings', open: !plan.id },
+                h('summary', { text: t('planDetails') }),
+                h('div', { class: 'stack' },
+                    h('div', { class: 'form-grid' },
+                        h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !editable })),
+                        h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: isoToDmy(plan.service_date), disabled: !editable }))),
+                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000, disabled: !editable }, plan.notes || '')))),
+            h('h2', { text: t('setlist') }), setlist,
+            editable ? h('div', { class: 'field' }, h('label', { text: t('addSongs') }), search, results) : h('p', { class: 'muted', text: t('readOnly') }),
+            message,
+            h('div', { class: 'row' },
+                plan.id ? h('button', { class: 'button button-primary', type: 'button', text: `▶ ${t('play')}`, onclick: () => showPlay({ ...plan, songs: plan.songs }) }) : null,
+                editable ? h('button', { class: 'button', type: 'submit', text: t('save') }) : null,
+                editable && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
+                    if (!window.confirm(t('confirmDelete'))) return;
+                    try { await send('DELETE', { id: plan.id }); await showList(); } catch (error) { message.className = 'message error'; message.textContent = error.message; }
+                } }) : null,
+                h('button', { class: 'button', type: 'button', text: `← ${t('cancel')}`, onclick: () => showList() })));
+        root.className = 'wide';
+        const picker = h('select', { id: 'planOrganizationPicker', 'aria-label': lang === 'th' ? 'เปลี่ยนองค์กร' : 'Switch organization', onchange: event => {
+            if (!confirm(lang === 'th' ? 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?' : 'Switch organization and discard any unsaved changes?')) { event.target.value = String(orgId); return; }
+            location.href = `team?org=${encodeURIComponent(event.target.value)}#services`;
+        } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
+        root.replaceChildren(h('div', { class: 'plan-layout' },
+            h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, h('h1', { text: plan.id ? plan.title : t('newPlan') }), form),
+            workspace));
+        renderSetlist();
+        loadFrame();
+    }
+
+    async function render() {
+        renderChrome();
+        const query = new URLSearchParams(location.search);
+        const id = query.get('id');
+        try {
+            if (!orgs.length) orgs = (await call('org.php?action=orgs')).orgs;
+            if (!orgs.length) { root.replaceChildren(h('p', { class: 'muted', text: t('noTeam') }), h('a', { class: 'button button-primary', href: 'team', text: t('openTeam') })); return; }
+            if (!orgId) orgId = orgs.find((o) => o.id === +query.get('org'))?.id || orgs[0].id;
+            if (plan) showEditor(plan);
+            else if (id && query.get('mode') === 'play') { const { service } = await call(`services.php?id=${encodeURIComponent(id)}`); orgId = Number(service.org_id); showPlay(service); }
+            else if (id) await openPlan(id);
+            else await showList();
+        } catch (error) { root.replaceChildren(h('p', { class: 'message error', text: error.message })); }
+    }
+
+    WL.mountUiPicker(document.getElementById('uiLangPicker'));
+    WL.mountContentPicker(document.getElementById('contentLangPicker'));
+    WL.onChange(() => { lang = WL.ui; render(); });
+    fetch('auth.php?action=me', { credentials: 'same-origin' }).then((r) => r.json()).then((me) => {
+        if (!me.user) { location.href = 'login'; return; }
+        auth.user = me.user;
+        auth.csrf = me.csrf || '';
+        WL.init(me);
+        lang = WL.ui;
+        render();
+    }).catch(() => { root.textContent = t('networkError'); });
+})();
+</script>
+<script src="assets/pwa.js" defer></script>
+</body>
+</html>
