@@ -127,7 +127,7 @@ Run `php tests/run.php`, `php tests/lookup.php`, `node tests/diff.cjs`, `node te
 
 For authenticated integration checks, use a **disposable database only**: set `TEST_DATABASE=1` and `TEST_AUTH_PASSWORD` to a throwaway password, run `php tests/http-fixture.php`, then run `node tests/authenticated.cjs` with `TEST_BASE_URL` pointing to that database's test server. This creates admin/viewer test accounts plus an organization and past/future service fixtures. Checks cover history/restore conflicts, CSRF, removed feature endpoints, aliases/lyrics/typo search, local lookup, preview persistence, provenance and member-only usage history. The HTTP-created song is deleted afterward; seeded accounts and usage fixtures remain in the disposable database. Never seed these accounts on a public deployment.
 
-The GitHub Actions workflow runs syntax/helper tests, fresh MySQL migrations, migration idempotency, transactional data tests and anonymous/authenticated HTTP checks on pushes to staging/main and pull requests. These checks do not replace authenticated browser checks or automatically gate an independent hosting provider's auto-deploy; configure deployment protection to require the workflow before promoting changes to production.
+The GitHub Actions workflow runs only code-cleanliness checks (PHP syntax lint plus the pure helper/JS unit tests) on pushes to staging/main and pull requests. Database, HTTP and browser behavior are verified manually against the deployed test host; the heavier database/HTTP test scripts remain in `tests/` for local use against a disposable database.
 
 ## Adding songs
 

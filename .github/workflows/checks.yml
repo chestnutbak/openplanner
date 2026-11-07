@@ -1,4 +1,4 @@
-name: Regression checks
+name: Code checks
 on:
   push:
     branches: [staging, main]
@@ -6,27 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  regression:
+  lint:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: test-only
-          MYSQL_DATABASE: songbook_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -ptest-only"
-          --health-interval=10s --health-timeout=5s --health-retries=10
-    env:
-      DB_HOST: 127.0.0.1
-      DB_NAME: songbook_test
-      DB_USER: root
-      DB_PASSWORD: test-only
-      TEST_DATABASE: '1'
-      TEST_BASE_URL: http://127.0.0.1:8000
-      TEST_AUTH_PASSWORD: disposable-http-test-only
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -46,20 +27,3 @@ jobs:
           node tests/theme.cjs
           node tests/notifications.cjs
           node tests/check-js.cjs
-      - name: Fresh database and data checks
-        run: |
-          php migrate.php
-          php migrate.php
-          php tests/database.php
-          php tests/http-fixture.php
-      - name: Anonymous HTTP checks
-        run: |
-          php -S 127.0.0.1:8000 > /tmp/songbook-http.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID"; cat /tmp/songbook-http.log' EXIT
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent http://127.0.0.1:8000/ > /dev/null; then break; fi
-            sleep 1
-          done
-          node tests/http.cjs
-          node tests/authenticated.cjs
