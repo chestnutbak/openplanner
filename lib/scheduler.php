@@ -5,15 +5,18 @@ declare(strict_types=1);
 // are active, have not blocked out the date, are not already serving at that service time, and have not declined it.
 // Work is shared fairly: the person with the fewest recent and planned assignments is chosen first.
 
-function autoSchedule(PDO $db, int $orgId, array $serviceIds = [], ?array $teamIds = null): array
+function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, string $month): array
 {
     $sql = 'SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= CURDATE())';
     $args = [$orgId];
+    $start = new DateTimeImmutable($month . '-01');
+    $sql .= ' AND service_date >= ? AND service_date < ?';
+    array_push($args, $start->format('Y-m-d'), $start->modify('+1 month')->format('Y-m-d'));
     if ($serviceIds) {
         $sql .= ' AND id IN (' . implode(',', array_fill(0, count($serviceIds), '?')) . ')';
         array_push($args, ...array_map('intval', $serviceIds));
     }
-    $statement = $db->prepare($sql . ' ORDER BY service_date IS NULL, service_date, service_time, id LIMIT 60');
+    $statement = $db->prepare($sql . ' ORDER BY service_date, service_time, id');
     $statement->execute($args);
     $services = $statement->fetchAll();
     if (!$services) {

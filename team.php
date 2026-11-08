@@ -370,10 +370,10 @@
                 } }))) : h('p', { class: 'muted', text: t('noBlockouts') }), form);
     }
 
-    function autoScheduler() {
+    function autoScheduler(month) {
         const out = h('div', { class: 'stack' });
         const run = async (commit) => {
-            const r = await post('autoschedule', { commit });
+            const r = await post('autoschedule', { commit, month });
             out.replaceChildren();
             if (commit) { say(t('autoDone'), true); await render(); return; }
             if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
@@ -395,7 +395,7 @@
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
                 h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
-        const scheduler = atLeast('scheduler') ? autoScheduler() : null;
+        const scheduler = atLeast('scheduler') ? autoScheduler(month) : null;
         if (!services.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noServices') }));
         if (!data.positions.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noPositions') }));
         const rows = data.teams.flatMap((team) => teamPositions(team, true).map((position) => h('tr', {},

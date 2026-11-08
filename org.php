@@ -401,6 +401,11 @@ try {
 
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
+            $month = $input['month'] ?? null;
+            $currentMonth = (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m')")->fetchColumn();
+            if (!is_string($month) || !preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/', $month) || $month < $currentMonth || $month > '9999-11') {
+                fail('invalid', 'Choose the current or a future planner month.');
+            }
             if (!empty($input['commit'])) {
                 $db->beginTransaction();
                 lockOrgSchedule($db, $orgId);
@@ -411,7 +416,7 @@ try {
                 if ($db->inTransaction()) $db->rollBack();
                 fail('forbidden', 'Ask an organization admin to assign your planner teams.', 403);
             }
-            $result = autoSchedule($db, $orgId, $serviceIds, $teamIds);
+            $result = autoSchedule($db, $orgId, $serviceIds, $teamIds, $month);
             if (!empty($input['commit'])) {
                 $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
                 foreach ($result['assignments'] as $a) {
