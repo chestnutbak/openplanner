@@ -483,6 +483,7 @@
     }
 
     async function viewServiceEdit() {
+        if (!atLeast('scheduler')) { editId = null; return viewServices(); }
         const isNew = editId === 'new';
         const { services } = await get('schedule', '&scope=month');
         const s = isNew ? { title: '', service_date: '', service_time: '', assignments: [] } : services.find((x) => x.id === editId);

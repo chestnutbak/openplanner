@@ -294,6 +294,11 @@ try {
 
     $orgId = intParam($input, 'org');
     $level = requireOrg($db, $user, $orgId);
+    // Only these actions support member self-service; target-person access is checked separately.
+    $selfServiceActions = ['respond', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
+    if (!in_array($action, $selfServiceActions, true)) {
+        requireOrg($db, $user, $orgId, 'scheduler');
+    }
 
     switch ($action) {
         case 'serving_limits_save':

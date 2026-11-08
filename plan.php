@@ -370,6 +370,7 @@
 
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault();
+            if (!editable) { message.className = 'message error'; message.textContent = t('readOnly'); return; }
             const data = new FormData(form);
             const serviceDate = dmyToIso(data.get('date'));
             if (serviceDate === null) { message.className = 'message error'; message.textContent = 'dd/mm/yyyy'; return; }
