@@ -159,8 +159,10 @@ try {
             foreach ($assignments->fetchAll() as $a) {
                 $byService[(int) $a['service_id']][] = $a;
             }
+            $eligible = orgLevelAtLeast($level, 'scheduler') ? eligibleServicePeople($db, $orgId, $services) : [];
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_person_ids'] = $eligible[(int) $service['id']];
             }
             unset($service);
             respond(['services' => $services] + $monthInfo);
@@ -348,6 +350,10 @@ try {
 
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
+            if (!empty($input['commit'])) {
+                $db->beginTransaction();
+                lockOrgSchedule($db, $orgId);
+            }
             $serviceIds = array_values(array_filter(array_map('intval', (array) ($input['service_ids'] ?? []))));
             $result = autoSchedule($db, $orgId, $serviceIds);
             if (!empty($input['commit'])) {
@@ -362,6 +368,7 @@ try {
                         ]);
                     }
                 }
+                $db->commit();
             }
             respond($result + ['committed' => !empty($input['commit'])]);
 
@@ -450,16 +457,36 @@ try {
 
         case 'assign':
             requireOrg($db, $user, $orgId, 'scheduler');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
             $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
             $person = orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
             $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
+            if (!(int) $person['active']) {
+                $db->rollBack();
+                fail('inactive', 'This person is not active on the roster.', 409);
+            }
+            foreach (schedulingAssignments($db, $orgId, [$service]) as $assignment) {
+                if ((int) $assignment['person_id'] !== (int) $person['id']) continue;
+                if ($assignment['status'] === 'declined') {
+                    if ((int) $assignment['service_id'] !== (int) $service['id']) continue;
+                    $db->rollBack();
+                    fail('declined', 'This person declined this service. Remove the declined assignment before scheduling them again.', 409);
+                }
+                if (serviceTimesConflict($service, $assignment) && empty($input['force_conflict'])) {
+                    $db->rollBack();
+                    fail('schedule_conflict', 'This person is already scheduled in a position at this service time.', 409);
+                }
+            }
             $blocked = $db->prepare('SELECT COUNT(*) FROM blockouts WHERE person_id = ? AND ? BETWEEN start_date AND end_date');
             $blocked->execute([$person['id'], $service['service_date']]);
             if ($service['service_date'] && (int) $blocked->fetchColumn() > 0 && empty($input['force'])) {
+                $db->rollBack();
                 fail('blocked', 'This person has blocked out that date.', 409);
             }
-            $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)')->execute([$service['id'], $person['id'], $position['id']]);
-            $assignmentId = (int) $db->lastInsertId();
+            $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
+            $insert->execute([$service['id'], $person['id'], $position['id']]);
+            $assignmentId = $insert->rowCount() ? (int) $db->lastInsertId() : 0;
             if ($assignmentId) {
                 queueNotification($db, $orgId, (int) $person['id'], 'scheduled', [
                     'assignment_id' => $assignmentId,
@@ -467,6 +494,7 @@ try {
                     'url' => baseUrl() . '/team?org=' . $orgId,
                 ]);
             }
+            $db->commit();
             respond(['ok' => true], 201);
 
         case 'unassign':

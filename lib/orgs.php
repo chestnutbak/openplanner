@@ -24,6 +24,67 @@ function servingLimits(PDO $db, int $orgId): array
     return $result;
 }
 
+function serviceTimesConflict(array $service, array $other): bool
+{
+    if ((int) $service['id'] === (int) $other['service_id']) return true;
+    return $service['service_date'] !== null && $service['service_date'] === $other['service_date']
+        && ($service['service_time'] === null || $other['service_time'] === null
+            || $service['service_time'] === $other['service_time']);
+}
+
+function schedulingAssignments(PDO $db, int $orgId, array $services): array
+{
+    if (!$services) return [];
+    $ids = array_column($services, 'id');
+    $dates = array_values(array_unique(array_filter(array_column($services, 'service_date'))));
+    $filter = 's.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+    if ($dates) $filter .= ' OR s.service_date IN (' . implode(',', array_fill(0, count($dates), '?')) . ')';
+    $statement = $db->prepare(
+        "SELECT a.service_id, a.person_id, a.position_id, a.status, s.service_date, s.service_time
+           FROM service_assignments a JOIN services s ON s.id = a.service_id
+          WHERE s.org_id = ? AND ($filter)"
+    );
+    $statement->execute([$orgId, ...$ids, ...$dates]);
+    return $statement->fetchAll();
+}
+
+function eligibleServicePeople(PDO $db, int $orgId, array $services): array
+{
+    $people = $db->prepare('SELECT id FROM people WHERE org_id = ? AND active = 1');
+    $people->execute([$orgId]);
+    $people = array_map('intval', $people->fetchAll(PDO::FETCH_COLUMN));
+    $busy = [];
+    foreach (schedulingAssignments($db, $orgId, $services) as $assignment) {
+        $busy[(int) $assignment['person_id']][] = $assignment;
+    }
+    $blocks = $db->prepare('SELECT b.person_id, b.start_date, b.end_date FROM blockouts b JOIN people p ON p.id = b.person_id WHERE p.org_id = ?');
+    $blocks->execute([$orgId]);
+    $byPerson = [];
+    foreach ($blocks->fetchAll() as $block) $byPerson[(int) $block['person_id']][] = $block;
+    $result = [];
+    foreach ($services as $service) {
+        $result[(int) $service['id']] = [];
+        foreach ($people as $personId) {
+            foreach ($busy[$personId] ?? [] as $assignment) {
+                if (((int) $assignment['service_id'] === (int) $service['id'] || $assignment['status'] !== 'declined')
+                    && serviceTimesConflict($service, $assignment)) continue 2;
+            }
+            foreach ($byPerson[$personId] ?? [] as $block) {
+                if ($service['service_date'] !== null && $service['service_date'] >= $block['start_date']
+                    && $service['service_date'] <= $block['end_date']) continue 2;
+            }
+            $result[(int) $service['id']][] = $personId;
+        }
+    }
+    return $result;
+}
+
+// Serialize manual and automatic assignment writes; caller owns the transaction.
+function lockOrgSchedule(PDO $db, int $orgId): void
+{
+    $db->prepare('SELECT id FROM organizations WHERE id = ? FOR UPDATE')->execute([$orgId]);
+}
+
 // Caller owns the transaction so organization, membership and roster creation stay atomic.
 function createOrganization(PDO $db, string $name, int $creatorId, array $owner): int
 {

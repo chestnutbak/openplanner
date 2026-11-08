@@ -163,6 +163,8 @@
     Object.assign(messages.th, { plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', previousMonth: 'เดือนก่อนหน้า', nextMonth: 'เดือนถัดไป', currentMonth: 'เดือนปัจจุบัน' });
     Object.assign(messages.en, { servingLimits: 'Monthly serving limits', totalServing: 'Total services per month', noLimit: 'No limit', servingLimitsHelp: 'Count each service once overall and once per team, even with multiple positions. Blank means no limit; 0 means do not auto-schedule. Limits apply within this organization and do not remove existing assignments. Manual scheduling remains available. A person with limits is not auto-scheduled for undated services.', limitsMigration: 'Monthly serving limits require migration 002_serving_limits. Ask a site admin to run migrations in Admin → System.' });
     Object.assign(messages.th, { servingLimits: 'จำนวนครั้งรับใช้ต่อเดือน', totalServing: 'จำนวนการนมัสการรวมต่อเดือน', noLimit: 'ไม่จำกัด', servingLimitsHelp: 'นับแต่ละการนมัสการครั้งเดียวโดยรวมและครั้งเดียวต่อทีม แม้รับใช้หลายตำแหน่ง เว้นว่างคือไม่จำกัด 0 คือไม่จัดเวรอัตโนมัติ ใช้เฉพาะองค์กรนี้และไม่ลบเวรที่มีอยู่ ยังจัดเวรด้วยตนเองได้ ผู้ที่กำหนดจำนวนครั้งจะไม่ถูกจัดเวรอัตโนมัติในการนมัสการที่ไม่ระบุวันที่', limitsMigration: 'ต้องใช้ migration 002_serving_limits เพื่อกำหนดจำนวนครั้งรับใช้ ขอให้ผู้ดูแลเว็บไซต์รัน migration ใน ผู้ดูแล → ระบบ' });
+    Object.assign(messages.en, { scheduleConflict: 'This person is already scheduled in a position at this service time. Assign another position anyway?', noAvailablePeople: 'No available people for this position.', schedulingHelp: 'Choose active people who hold this position, are available, and are not already scheduled at this service time. Services without a time reserve the whole date.' });
+    Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีบุคคลที่ว่างสำหรับตำแหน่งนี้', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     let renderVersion = 0;
@@ -339,6 +341,7 @@
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date)
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
+                    atLeast('scheduler') ? assignmentPicker(service, position) : null,
                     atLeast('scheduler') ? h('button', { class: 'button small', type: 'button', text: t('editSchedule'), 'aria-label': `${t('editSchedule')}: ${service.title} – ${team.name} – ${position.name}`, onclick: () => { tab = 'services'; openEdit(service.id); } }) : null);
             }))));
         const table = h('table', { class: 'planner-table' }, h('caption', { text: t('masterPlanner') }),
@@ -346,7 +349,9 @@
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }),
                 h('a', { href: `plan?org=${orgId}&id=${service.id}`, text: t('planSongs') }))))),
             h('tbody', {}, rows));
-        return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }), h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
+        return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }),
+            atLeast('scheduler') ? h('p', { class: 'muted', text: t('schedulingHelp') }) : null,
+            h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }
 
     async function viewServices() {
@@ -388,7 +393,47 @@
     function closeEdit() { editId = null; history.pushState(null, '', location.pathname + location.search); render(); }
     window.addEventListener('popstate', () => { const m = location.hash.match(/^#service-(\d+|new)$/); editId = m ? (m[1] === 'new' ? 'new' : +m[1]) : null; if (auth.user) { tab = 'services'; render(); } });
 
-    // Manual scheduling page for one service: details plus who serves in each position.
+    function assignmentPicker(service, position) {
+        const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
+            data.teams.map((team) => {
+                const positions = data.positions.filter((p) => p.team_id === team.id);
+                return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
+            }));
+        const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });
+        const add = h('button', { class: 'button button-primary small', type: 'button', text: t('assignBtn'), onclick: act(async (event) => {
+            const positionId = position?.id || +pos.value;
+            if (!positionId || !who.value) { say(t('pickBoth')); return; }
+            event.currentTarget.disabled = true;
+            try {
+                const body = { service_id: service.id, person_id: +who.value, position_id: positionId };
+                for (;;) {
+                    try { await post('assign', body); break; }
+                    catch (error) {
+                        if (error.code === 'blocked' && !body.force) {
+                            if (!confirm(t('blocked'))) break;
+                            body.force = true;
+                        } else if (error.code === 'schedule_conflict' && !body.force_conflict) {
+                            if (!confirm(t('scheduleConflict'))) break;
+                            body.force_conflict = true;
+                        } else { throw error; }
+                    }
+                }
+                await render();
+            } finally { add.disabled = false; }
+        }) });
+        const fill = () => {
+            const positionId = position?.id || +pos.value;
+            const eligible = new Set(service.eligible_person_ids);
+            const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
+            who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
+                ...people.map((p) => h('option', { value: p.id, text: p.name })));
+            who.disabled = !people.length;
+            add.disabled = !people.length || !positionId;
+        };
+        pos?.addEventListener('change', fill); fill();
+        return h('div', { class: 'stack item' }, pos, who, h('div', {}, add));
+    }
+
     async function viewServiceEdit() {
         const isNew = editId === 'new';
         const { services } = await get('schedule', '&scope=month');
@@ -411,20 +456,7 @@
                     a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null,
                     h('button', { class: 'button small', type: 'button', text: t('unassign'), onclick: act(async () => { await post('unassign', { id: a.id }); render(); }) })));
             }
-            const pos = h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }), data.teams.map(team => {
-                const positions = data.positions.filter(p => p.team_id === team.id);
-                return positions.length ? h('optgroup', { label: team.name }, positions.map(p => h('option', { value: p.id, text: p.name }))) : null;
-            }));
-            const who = h('select', { 'aria-label': t('people') }, h('option', { value: '', text: t('people') }));
-            const fill = () => { who.replaceChildren(h('option', { value: '', text: t('pickPerson') }), ...data.people.filter((p) => p.active && (!pos.value || p.position_ids.includes(+pos.value))).map((p) => h('option', { value: p.id, text: p.name }))); };
-            pos.addEventListener('change', fill); fill();
-            const add = act(async () => {
-                if (!pos.value || !who.value) { say(t('pickBoth')); return; }
-                const body = { service_id: s.id, person_id: +who.value, position_id: +pos.value };
-                try { await post('assign', body); } catch (error) { if (error.status === 409 && confirm(t('blocked'))) await post('assign', { ...body, force: true }); else throw error; }
-                render();
-            });
-            card.append(h('div', { class: 'stack item' }, h('strong', { text: t('addPerson') }), pos, who, h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: t('assignBtn'), onclick: add }))));
+            card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
             nodes.push(card);
             nodes.push(h('div', { class: 'row' }, h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }),
                 h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) })));

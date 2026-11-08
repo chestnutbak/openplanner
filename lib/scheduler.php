@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Auto scheduler: fills each position's open slots on upcoming services with people who hold that position,
-// are active, have not blocked out the date, are not already serving on that service or date, and have not declined it.
+// are active, have not blocked out the date, are not already serving at that service time, and have not declined it.
 // Work is shared fairly: the person with the fewest recent and planned assignments is chosen first.
 
 function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
@@ -93,28 +93,22 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         }
     }
 
-    $ids = array_map(static fn ($s) => (int) $s['id'], $services);
-    $existing = $db->prepare(
-        'SELECT service_id, person_id, position_id, status FROM service_assignments WHERE service_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
-    );
-    $existing->execute($ids);
     $filled = [];
     $inService = [];
     $declined = [];
-    $onDate = [];
+    $busy = [];
     $dateOf = array_column($services, 'service_date', 'id');
-    foreach ($existing->fetchAll() as $e) {
+    foreach (schedulingAssignments($db, $orgId, $services) as $e) {
         $sid = (int) $e['service_id'];
         $pid = (int) $e['person_id'];
         if ($e['status'] === 'declined') {
             $declined[$sid][$pid] = true;
             continue;
         }
+        $busy[$pid][] = $e;
+        if (!array_key_exists($sid, $dateOf)) continue;
         $filled[$sid][(int) $e['position_id']] = ($filled[$sid][(int) $e['position_id']] ?? 0) + 1;
         $inService[$sid][$pid] = true;
-        if ($dateOf[$sid]) {
-            $onDate[$dateOf[$sid]][$pid] = true;
-        }
     }
 
     // Priority first; within a priority, preserve rare skills for scarce positions.
@@ -132,8 +126,11 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
             while ($missing > 0) {
                 $candidates = [];
                 foreach (array_keys($skills[$positionId] ?? []) as $pid) {
+                    foreach ($busy[$pid] ?? [] as $other) {
+                        if (serviceTimesConflict($service, $other)) continue 2;
+                    }
                     if (isset($people[$pid]) && !isset($inService[$sid][$pid]) && !isset($declined[$sid][$pid])
-                        && !($date && isset($onDate[$date][$pid])) && !$isBlocked($pid, $date)
+                        && !$isBlocked($pid, $date)
                         && $withinLimit($pid, (int) $position['team_id'], $date)) {
                         $candidates[] = $pid;
                     }
@@ -146,8 +143,8 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                 $load[$pid]++;
                 $last[$pid] = $date ?? ($last[$pid] ?? '');
                 $inService[$sid][$pid] = true;
+                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time']];
                 if ($date) {
-                    $onDate[$date][$pid] = true;
                     $month = substr($date, 0, 7);
                     $monthly[$pid][$month][$sid] = true;
                     $teamMonthly[$pid][(int) $position['team_id']][$month][$sid] = true;
