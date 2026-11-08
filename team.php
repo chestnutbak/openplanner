@@ -71,6 +71,12 @@
         .planner-table .item .badge { margin-top: 2px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
         .card > .availability-editor:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+        .person-settings { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+        .person-settings > summary { padding: 10px 12px; background: var(--soft); cursor: pointer; }
+        .person-settings > summary .muted { display: block; margin: 4px 0 0 18px; font-weight: 400; }
+        .person-settings > .availability-editor { margin: 0; padding: 12px; border-top: 1px solid var(--line); }
+        .person-settings > .availability-editor > h2 { display: none; }
+        .person-settings > .message { padding: 12px; }
         .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
         .service-availability-grid > div { min-width: 0; }
         .service-availability-grid .field label { overflow-wrap: anywhere; }
@@ -283,8 +289,11 @@
     }
 
     function schedulingSettings(key, editor, personId) {
-        return h('details', { class: personId === undefined ? 'card' : '', 'data-settings': `${key}-${personId ?? 'self'}` },
-            h('summary', { class: 'name', text: t(key) }), editor);
+        const description = key === 'servingLimits'
+            ? (lang === 'th' ? 'จำนวนครั้งรับใช้รวมและต่อทีมในแต่ละเดือน' : 'Monthly totals and limits for each team')
+            : (lang === 'th' ? 'ความพร้อมแต่ละการนมัสการและช่วงวันที่ไม่ว่าง' : 'Service availability and unavailable date ranges');
+        return h('details', { class: personId === undefined ? 'card' : 'person-settings', 'data-settings': `${key}-${personId ?? 'self'}` },
+            h('summary', { class: 'name' }, t(key), personId === undefined ? null : h('span', { class: 'muted', text: description })), editor);
     }
 
     function servingLimitsEditor(limits, personId) {
