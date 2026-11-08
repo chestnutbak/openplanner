@@ -341,13 +341,12 @@
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date)
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    atLeast('scheduler') ? assignmentPicker(service, position) : null,
-                    atLeast('scheduler') ? h('button', { class: 'button small', type: 'button', text: t('editSchedule'), 'aria-label': `${t('editSchedule')}: ${service.title} – ${team.name} – ${position.name}`, onclick: () => { tab = 'services'; openEdit(service.id); } }) : null);
+                    atLeast('scheduler') ? assignmentPicker(service, position) : null);
             }))));
         const table = h('table', { class: 'planner-table' }, h('caption', { text: t('masterPlanner') }),
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }),
-                h('a', { href: `plan?org=${orgId}&id=${service.id}`, text: t('planSongs') }))))),
+                atLeast('scheduler') ? h('button', { class: 'button small', type: 'button', text: t('editSchedule'), 'aria-label': `${t('editSchedule')}: ${service.title} – ${fmtDate(service.service_date, service.service_time)}`, onclick: () => { tab = 'services'; openEdit(service.id); } }) : null)))),
             h('tbody', {}, rows));
         return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }),
             atLeast('scheduler') ? h('p', { class: 'muted', text: t('schedulingHelp') }) : null,
