@@ -88,7 +88,7 @@ function configureSessionStore(): void
 const SESSION_APP_SECONDS = 30 * 86400;
 const SESSION_BROWSER_SECONDS = 4 * 3600;
 
-function startSession(): void
+function startSession(bool $touch = true): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
@@ -109,7 +109,9 @@ function startSession(): void
         $_SESSION = [];
         session_regenerate_id(true);
     }
-    $_SESSION['last_seen'] = $now;
+    if ($touch) {
+        $_SESSION['last_seen'] = $now;
+    }
 }
 
 function csrfToken(): string

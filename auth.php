@@ -72,6 +72,12 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = (string) ($_GET['action'] ?? '');
 
+    if ($method === 'GET' && $action === 'session') {
+        // Background checks must not keep an otherwise idle session alive.
+        startSession(false);
+        respond(['signed_in' => currentUser() !== null]);
+    }
+
     if ($method === 'GET' && $action === 'me') {
         $needsSetup = (int) db()->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0;
         $user = currentUser();

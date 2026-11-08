@@ -9,7 +9,9 @@ function renderHeader(string $active = '', array $options = []): void
 {
     $current = static fn (string $name): string => $active === $name ? ' aria-current="page"' : '';
     $note = true;
+    $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'policies.php', 'setup.php'], true);
     ?>
+    <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
     <header class="topbar"><div class="topbar-inner">
