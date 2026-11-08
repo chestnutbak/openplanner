@@ -68,11 +68,14 @@
         .planner-table .item .badge { margin-top: 4px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
         .team-positions-scroll { overflow-x: auto; }
-        .team-positions { width: 100%; border-collapse: collapse; }
-        .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+        .team-positions { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
+        .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+        .team-positions col:nth-child(1) { width: 50%; }
+        .team-positions col:nth-child(2) { width: 20%; }
+        .team-positions col:nth-child(3), .team-positions col:nth-child(4) { width: 15%; }
         .team-positions thead th { color: var(--link); font-size: 13px; }
         .team-positions tbody th { font-weight: 400; }
-        .team-positions select { min-width: 110px; }
+        .team-positions select { width: 100%; min-width: 0; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
     </style>
 </head>
@@ -423,6 +426,7 @@
                 h('p', { class: 'muted', text: t('priorityHelp') }),
                 h('div', { class: 'team-positions-scroll', tabindex: '0', role: 'region', 'aria-label': `${team.name}: ${t('positions')}` },
                     h('table', { class: 'team-positions' },
+                        h('colgroup', {}, h('col'), h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
                         h('tbody', {}, data.positions.filter((p) => p.team_id === team.id).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.name }),
                     h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
