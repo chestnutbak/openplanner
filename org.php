@@ -110,20 +110,38 @@ try {
 
         if ($action === 'schedule') {
             $wholeMonth = ($_GET['scope'] ?? '') === 'month';
+            $plannerMonth = ($_GET['scope'] ?? '') === 'planner';
+            $monthInfo = [];
             $from = $wholeMonth
                 ? (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn()
                 : (validDate($_GET['from'] ?? '') ?? (string) $db->query('SELECT CURDATE()')->fetchColumn());
-            $limit = $wholeMonth ? '' : ' LIMIT 60';
-            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= ?) ORDER BY service_date IS NULL, service_date, service_time, id' . $limit);
-            $services->execute([$orgId, $from]);
+            $filter = '(s.service_date IS NULL OR s.service_date >= ?)';
+            $args = [$orgId, $from];
+            if ($plannerMonth) {
+                $currentMonth = (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m')")->fetchColumn();
+                $month = $_GET['month'] ?? $currentMonth;
+                if (!is_string($month) || !preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/', $month) || $month > '9999-11') {
+                    fail('invalid', 'Choose the current month or a future month.');
+                }
+                $month = max($month, $currentMonth);
+                $start = new DateTimeImmutable($month . '-01');
+                $end = $start->modify('+1 month')->format('Y-m-d');
+                $filter = 's.service_date >= ? AND s.service_date < ?';
+                $args = [$orgId, $start->format('Y-m-d'), $end];
+                $monthInfo = ['month' => $month, 'current_month' => $currentMonth, 'next_month' => substr($end, 0, 7),
+                    'previous_month' => $month === $currentMonth ? null : $start->modify('-1 month')->format('Y-m')];
+            }
+            $limit = $wholeMonth || $plannerMonth ? '' : ' LIMIT 60';
+            $services = $db->prepare("SELECT s.id, s.title, s.service_date, s.service_time FROM services s WHERE s.org_id = ? AND $filter ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id" . $limit);
+            $services->execute($args);
             $services = $services->fetchAll();
             $assignments = $db->prepare(
                 "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, a.decline_note, pe.name AS person, po.name AS position, t.name AS team
                    FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN people pe ON pe.id = a.person_id
                    JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
-                  WHERE s.org_id = ? AND (s.service_date IS NULL OR s.service_date >= ?) ORDER BY t.position_order, po.name"
+                  WHERE s.org_id = ? AND $filter ORDER BY t.position_order, po.name"
             );
-            $assignments->execute([$orgId, $from]);
+            $assignments->execute($args);
             $byService = [];
             foreach ($assignments->fetchAll() as $a) {
                 $byService[(int) $a['service_id']][] = $a;
@@ -132,7 +150,7 @@ try {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
             }
             unset($service);
-            respond(['services' => $services]);
+            respond(['services' => $services] + $monthInfo);
         }
 
         if ($action === 'my') {

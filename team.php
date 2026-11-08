@@ -118,6 +118,7 @@
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
+    let plannerMonth = null;
 
     const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
     function h(tag, attrs = {}, ...children) {
@@ -158,6 +159,8 @@
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงก่อน ตามด้วยปกติและต่ำ ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
+    Object.assign(messages.en, { plannerHelp: 'All dated services in the selected month, including completed services. Scroll across to see more services.', previousMonth: 'Previous month', nextMonth: 'Next month', currentMonth: 'Current month' });
+    Object.assign(messages.th, { plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', previousMonth: 'เดือนก่อนหน้า', nextMonth: 'เดือนถัดไป', currentMonth: 'เดือนปัจจุบัน' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     let renderVersion = 0;
@@ -292,10 +295,18 @@
     }
 
     async function viewPlanner() {
-        const { services } = await get('schedule');
+        const { services, month, previous_month, next_month } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
+        const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const changeMonth = (value) => act(async () => { plannerMonth = value; await render(); });
+        const navigation = h('div', { class: 'row between' },
+            h('strong', { text: monthLabel }),
+            h('div', { class: 'row' },
+                h('button', { class: 'button', type: 'button', text: t('previousMonth'), disabled: !previous_month, onclick: changeMonth(previous_month) }),
+                h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
+                h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
-        if (!services.length) return h('p', { class: 'muted', text: t('noServices') });
-        if (!data.positions.length) return h('p', { class: 'muted', text: t('noPositions') });
+        if (!services.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noServices') }));
+        if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositions') }));
         const rows = data.teams.flatMap((team) => data.positions.filter((position) => position.team_id === team.id).map((position) => h('tr', {},
             h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
             services.map((service) => {
@@ -311,7 +322,7 @@
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }),
                 h('a', { href: `plan?org=${orgId}&id=${service.id}`, text: t('planSongs') }))))),
             h('tbody', {}, rows));
-        return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('plannerHelp') }), h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
+        return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }), h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }
 
     async function viewServices() {
