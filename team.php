@@ -177,8 +177,12 @@
     Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
     Object.assign(messages.en, { leaderDoubleBooking: 'Allow team leader to serve in another position in this team', leaderHelp: 'Allows the leader position plus one other position in the same team and service. Other time conflicts and unavailable dates still apply.', leaderMigration: 'Run migration 003_team_leaders in Admin → System to enable default team leaders and leader scheduling settings.', teamLeader: 'Team leader' });
     Object.assign(messages.th, { leaderDoubleBooking: 'อนุญาตให้หัวหน้าทีมรับใช้อีกตำแหน่งในทีมนี้', leaderHelp: 'อนุญาตตำแหน่งหัวหน้าทีมพร้อมอีกหนึ่งตำแหน่งในทีมและการนมัสการเดียวกัน ยังตรวจสอบเวลาที่ซ้ำกันและวันที่ไม่ว่าง', leaderMigration: 'รัน migration 003_team_leaders ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ตำแหน่งหัวหน้าทีมเริ่มต้นและการตั้งค่าตาราง', teamLeader: 'หัวหน้าทีม' });
+    Object.assign(messages.en, { serviceAvailability: 'Availability by service', available: 'Available', unavailable: 'Unavailable', serviceAvailabilityHelp: 'Selections save automatically. Available does not override an unavailable date range. Existing assignments stay in place; contact your planner if you cannot serve.', serviceAvailabilityMigration: 'Run migration 005_service_availability in Admin → System to select availability per service.', dateUnavailable: 'Unavailable date range applies.', blocked: 'This person is unavailable for this service or date. Assign anyway?' });
+    Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
+    Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service' });
+    Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้' });
     let renderVersion = 0;
     function createOrgForm() {
         const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
@@ -256,6 +260,7 @@
         const me = await get('my');
         if (!me.person) return h('div', {}, h('p', { text: t('noPerson') }));
         const limits = await get('serving_limits');
+        const serviceAvailability = await get('service_availability');
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
@@ -265,7 +270,7 @@
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
             h('div', { class: 'card' }, servingLimitsEditor(limits)),
-            h('div', { class: 'card' }, availabilityEditor(me.blockouts)));
+            h('div', { class: 'card' }, availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] })));
     }
 
     function servingLimitsEditor(limits, personId) {
@@ -288,10 +293,31 @@
             field(t('totalServing'), total), teams.map(({ team, input }) => field(team.name, input)), save, errorBox);
     }
 
-    function availabilityEditor(blockouts, personId) {
+    function serviceAvailabilityEditor(availability, blockouts, personId) {
+        if (!availability.ready) return h('p', { class: 'message error', text: t('serviceAvailabilityMigration') });
+        const unavailable = new Set(availability.unavailable);
+        return h('div', { class: 'stack' }, h('h3', { text: t('serviceAvailability') }), h('p', { class: 'muted', text: t('serviceAvailabilityHelp') }),
+            availability.services.length ? availability.services.map((service) => {
+                let saved = unavailable.has(service.id) ? '0' : '1';
+                const errorBox = h('p', { class: 'message error', role: 'alert' });
+                const label = `${service.title} · ${fmtDate(service.service_date, service.service_time) || t('undated')}`;
+                const select = h('select', { 'aria-label': label, onchange: async () => {
+                    select.disabled = true; errorBox.textContent = '';
+                    try {
+                        await post('service_availability_save', { ...(personId === undefined ? {} : { person_id: personId }), service_id: service.id, available: select.value === '1' });
+                        saved = select.value; say(t('saved'), true);
+                    } catch (error) { select.value = saved; errorBox.textContent = error.message; }
+                    finally { select.disabled = false; }
+                } }, h('option', { value: '1', text: t('available'), selected: saved === '1' }), h('option', { value: '0', text: t('unavailable'), selected: saved === '0' }));
+                const blocked = blockouts.some((block) => service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
+                return h('div', { class: 'stack' }, field(label, select), blocked ? h('p', { class: 'muted', text: t('dateUnavailable') }) : null, errorBox);
+            }) : h('p', { class: 'muted', text: t('noServices') }));
+    }
+
+    function availabilityEditor(blockouts, personId, serviceAvailability) {
         const scope = personId === undefined ? {} : { person_id: personId };
         const errorBox = h('p', { class: 'message error', role: 'alert' });
-        const start = dateInput({ required: true, 'aria-label': t('from') }), end = dateInput({ 'aria-label': t('to') }), reason = h('input', { maxlength: 200, 'aria-label': t('reason') });
+        const start = dateInput({ required: true, 'aria-label': t('from') }), end = dateInput({ 'aria-label': t('to') });
         const refreshAvailability = async () => {
             await render();
             if (personId !== undefined) {
@@ -303,7 +329,7 @@
         let editingId = null;
         const save = h('button', { class: 'button button-primary', type: 'submit', text: t('add') });
         const cancel = h('button', { class: 'button', type: 'button', text: t('cancel'), hidden: true, onclick: () => {
-            editingId = null; start.value = ''; end.value = ''; reason.value = ''; save.textContent = t('add'); cancel.hidden = true; errorBox.textContent = '';
+            editingId = null; start.value = ''; end.value = ''; save.textContent = t('add'); cancel.hidden = true; errorBox.textContent = '';
         } });
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault();
@@ -312,16 +338,17 @@
             if (!from || !to || to < from) { errorBox.textContent = t('invalidDates'); return; }
             save.disabled = true;
             try {
-                await post('blockout_save', { ...scope, ...(editingId === null ? {} : { id: editingId }), start_date: from, end_date: to, reason: reason.value });
+                await post('blockout_save', { ...scope, ...(editingId === null ? {} : { id: editingId }), start_date: from, end_date: to });
                 await refreshAvailability();
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
-        } }, field(t('from'), start), field(t('to'), end), field(t('reason'), reason), h('div', { class: 'row' }, save, cancel), errorBox);
+        } }, field(t('from'), start), field(t('to'), end), h('div', { class: 'row' }, save, cancel), errorBox);
         return h('section', { class: 'stack availability-editor' }, h('h2', { text: t('availability') }), h('p', { class: 'muted', text: t('availabilityHelp') }),
             personId === undefined ? null : h('p', { class: 'muted', text: t('availabilityConflictHelp') }),
-            blockouts.length ? blockouts.map((block) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: `${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}${block.reason ? ` · ${block.reason}` : ''}` }),
+            serviceAvailabilityEditor(serviceAvailability, blockouts, personId),
+            blockouts.length ? blockouts.map((block) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: `${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}` }),
                 h('button', { class: 'button small', type: 'button', text: t('edit'), 'aria-label': `${t('editBlockout')}: ${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}`, onclick: () => {
-                    editingId = block.id; start.value = fmtDate(block.start_date); end.value = fmtDate(block.end_date); reason.value = block.reason; save.textContent = t('save'); cancel.hidden = false; errorBox.textContent = ''; start.focus();
+                    editingId = block.id; start.value = fmtDate(block.start_date); end.value = fmtDate(block.end_date); save.textContent = t('save'); cancel.hidden = false; errorBox.textContent = ''; start.focus();
                 } }),
                 h('button', { class: 'button small button-danger', type: 'button', text: t('remove'), onclick: async (event) => {
                     const button = event.currentTarget;
@@ -351,7 +378,7 @@
                 const assignments = service.assignments.filter((assignment) => assignment.position_id === position.id);
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
-                    blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date)
+                    (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     atLeast('scheduler') ? assignmentPicker(service, position) : null);
             }))));
@@ -482,6 +509,7 @@
     async function viewPeople() {
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
+        const serviceAvailability = atLeast('admin') ? await get('service_availability', '&all=1') : null;
         const sortedPositions = [...data.teams].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id)
             .flatMap((team) => teamPositions(team));
         const nodes = data.people.map((p) => {
@@ -497,7 +525,7 @@
                         atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
                         h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),
                 atLeast('admin') ? servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id) : null,
-                atLeast('admin') ? availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id) : null);
+                atLeast('admin') ? availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[p.id] || [] }) : null);
         });
         const name = h('input', { maxlength: 120, required: true });
         nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); render(); }) }, h('h2', { text: t('addPerson') }), field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));

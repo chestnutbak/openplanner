@@ -65,6 +65,23 @@ try {
         $orgId = intParam($_GET, 'org');
         $level = requireOrg($db, $user, $orgId);
 
+        if ($action === 'service_availability') {
+            $all = ($_GET['all'] ?? '') === '1';
+            if ($all) requireOrg($db, $user, $orgId, 'admin');
+            else $person = availabilityPerson($db, $user, $orgId, $_GET);
+            if (!serviceAvailabilityReady($db)) respond(['ready' => false]);
+            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= CURDATE()) ORDER BY service_date IS NULL, service_date, service_time, id');
+            $services->execute([$orgId]);
+            $unavailable = serviceUnavailability($db, $orgId);
+            $byPerson = [];
+            foreach ($unavailable as $serviceId => $people) {
+                foreach ($people as $personId => $_) {
+                    if ($all || $personId === (int) $person['id']) $byPerson[$personId][] = $serviceId;
+                }
+            }
+            respond(['ready' => true, 'services' => $services->fetchAll(), 'unavailable' => (object) $byPerson]);
+        }
+
         if ($action === 'serving_limits') {
             $all = ($_GET['all'] ?? '') === '1';
             if ($all) requireOrg($db, $user, $orgId, 'admin');
@@ -162,9 +179,11 @@ try {
                 $byService[(int) $a['service_id']][] = $a;
             }
             $eligible = orgLevelAtLeast($level, 'scheduler') ? eligibleServicePeople($db, $orgId, $services) : [];
+            $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
                 if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_people_by_position'] = (object) $eligible[(int) $service['id']];
+                if (orgLevelAtLeast($level, 'scheduler')) $service['unavailable_person_ids'] = array_keys($unavailable[(int) $service['id']] ?? []);
             }
             unset($service);
             respond(['services' => $services] + $monthInfo);
@@ -499,9 +518,11 @@ try {
             }
             $blocked = $db->prepare('SELECT COUNT(*) FROM blockouts WHERE person_id = ? AND ? BETWEEN start_date AND end_date');
             $blocked->execute([$person['id'], $service['service_date']]);
-            if ($service['service_date'] && (int) $blocked->fetchColumn() > 0 && empty($input['force'])) {
+            $dateBlocked = $service['service_date'] && (int) $blocked->fetchColumn() > 0;
+            $serviceBlocked = isset(serviceUnavailability($db, $orgId)[(int) $service['id']][(int) $person['id']]);
+            if (($dateBlocked || $serviceBlocked) && empty($input['force'])) {
                 $db->rollBack();
-                fail('blocked', 'This person has blocked out that date.', 409);
+                fail('blocked', 'This person is unavailable for this service or date.', 409);
             }
             $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
             $insert->execute([$service['id'], $person['id'], $position['id']]);
@@ -531,6 +552,23 @@ try {
             $statement->execute([$status, $status === 'declined' ? cleanText($input['note'] ?? '', 300) : '', intParam($input, 'id'), $person['id'], $orgId]);
             respond(['ok' => true]);
 
+        case 'service_availability_save':
+            $person = availabilityPerson($db, $user, $orgId, $input);
+            if (!serviceAvailabilityReady($db)) fail('migration_required', 'Run migration 005_service_availability before setting service availability.', 409);
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            if (!is_bool($input['available'] ?? null)) fail('invalid', 'Choose whether you are available for the service.');
+            $today = (string) $db->query('SELECT CURDATE()')->fetchColumn();
+            if ($service['service_date'] !== null && $service['service_date'] < $today) fail('invalid', 'Choose an upcoming service.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            if ($input['available']) {
+                $db->prepare('DELETE FROM service_unavailability WHERE person_id = ? AND service_id = ?')->execute([$person['id'], $service['id']]);
+            } else {
+                $db->prepare('INSERT IGNORE INTO service_unavailability (person_id, service_id) VALUES (?, ?)')->execute([$person['id'], $service['id']]);
+            }
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'blockout_add':
         case 'blockout_save':
             $person = availabilityPerson($db, $user, $orgId, $input);
@@ -540,18 +578,18 @@ try {
                 || date('Y-m-d', strtotime($end)) !== $end || $end < $start) {
                 fail('invalid', 'Choose valid dates.');
             }
-            $reason = cleanText($input['reason'] ?? '', 200);
+            $reason = array_key_exists('reason', $input) ? cleanText($input['reason'], 200) : null;
             if (isset($input['id'])) {
                 $find = $db->prepare('SELECT id FROM blockouts WHERE id = ? AND person_id = ?');
                 $find->execute([intParam($input, 'id'), $person['id']]);
                 if (!$find->fetchColumn()) {
                     fail('not_found', 'Unavailable date range not found.', 404);
                 }
-                $db->prepare('UPDATE blockouts SET start_date = ?, end_date = ?, reason = ? WHERE id = ? AND person_id = ?')
+                $db->prepare('UPDATE blockouts SET start_date = ?, end_date = ?, reason = COALESCE(?, reason) WHERE id = ? AND person_id = ?')
                     ->execute([$start, $end, $reason, intParam($input, 'id'), $person['id']]);
                 respond(['id' => intParam($input, 'id')]);
             }
-            $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, $reason]);
+            $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, $reason ?? '']);
             respond(['id' => (int) $db->lastInsertId()], 201);
 
         case 'blockout_delete':

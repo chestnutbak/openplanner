@@ -27,6 +27,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
     $people = array_column($people->fetchAll(), 'name', 'id');
 
     $limits = servingLimitsReady($db) ? servingLimits($db, $orgId) : ['total' => [], 'teams' => []];
+    $unavailable = serviceUnavailability($db, $orgId);
     $monthly = [];
     $teamMonthly = [];
     // Count distinct services, including completed and already-planned services in each month.
@@ -125,7 +126,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                     foreach ($busy[$pid] ?? [] as $other) {
                         if (assignmentConflicts($service, $position, $other)) continue 2;
                     }
-                    if (isset($people[$pid]) && !isset($declined[$sid][$pid])
+                    if (isset($people[$pid]) && !isset($declined[$sid][$pid]) && !isset($unavailable[$sid][$pid])
                         && !$isBlocked($pid, $date)
                         && $withinLimit($pid, (int) $position['team_id'], $date, $sid)) {
                         $candidates[] = $pid;

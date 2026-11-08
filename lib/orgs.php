@@ -36,6 +36,22 @@ function fiveLevelPriorityReady(PDO $db): bool
     return $ready ??= (string) $db->query("SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'priority'")->fetchColumn() === '2';
 }
 
+function serviceAvailabilityReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_unavailability'")->fetchColumn() === 1;
+}
+
+function serviceUnavailability(PDO $db, int $orgId): array
+{
+    if (!serviceAvailabilityReady($db)) return [];
+    $statement = $db->prepare('SELECT u.person_id, u.service_id FROM service_unavailability u JOIN people p ON p.id = u.person_id JOIN services s ON s.id = u.service_id WHERE p.org_id = ? AND s.org_id = ?');
+    $statement->execute([$orgId, $orgId]);
+    $result = [];
+    foreach ($statement->fetchAll() as $row) $result[(int) $row['service_id']][(int) $row['person_id']] = true;
+    return $result;
+}
+
 function schedulingPositions(PDO $db, int $orgId): array
 {
     $leaderFields = teamLeadersReady($db) ? 't.leader_position_id, t.allow_leader_double_booking' : 'NULL AS leader_position_id, 0 AS allow_leader_double_booking';
@@ -81,6 +97,7 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
 
 function eligibleServicePeople(PDO $db, int $orgId, array $services): array
 {
+    $unavailable = serviceUnavailability($db, $orgId);
     $positions = schedulingPositions($db, $orgId);
     $people = $db->prepare('SELECT id FROM people WHERE org_id = ? AND active = 1');
     $people->execute([$orgId]);
@@ -99,6 +116,7 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services): array
         foreach ($positions as $position) {
             $result[(int) $service['id']][(int) $position['id']] = [];
             foreach ($people as $personId) {
+                if (isset($unavailable[(int) $service['id']][$personId])) continue;
                 foreach ($busy[$personId] ?? [] as $assignment) {
                     if ($assignment['status'] === 'declined') {
                         if ((int) $assignment['service_id'] === (int) $service['id']) continue 2;
