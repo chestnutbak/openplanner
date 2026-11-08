@@ -346,6 +346,7 @@
         return h('section', { class: 'stack availability-editor' }, h('h2', { text: t('availability') }), h('p', { class: 'muted', text: t('availabilityHelp') }),
             personId === undefined ? null : h('p', { class: 'muted', text: t('availabilityConflictHelp') }),
             serviceAvailabilityEditor(serviceAvailability, blockouts, personId),
+            h('h3', { text: t('blockouts') }),
             blockouts.length ? blockouts.map((block) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: `${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}` }),
                 h('button', { class: 'button small', type: 'button', text: t('edit'), 'aria-label': `${t('editBlockout')}: ${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}`, onclick: () => {
                     editingId = block.id; start.value = fmtDate(block.start_date); end.value = fmtDate(block.end_date); save.textContent = t('save'); cancel.hidden = false; errorBox.textContent = ''; start.focus();
