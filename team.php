@@ -59,7 +59,6 @@
         main.master-planner { max-width: 1380px; }
         .planner-scroll { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
         .planner-table { border-collapse: separate; border-spacing: 0; width: 100%; }
-        .planner-table caption { padding: 12px; text-align: left; font-weight: 600; }
         .planner-table th, .planner-table td { min-width: 180px; padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
         .planner-table thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); }
         .planner-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
@@ -343,7 +342,7 @@
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     atLeast('scheduler') ? assignmentPicker(service, position) : null);
             }))));
-        const table = h('table', { class: 'planner-table' }, h('caption', { text: t('masterPlanner') }),
+        const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }),
                 atLeast('scheduler') ? h('button', { class: 'button small', type: 'button', text: t('editSchedule'), 'aria-label': `${t('editSchedule')}: ${service.title} – ${fmtDate(service.service_date, service.service_time)}`, onclick: () => { tab = 'services'; openEdit(service.id); } }) : null)))),
