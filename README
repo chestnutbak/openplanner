@@ -210,6 +210,7 @@ Pages are served without the extension (/songs, /song?id=1, /plan, /team, /login
 
 
 ### Scheduling, profile and plans
+- **Service visibility:** Team > Services retains every service from the start of the current month onward, including completed services, without the master planner's 60-service cap. Previous-month services leave this list when the new month starts, but are not deleted. My schedule retains today's assignments until the day ends, regardless of service start time. These cutoffs use the database's current date.
 - **Team positions** use shared Position, Priority, People needed and Actions column headers instead of repeating labels in each row. All team tables use the same 50%/20%/15%/15% column widths, giving position names the most space; the table scrolls horizontally on narrow screens.
 - **Song database imports:** Previews in Songs and the plan editor show only the selected song languages (up to two), and imports store only those versions. An unavailable selected language is omitted; if none are available, preview/import fails explicitly rather than using another language. Re-import/refresh replaces the shared local copy's versions with the selected ones; existing imports are not changed automatically.
 - **Master planner** (Team > Master planner) shows up to 60 upcoming services as columns and team positions as rows. Each cell lists every assigned person and their reply status; schedulers can open the existing service editor from a cell. Scroll horizontally for more services.

@@ -316,7 +316,7 @@
 
     async function viewServices() {
         if (editId !== null) return viewServiceEdit();
-        const { services } = await get('schedule');
+        const { services } = await get('schedule', '&scope=month');
         const nodes = services.map((s) => {
             const card = h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('span', { class: 'name', text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) })));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
@@ -356,7 +356,7 @@
     // Manual scheduling page for one service: details plus who serves in each position.
     async function viewServiceEdit() {
         const isNew = editId === 'new';
-        const { services } = await get('schedule');
+        const { services } = await get('schedule', '&scope=month');
         const s = isNew ? { title: '', service_date: '', service_time: '', assignments: [] } : services.find((x) => x.id === editId);
         if (!s) { editId = null; return viewServices(); }
         const title = h('input', { maxlength: 200, required: true, value: s.title }), date = dateInput({ value: fmtDate(s.service_date) }), time = h('input', { type: 'time', value: String(s.service_time || '').slice(0, 5) });

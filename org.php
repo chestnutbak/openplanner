@@ -109,8 +109,12 @@ try {
         }
 
         if ($action === 'schedule') {
-            $from = validDate($_GET['from'] ?? '') ?? date('Y-m-d');
-            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= ?) ORDER BY service_date IS NULL, service_date, service_time LIMIT 60');
+            $wholeMonth = ($_GET['scope'] ?? '') === 'month';
+            $from = $wholeMonth
+                ? (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn()
+                : (validDate($_GET['from'] ?? '') ?? (string) $db->query('SELECT CURDATE()')->fetchColumn());
+            $limit = $wholeMonth ? '' : ' LIMIT 60';
+            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= ?) ORDER BY service_date IS NULL, service_date, service_time, id' . $limit);
             $services->execute([$orgId, $from]);
             $services = $services->fetchAll();
             $assignments = $db->prepare(
