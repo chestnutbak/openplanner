@@ -59,12 +59,16 @@
         main.master-planner { max-width: 1380px; }
         .planner-scroll { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
         .planner-table { border-collapse: separate; border-spacing: 0; width: 100%; }
-        .planner-table th, .planner-table td { min-width: 180px; padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+        .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
         .planner-table thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); }
         .planner-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
         .planner-table thead th:first-child { left: 0; z-index: 3; }
         .planner-table .item:first-child { padding-top: 0; }
-        .planner-table .item .badge { margin-top: 4px; }
+        .planner-table .item { padding: 4px 0; }
+        .planner-table .stack { gap: 4px; }
+        .planner-table p { margin: 4px 0; }
+        .planner-table .message:empty { display: none; }
+        .planner-table .item .badge { margin-top: 2px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
         .team-positions-scroll { overflow-x: auto; }
         .team-positions { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
