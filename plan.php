@@ -123,6 +123,8 @@
         },
     };
     const keys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
+    Object.assign(messages.en, { osdPreview: 'Preview selected languages', osdPreviewLoading: 'Loading preview…' });
+    Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
     let lang = WL.ui;
     const auth = { user: null, csrf: '' };
     const root = document.getElementById('root');
@@ -315,6 +317,27 @@
         const addToPlan = (song) => { plan.songs.push({ song_id: song.id, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
+        function osdPreview(song) {
+            const content = h('div', { class: 'stack' });
+            const details = h('details', {}, h('summary', { text: t('osdPreview') }), content);
+            let loadedLanguages = '';
+            details.addEventListener('toggle', async () => {
+                if (!details.open) return;
+                const langs = WL.content.join(',');
+                if (loadedLanguages === langs) return;
+                content.replaceChildren(h('p', { class: 'muted', text: t('osdPreviewLoading') }));
+                try {
+                    const result = await call(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}&langs=${encodeURIComponent(langs)}`);
+                    if (WL.content.join(',') !== langs) { details.open = false; return; }
+                    content.replaceChildren(...Object.entries(result.song.versions).flatMap(([code, version]) => [
+                        h('strong', { text: `${version.title || song.title} (${code.toUpperCase()})` }),
+                        h('pre', { lang: code, style: 'white-space:pre-wrap;overflow-wrap:anywhere;margin:0', text: version.lyrics }),
+                    ]));
+                    loadedLanguages = langs;
+                } catch (error) { content.replaceChildren(h('p', { class: 'message error', text: error.message })); }
+            });
+            return details;
+        }
         async function osdRows(query, localIds) {
             let found;
             try { found = (await call(`osd_import.php?action=search&q=${encodeURIComponent(query)}&ui=${encodeURIComponent(lang)}&langs=${encodeURIComponent(WL.content.join(','))}`)).songs; }
@@ -322,10 +345,10 @@
             const rows = found.filter((song) => !localIds.has(song.local_id));
             if (!rows.length) return [];
             return [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('fromOsd') }), ...rows.slice(0, 10).map((song) => h('div', { class: 'plan-row' },
-                h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
+                h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` }), osdPreview(song)),
                 h('button', { class: 'button small', type: 'button', text: `+ ${t('importAdd')}`, onclick: async (event) => {
                     event.target.disabled = true;
-                    try { addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id }) })).song); }
+                    try { addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }) })).song); }
                     catch (error) { message.className = 'message error'; message.textContent = error.message; }
                     event.target.disabled = false;
                 } })))];

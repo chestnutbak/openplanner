@@ -1923,18 +1923,21 @@ if ($seoNoindex) {
             info.append(name, meta);
             const preview = document.createElement('div');
             preview.className = 'osd-preview hidden';
-            let previewLoaded = false;
+            let previewLanguages = '';
             const previewButton = document.createElement('button');
             previewButton.type = 'button';
             previewButton.className = 'button small';
             previewButton.textContent = t('osdPreview');
             previewButton.addEventListener('click', async () => {
-                if (!preview.classList.contains('hidden')) { preview.classList.add('hidden'); return; }
-                if (!previewLoaded) {
+                const languageParams = osdLangParams();
+                if (!preview.classList.contains('hidden') && previewLanguages === languageParams) { preview.classList.add('hidden'); return; }
+                if (previewLanguages !== languageParams) {
                     previewButton.disabled = true;
+                    preview.replaceChildren();
                     importStatus.textContent = t('osdPreviewLoading');
                     try {
-                        const result = await osdCall(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}&${osdLangParams()}`);
+                        const result = await osdCall(`osd_import.php?action=preview&id=${encodeURIComponent(song.source_song_id)}&${languageParams}`);
+                        if (languageParams !== osdLangParams()) { previewButton.disabled = false; importStatus.textContent = ''; return; }
                         for (const [code, version] of Object.entries(result.song.versions)) {
                             const heading = document.createElement('strong');
                             heading.textContent = version.title ? `${version.title} (${code.toUpperCase()})` : code.toUpperCase();
@@ -1943,7 +1946,7 @@ if ($seoNoindex) {
                             chart.textContent = version.lyrics;
                             preview.append(heading, chart);
                         }
-                        previewLoaded = true;
+                        previewLanguages = languageParams;
                         importStatus.textContent = '';
                     } catch (error) {
                         importStatus.textContent = errorText(error.message);
@@ -1968,7 +1971,7 @@ if ($seoNoindex) {
                     try {
                         const result = await osdCall('osd_import.php?action=import', {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ source_song_id: song.source_song_id }),
+                            body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }),
                         });
                         action.replaceWith(osdLibraryLink(result.song.id, t('osdImported')));
                         if (PAGE !== 'song') loadSongs();
@@ -1982,6 +1985,9 @@ if ($seoNoindex) {
             item.append(row, preview);
             return item;
         }
+        WL.onChange(() => {
+            for (const preview of osdResults.querySelectorAll('.osd-preview')) preview.classList.add('hidden');
+        });
         document.getElementById('osdSearchForm').addEventListener('submit', async (event) => {
             event.preventDefault();
             const query = osdSearchInput.value.trim();

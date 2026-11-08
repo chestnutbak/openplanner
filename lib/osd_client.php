@@ -90,14 +90,16 @@ function osdSearch(string $query, int $limit = 20, array $langs = [], string $ui
 }
 
 // Validates a song payload from the source and returns clean values; stops on anything the local schema would not accept.
-function osdCleanSong(array $song): array
+function osdCleanSong(array $song, array $wantedLangs): array
 {
     $key = (string) ($song['original_key'] ?? '');
     if (!in_array($key, validKeys(), true)) {
         throw new UnexpectedValueException('The source song has an invalid key.');
     }
     $versions = [];
-    foreach ((array) ($song['versions'] ?? []) as $lang => $v) {
+    $sourceVersions = (array) ($song['versions'] ?? []);
+    foreach (normalizeLangList($wantedLangs) as $lang) {
+        $v = $sourceVersions[$lang] ?? null;
         if (!is_string($lang) || !validLang($lang) || !is_array($v)) {
             continue;
         }
@@ -114,9 +116,8 @@ function osdCleanSong(array $song): array
         ];
     }
     if (!$versions) {
-        throw new UnexpectedValueException('The source song has no chart.');
+        throw new UnexpectedValueException('The source song has no chart in the selected languages.');
     }
-    $versions = orderVersions($versions);
     return [
         'title' => mb_substr(fallbackTitle($versions) ?: trim((string) ($song['title'] ?? '')), 0, 200),
         'artist' => mb_substr(trim((string) ($song['artist'] ?? '')), 0, 200),
@@ -128,19 +129,19 @@ function osdCleanSong(array $song): array
     ];
 }
 
-function osdImportSong(PDO $db, int $sourceId, ?int $userId): array
+function osdImportSong(PDO $db, int $sourceId, ?int $userId, array $wantedLangs): array
 {
     $data = osdGet(['id' => $sourceId]);
     if (!is_array($data['song'] ?? null) || (int) ($data['song']['id'] ?? 0) !== $sourceId) {
         throw new UnexpectedValueException('Unexpected response from opensongdatabase.');
     }
-    return osdStoreSong($db, $sourceId, $data['song'], $userId, osdOrigin());
+    return osdStoreSong($db, $sourceId, $data['song'], $userId, osdOrigin(), $wantedLangs);
 }
 
 // Creates or refreshes the local copy of a source song and returns the local row.
-function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string $origin): array
+function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string $origin, array $wantedLangs): array
 {
-    $clean = osdCleanSong($song);
+    $clean = osdCleanSong($song, $wantedLangs);
     // Join a caller-managed transaction when one is open (for example test fixtures).
     $ownsTransaction = !$db->inTransaction();
     if ($ownsTransaction) {

@@ -42,6 +42,9 @@ try {
             respond(['songs' => $songs]);
         }
         if ($method === 'GET' && $action === 'preview') {
+            if (!$wantedLangs) {
+                fail('invalid', 'Choose one or two song languages.', 422);
+            }
             $sourceId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!$sourceId) {
                 fail('invalid', 'Choose a song to preview.', 422);
@@ -52,12 +55,11 @@ try {
             }
             // Read-only look at the cleaned source song; nothing is stored until the import action runs.
             // Charts are shown in the planner's selected song languages, like the local song pages.
-            $clean = osdCleanSong($data['song']);
-            $shown = resolveLangs($clean['versions'], $wantedLangs);
-            $versions = array_intersect_key($clean['versions'], array_flip($shown));
+            $clean = osdCleanSong($data['song'], $wantedLangs);
+            $versions = $clean['versions'];
             respond(['song' => [
                 'source_song_id' => $sourceId,
-                'title' => displayTitle($clean['versions'], array_merge($uiLang !== '' ? [$uiLang] : [], $shown)) ?: $clean['title'],
+                'title' => displayTitle($versions, $wantedLangs) ?: $clean['title'],
                 'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
                 'versions' => array_map(static fn ($v) => ['title' => $v['title'], 'lyrics' => $v['lyrics']], $versions),
             ]]);
@@ -65,11 +67,15 @@ try {
         if ($method === 'POST' && in_array($action, ['import', 'refresh'], true)) {
             requireCsrf();
             $input = jsonBody();
+            $importLangs = normalizeLangList($input['langs'] ?? []);
+            if (!$importLangs) {
+                fail('invalid', 'Choose one or two song languages.', 422);
+            }
             $sourceId = filter_var($input['source_song_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!$sourceId) {
                 fail('invalid', 'Choose a song to import.');
             }
-            respond(['song' => osdImportSong($db, $sourceId, (int) $user['id'])]);
+            respond(['song' => osdImportSong($db, $sourceId, (int) $user['id'], $importLangs)]);
         }
     } catch (PDOException $error) {
         throw $error;
