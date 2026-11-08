@@ -696,7 +696,7 @@
             invite ? h('p', { class: 'message ok', text: t('landInvite') }) : null,
             h('ul', { class: 'card stack', style: 'padding-left:38px' }, ['landF1', 'landF2', 'landF3', 'landF4', 'landF5'].map((k) => h('li', { text: t(k) }))),
             h('div', { class: 'row' }, h('a', { class: 'button button-primary', href: signup, text: t(invite ? 'landCtaInvite' : 'landCta') })),
-            h('p', { class: 'muted' }, t('landHave') + ' ', h('a', { href: 'login', text: t('landSignIn') }))].filter(Boolean));
+            h('p', { class: 'muted' }, t('landHave') + ' ', h('a', { href: invite ? `login?return_to=${encodeURIComponent('/team?invite=' + encodeURIComponent(invite))}` : 'login', text: t('landSignIn') }))].filter(Boolean));
     }
 
     async function boot() {

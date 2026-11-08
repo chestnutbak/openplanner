@@ -19,6 +19,10 @@ A PHP and MySQL worship planning tool: service plans, teams and scheduling, with
 
 The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.
 Protected pages also check for session loss when opened, focused, restored or brought online, once a minute while visible, and after a same-origin API returns 401. Confirmed sign-outs redirect to sign-in with the current page preserved (including plan frames). Background session checks do not extend the inactivity timeout; network failures do not cause sign-out redirects.
+Invitation links require sign-in. The sign-in page offers invited users account
+creation without creating an organization, and preserves the invitation when
+switching between sign-in and registration. After authentication, the invitation
+is accepted on the Team page. Invalid, expired or already-used links show an error.
 Shared form controls use consistent borders, rounded corners, padding and 44px minimum heights, including dropdowns and number fields. Native checkbox/radio, range, color and hidden calendar controls retain their specialized behavior; dark-mode colors and existing field widths remain intact.
 
 For AI-assisted maintenance, start with [AGENTS.md](AGENTS.md): the project file map, shared behavior, deployment rules and remote-testing workflow.

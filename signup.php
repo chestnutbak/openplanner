@@ -97,6 +97,11 @@
         for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(invite && ['title', 'intro'].includes(node.dataset.i18n) ? (node.dataset.i18n === 'title' ? 'inviteTitle' : 'inviteIntro') : node.dataset.i18n);
         document.getElementById('orgField').classList.toggle('hidden', !!invite);
         document.getElementById('org_name').disabled = !!invite;
+        const signInUrl = invite
+            ? `login?return_to=${encodeURIComponent('/' + teamUrl)}`
+            : 'login';
+        document.querySelector('a[data-i18n="signIn"]').href = signInUrl;
+        document.getElementById('accountLink').href = signInUrl;
     }
     WL.mountUiPicker(document.getElementById('uiLangPicker'));
     WL.mountContentPicker(document.getElementById('contentLangPicker'));
