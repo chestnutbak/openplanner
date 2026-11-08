@@ -80,6 +80,14 @@
         .service-team-list, .service-song-list { margin: 0; padding-left: 22px; }
         .service-team-list li, .service-song-list li { padding: 5px 0; }
         .service-team-list .badge { margin-left: 8px; }
+        .service-card { padding: 20px; gap: 18px; }
+        .service-card-header { align-items: baseline; gap: 8px 20px; }
+        .service-card-header h2 { margin: 0; font-size: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+        .service-card-header .muted { flex-shrink: 0; }
+        .service-card .service-section { gap: 8px; }
+        .service-card .service-section h3 { margin: 0; font-size: 16px; line-height: 1.4; }
+        .service-card p { margin: 0; }
+        .service-card-actions { padding-top: 12px; border-top: 1px solid var(--line); }
         .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
         .service-availability-grid > div { min-width: 0; }
         .service-availability-grid .field label { overflow-wrap: anywhere; }
@@ -443,26 +451,26 @@
         if (editId !== null) return viewServiceEdit();
         const { services } = await get('schedule', '&scope=month');
         const nodes = services.map((s) => {
-            const card = h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('span', { class: 'name', text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) })));
+            const card = h('div', { class: 'card stack service-card' }, h('div', { class: 'row between service-card-header' }, h('h2', { text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) || t('undated') })));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
             for (const team of data.teams) {
                 const positionIds = new Set(teamPositions(team).map((position) => position.id));
                 const assignments = s.assignments.filter((assignment) => positionIds.has(assignment.position_id));
                 if (!assignments.length) continue;
-                card.append(h('section', { class: 'stack' }, h('h3', { text: team.name }),
+                card.append(h('section', { class: 'stack service-section' }, h('h3', { text: team.name }),
                     h('ul', { class: 'service-team-list' }, assignments.map((a) => h('li', {},
                         h('span', { text: `${a.position}: ${a.person}` }), statusBadge(a.status),
                         a.decline_note ? h('div', { class: 'muted', text: a.decline_note }) : null)))));
             }
             if (data.can_view_songs) {
-                card.append(h('section', { class: 'stack' }, h('h3', { text: t('planSongs') }),
+                card.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('planSongs') }),
                     s.songs.length ? h('ol', { class: 'service-song-list' }, s.songs.map((song) => h('li', {},
                         h('div', { class: 'row between' },
                             h('a', { href: `song?id=${song.song_id}`, text: [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title }),
                             h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key}` })),
                         song.artist ? h('div', { class: 'muted', text: song.artist }) : null))) : h('p', { class: 'muted', text: t('noServiceSongs') })));
             }
-            card.append(h('div', { class: 'row' },
+            card.append(h('div', { class: 'row service-card-actions' },
                 atLeast('scheduler') ? h('button', { class: 'button button-primary', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null,
                 data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null));
             return card;
