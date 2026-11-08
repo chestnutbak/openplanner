@@ -352,8 +352,7 @@
             }))));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
-                h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }),
-                atLeast('scheduler') ? h('button', { class: 'button small', type: 'button', text: t('editSchedule'), 'aria-label': `${t('editSchedule')}: ${service.title} – ${fmtDate(service.service_date, service.service_time)}`, onclick: () => { tab = 'services'; openEdit(service.id); } }) : null)))),
+                h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
             h('tbody', {}, rows));
         return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }),
             atLeast('scheduler') ? h('p', { class: 'muted', text: t('schedulingHelp') }) : null,
