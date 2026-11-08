@@ -472,9 +472,12 @@
     async function viewPeople() {
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
+        const sortedPositions = [...data.teams].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id)
+            .flatMap((team) => data.positions.filter((pos) => pos.team_id === team.id)
+                .sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id));
         const nodes = data.people.map((p) => {
             const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
-            const checks = data.positions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
+            const checks = sortedPositions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
             return h('details', { class: 'card', 'data-person-id': p.id }, h('summary', {}, h('span', { class: 'name', text: p.name })),
                 h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
