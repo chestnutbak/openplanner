@@ -30,6 +30,12 @@ function teamLeadersReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME IN ('leader_position_id', 'allow_leader_double_booking')")->fetchColumn() === 2;
 }
 
+function fiveLevelPriorityReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (string) $db->query("SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'priority'")->fetchColumn() === '2';
+}
+
 function schedulingPositions(PDO $db, int $orgId): array
 {
     $leaderFields = teamLeadersReady($db) ? 't.leader_position_id, t.allow_leader_double_booking' : 'NULL AS leader_position_id, 0 AS allow_leader_double_booking';

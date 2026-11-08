@@ -154,8 +154,8 @@
 
     Object.assign(messages.en, { noOrg: 'You are not in an organization yet. Join using an invitation link, or create an organization with this account.', createHelp: 'Use this account in multiple organizations. You own organizations you create; each organization has its own members, roles and schedules.', switchOrg: 'Switch organization', discardOrg: 'Switch organization and discard any unsaved changes?', createdOrg: 'Organization created.' });
     Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
-    Object.assign(messages.en, { priority: 'Priority', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityHelp: 'Auto-scheduling fills High priority positions first, then Normal and Low. Within each priority, scarce skills and fair workload still apply.' });
-    Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงก่อน ตามด้วยปกติและต่ำ ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม' });
+    Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
+    Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
     Object.assign(messages.en, { plannerHelp: 'All dated services in the selected month, including completed services. Scroll across to see more services.', previousMonth: 'Previous month', nextMonth: 'Next month', currentMonth: 'Current month' });
@@ -496,6 +496,9 @@
     }
 
     async function viewTeams() {
+        const priorities = data.five_level_priority_ready
+            ? [[4, 'priorityHighest'], [3, 'priorityHigh'], [2, 'priorityNormal'], [1, 'priorityLow'], [0, 'priorityLowest']]
+            : [[2, 'priorityHigh'], [1, 'priorityNormal'], [0, 'priorityLow']];
         const nodes = data.teams.map((team) => {
             const pos = h('input', { id: `new-position-${team.id}`, maxlength: 100, placeholder: t('position1'), required: true });
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
@@ -521,7 +524,7 @@
                         try { await post('position_priority', { id: p.id, priority: +select.value }); p.priority = +select.value; }
                         catch (error) { select.value = String(p.priority); throw error; }
                         finally { select.disabled = false; }
-                    }) }, [[2, 'priorityHigh'], [1, 'priorityNormal'], [0, 'priorityLow']].map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
+                    }) }, priorities.map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
                     h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) })),
                     h('td', {}, h('button', { class: 'button small', text: t('remove'), 'aria-label': `${t('remove')}: ${p.name}`, onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))))))),
                 h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => {
@@ -540,7 +543,7 @@
         nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready })));
-        return h('div', {}, nodes);
+        return h('div', {}, !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null, nodes);
     }
 
     async function viewMembers() {

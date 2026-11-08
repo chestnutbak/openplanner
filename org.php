@@ -119,7 +119,7 @@ try {
                 $m->execute([$orgId]);
                 $members = $m->fetchAll();
             }
-            respond(['level' => $level, 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -351,8 +351,9 @@ try {
             requireOrg($db, $user, $orgId, 'admin');
             positionInOrg($db, intParam($input, 'id'), $orgId);
             $priority = $input['priority'] ?? null;
-            if (!is_int($priority) || !in_array($priority, [0, 1, 2], true)) {
-                fail('invalid', 'Choose Low, Normal or High priority.');
+            $allowed = fiveLevelPriorityReady($db) ? [0, 1, 2, 3, 4] : [0, 1, 2];
+            if (!is_int($priority) || !in_array($priority, $allowed, true)) {
+                fail('invalid', 'Choose a valid position priority.');
             }
             $db->prepare('UPDATE positions SET priority = ? WHERE id = ?')->execute([$priority, intParam($input, 'id')]);
             respond(['ok' => true]);
