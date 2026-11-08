@@ -70,6 +70,7 @@
         .planner-table .message:empty { display: none; }
         .planner-table .item .badge { margin-top: 2px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+        .card > .availability-editor:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
         .team-positions-scroll { overflow-x: auto; }
         .team-positions { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
         .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
