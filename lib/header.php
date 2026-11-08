@@ -10,7 +10,7 @@ function renderHeader(string $active = '', array $options = []): void
     $current = static fn (string $name): string => $active === $name ? ' aria-current="page"' : '';
     $note = true;
     $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'policies.php', 'setup.php'], true);
-    $headerUser = currentUser();
+    $headerUser = $publicPage ? null : currentUser();
     $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
     ?>
     <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
