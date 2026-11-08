@@ -370,6 +370,20 @@
                 } }))) : h('p', { class: 'muted', text: t('noBlockouts') }), form);
     }
 
+    function autoScheduler() {
+        const out = h('div', { class: 'stack' });
+        const run = async (commit) => {
+            const r = await post('autoschedule', { commit });
+            out.replaceChildren();
+            if (commit) { say(t('autoDone'), true); await render(); return; }
+            if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
+            out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
+            if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.position} ×${u.missing})`).join('; ') }));
+            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: act(() => run(true)) }));
+        };
+        return h('details', { class: 'card' }, h('summary', { text: t('autoSchedule') }), h('div', { class: 'stack', style: 'margin-top:10px' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: act(() => run(false)) }), out));
+    }
+
     async function viewPlanner() {
         const { services, month, previous_month, next_month } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -381,8 +395,9 @@
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
                 h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
-        if (!services.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noServices') }));
-        if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositions') }));
+        const scheduler = atLeast('scheduler') ? autoScheduler() : null;
+        if (!services.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noServices') }));
+        if (!data.positions.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noPositions') }));
         const rows = data.teams.flatMap((team) => teamPositions(team, true).map((position) => h('tr', {},
             h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
             services.map((service) => {
@@ -397,7 +412,7 @@
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
             h('tbody', {}, rows));
-        return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('plannerHelp') }),
+        return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('plannerHelp') }),
             atLeast('scheduler') ? h('p', { class: 'muted', text: t('schedulingHelp') }) : null,
             h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }
@@ -420,19 +435,6 @@
         if (!nodes.length) nodes.push(h('p', { class: 'muted', text: t('noServices') }));
         if (atLeast('admin')) {
             nodes.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: `+ ${t('newService')}`, onclick: () => openEdit('new') })));
-        }
-        if (atLeast('scheduler')) {
-            const out = h('div', { class: 'stack' });
-            const run = async (commit) => {
-                const r = await post('autoschedule', { commit });
-                out.replaceChildren();
-                if (commit) { say(t('autoDone'), true); render(); return; }
-                if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
-                out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
-                if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.position} ×${u.missing})`).join('; ') }));
-                if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: act(() => run(true)) }));
-            };
-            nodes.splice(1, 0, h('details', { class: 'card' }, h('summary', { text: t('autoSchedule') }), h('div', { class: 'stack', style: 'margin-top:10px' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: act(() => run(false)) }), out)));
         }
         return h('div', {}, nodes);
     }
