@@ -65,6 +65,19 @@ try {
         $orgId = intParam($_GET, 'org');
         $level = requireOrg($db, $user, $orgId);
 
+        if ($action === 'serving_limits') {
+            $all = ($_GET['all'] ?? '') === '1';
+            if ($all) requireOrg($db, $user, $orgId, 'admin');
+            else $person = availabilityPerson($db, $user, $orgId, $_GET);
+            if (!servingLimitsReady($db)) {
+                respond(['ready' => false]);
+            }
+            $limits = servingLimits($db, $orgId);
+            if ($all) respond(['ready' => true, 'total' => (object) $limits['total'], 'teams' => (object) $limits['teams']]);
+            respond(['ready' => true, 'total' => $limits['total'][(int) $person['id']] ?? null,
+                'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
+        }
+
         if ($action === 'availability') {
             requireOrg($db, $user, $orgId, 'admin');
             $blocks = $db->prepare(
@@ -258,6 +271,35 @@ try {
     $level = requireOrg($db, $user, $orgId);
 
     switch ($action) {
+        case 'serving_limits_save':
+            $person = availabilityPerson($db, $user, $orgId, $input);
+            if (!servingLimitsReady($db)) {
+                fail('migration_required', 'Run database migration 002_serving_limits before setting monthly serving limits.', 409);
+            }
+            $cleanLimit = static function (mixed $value): ?int {
+                if ($value === null || $value === '') return null;
+                $number = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100]]);
+                if ($number === false) fail('invalid', 'Choose a monthly serving limit from 0 to 100, or leave it blank.');
+                return $number;
+            };
+            $total = $cleanLimit($input['total'] ?? null);
+            if (!is_array($input['teams'] ?? null)) fail('invalid', 'Choose valid team serving limits.');
+            $teams = [];
+            foreach ($input['teams'] as $teamId => $value) {
+                orgRow($db, 'teams', (int) $teamId, $orgId);
+                $teams[(int) $teamId] = $cleanLimit($value);
+            }
+            $db->beginTransaction();
+            $db->prepare('DELETE FROM person_serving_limits WHERE person_id = ?')->execute([$person['id']]);
+            if ($total !== null) $db->prepare('INSERT INTO person_serving_limits (person_id, monthly_limit) VALUES (?, ?)')->execute([$person['id'], $total]);
+            $db->prepare('DELETE FROM person_team_serving_limits WHERE person_id = ?')->execute([$person['id']]);
+            $insert = $db->prepare('INSERT INTO person_team_serving_limits (person_id, team_id, monthly_limit) VALUES (?, ?, ?)');
+            foreach ($teams as $teamId => $limit) {
+                if ($limit !== null) $insert->execute([$person['id'], $teamId, $limit]);
+            }
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'team_save':
             requireOrg($db, $user, $orgId, 'admin');
             $name = cleanText($input['name'] ?? '', 100);

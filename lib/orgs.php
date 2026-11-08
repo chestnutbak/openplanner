@@ -6,6 +6,24 @@ declare(strict_types=1);
 
 const ORG_LEVELS = ['member' => 1, 'scheduler' => 2, 'admin' => 3, 'owner' => 4];
 
+function servingLimitsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('person_serving_limits', 'person_team_serving_limits')")->fetchColumn() === 2;
+}
+
+function servingLimits(PDO $db, int $orgId): array
+{
+    $totals = $db->prepare('SELECT l.person_id, l.monthly_limit FROM person_serving_limits l JOIN people p ON p.id = l.person_id WHERE p.org_id = ?');
+    $totals->execute([$orgId]);
+    $teams = $db->prepare('SELECT l.person_id, l.team_id, l.monthly_limit FROM person_team_serving_limits l JOIN people p ON p.id = l.person_id JOIN teams t ON t.id = l.team_id WHERE p.org_id = ? AND t.org_id = ?');
+    $teams->execute([$orgId, $orgId]);
+    $result = ['total' => [], 'teams' => []];
+    foreach ($totals->fetchAll() as $row) $result['total'][(int) $row['person_id']] = (int) $row['monthly_limit'];
+    foreach ($teams->fetchAll() as $row) $result['teams'][(int) $row['person_id']][(int) $row['team_id']] = (int) $row['monthly_limit'];
+    return $result;
+}
+
 // Caller owns the transaction so organization, membership and roster creation stay atomic.
 function createOrganization(PDO $db, string $name, int $creatorId, array $owner): int
 {

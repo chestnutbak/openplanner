@@ -20,13 +20,38 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         return ['assignments' => [], 'unfilled' => []];
     }
 
-    $positions = $db->prepare('SELECT p.id, p.name, p.slots, p.priority, t.name AS team FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? AND p.slots > 0 ORDER BY t.position_order, p.name, p.id');
+    $positions = $db->prepare('SELECT p.id, p.name, p.slots, p.priority, t.id AS team_id, t.name AS team FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? AND p.slots > 0 ORDER BY t.position_order, p.name, p.id');
     $positions->execute([$orgId]);
     $positions = $positions->fetchAll();
 
     $people = $db->prepare('SELECT id, name FROM people WHERE org_id = ? AND active = 1');
     $people->execute([$orgId]);
     $people = array_column($people->fetchAll(), 'name', 'id');
+
+    $limits = servingLimitsReady($db) ? servingLimits($db, $orgId) : ['total' => [], 'teams' => []];
+    $monthly = [];
+    $teamMonthly = [];
+    // Count distinct services, including completed and already-planned services in each month.
+    $usage = $db->prepare(
+        "SELECT DISTINCT a.person_id, s.id AS service_id, s.service_date, p.team_id
+           FROM service_assignments a JOIN services s ON s.id = a.service_id
+           JOIN positions p ON p.id = a.position_id
+          WHERE s.org_id = ? AND s.service_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND a.status <> 'declined'"
+    );
+    $usage->execute([$orgId]);
+    foreach ($usage->fetchAll() as $row) {
+        $month = substr($row['service_date'], 0, 7);
+        $monthly[(int) $row['person_id']][$month][(int) $row['service_id']] = true;
+        $teamMonthly[(int) $row['person_id']][(int) $row['team_id']][$month][(int) $row['service_id']] = true;
+    }
+    $withinLimit = static function (int $personId, int $teamId, ?string $date) use ($limits, &$monthly, &$teamMonthly): bool {
+        $total = $limits['total'][$personId] ?? null;
+        $team = $limits['teams'][$personId][$teamId] ?? null;
+        if ($date === null) return $total === null && $team === null;
+        $month = substr($date, 0, 7);
+        return ($total === null || count($monthly[$personId][$month] ?? []) < $total)
+            && ($team === null || count($teamMonthly[$personId][$teamId][$month] ?? []) < $team);
+    };
 
     $skills = [];
     $links = $db->prepare('SELECT pp.person_id, pp.position_id FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?');
@@ -108,7 +133,8 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                 $candidates = [];
                 foreach (array_keys($skills[$positionId] ?? []) as $pid) {
                     if (isset($people[$pid]) && !isset($inService[$sid][$pid]) && !isset($declined[$sid][$pid])
-                        && !($date && isset($onDate[$date][$pid])) && !$isBlocked($pid, $date)) {
+                        && !($date && isset($onDate[$date][$pid])) && !$isBlocked($pid, $date)
+                        && $withinLimit($pid, (int) $position['team_id'], $date)) {
                         $candidates[] = $pid;
                     }
                 }
@@ -122,6 +148,9 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                 $inService[$sid][$pid] = true;
                 if ($date) {
                     $onDate[$date][$pid] = true;
+                    $month = substr($date, 0, 7);
+                    $monthly[$pid][$month][$sid] = true;
+                    $teamMonthly[$pid][(int) $position['team_id']][$month][$sid] = true;
                 }
                 $assignments[] = [
                     'service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'time' => $service['service_time'] ? substr((string) $service['service_time'], 0, 5) : '',

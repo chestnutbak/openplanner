@@ -161,6 +161,8 @@
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
     Object.assign(messages.en, { plannerHelp: 'All dated services in the selected month, including completed services. Scroll across to see more services.', previousMonth: 'Previous month', nextMonth: 'Next month', currentMonth: 'Current month' });
     Object.assign(messages.th, { plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', previousMonth: 'เดือนก่อนหน้า', nextMonth: 'เดือนถัดไป', currentMonth: 'เดือนปัจจุบัน' });
+    Object.assign(messages.en, { servingLimits: 'Monthly serving limits', totalServing: 'Total services per month', noLimit: 'No limit', servingLimitsHelp: 'Count each service once overall and once per team, even with multiple positions. Blank means no limit; 0 means do not auto-schedule. Limits apply within this organization and do not remove existing assignments. Manual scheduling remains available. A person with limits is not auto-scheduled for undated services.', limitsMigration: 'Monthly serving limits require migration 002_serving_limits. Ask a site admin to run migrations in Admin → System.' });
+    Object.assign(messages.th, { servingLimits: 'จำนวนครั้งรับใช้ต่อเดือน', totalServing: 'จำนวนการนมัสการรวมต่อเดือน', noLimit: 'ไม่จำกัด', servingLimitsHelp: 'นับแต่ละการนมัสการครั้งเดียวโดยรวมและครั้งเดียวต่อทีม แม้รับใช้หลายตำแหน่ง เว้นว่างคือไม่จำกัด 0 คือไม่จัดเวรอัตโนมัติ ใช้เฉพาะองค์กรนี้และไม่ลบเวรที่มีอยู่ ยังจัดเวรด้วยตนเองได้ ผู้ที่กำหนดจำนวนครั้งจะไม่ถูกจัดเวรอัตโนมัติในการนมัสการที่ไม่ระบุวันที่', limitsMigration: 'ต้องใช้ migration 002_serving_limits เพื่อกำหนดจำนวนครั้งรับใช้ ขอให้ผู้ดูแลเว็บไซต์รัน migration ใน ผู้ดูแล → ระบบ' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     let renderVersion = 0;
@@ -239,6 +241,7 @@
     async function viewMy() {
         const me = await get('my');
         if (!me.person) return h('div', {}, h('p', { text: t('noPerson') }));
+        const limits = await get('serving_limits');
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
@@ -247,7 +250,28 @@
                 h('button', { class: 'button small button-danger', text: t('decline'), onclick: act(async () => { const note = prompt(t('declineNote')) ?? ''; await post('respond', { id: a.id, status: 'declined', note }); render(); }) })) : null));
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
+            h('div', { class: 'card' }, servingLimitsEditor(limits)),
             h('div', { class: 'card' }, availabilityEditor(me.blockouts)));
+    }
+
+    function servingLimitsEditor(limits, personId) {
+        if (!limits.ready) return h('p', { class: 'message error', text: t('limitsMigration') });
+        const makeInput = (value, label) => h('input', { type: 'number', min: 0, max: 100, step: 1, value: value ?? '', placeholder: t('noLimit'), 'aria-label': label });
+        const total = makeInput(limits.total, t('totalServing'));
+        const teams = data.teams.map((team) => ({ team, input: makeInput(limits.teams?.[team.id], team.name) }));
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        const save = h('button', { class: 'button button-primary', type: 'submit', text: t('save') });
+        return h('form', { class: 'stack availability-editor', onsubmit: async (event) => {
+            event.preventDefault(); save.disabled = true; errorBox.textContent = '';
+            try {
+                await post('serving_limits_save', { ...(personId === undefined ? {} : { person_id: personId }),
+                    total: total.value === '' ? null : Number(total.value),
+                    teams: Object.fromEntries(teams.map(({ team, input }) => [team.id, input.value === '' ? null : Number(input.value)])) });
+                say(t('saved'), true);
+            } catch (error) { errorBox.textContent = error.message; }
+            finally { save.disabled = false; }
+        } }, h('h2', { text: t('servingLimits') }), h('p', { class: 'muted', text: t('servingLimitsHelp') }),
+            field(t('totalServing'), total), teams.map(({ team, input }) => field(team.name, input)), save, errorBox);
     }
 
     function availabilityEditor(blockouts, personId) {
@@ -410,6 +434,7 @@
 
     async function viewPeople() {
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
+        const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
         const nodes = data.people.map((p) => {
             const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
             const checks = data.positions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
@@ -422,6 +447,7 @@
                     h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
                         atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
                         h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),
+                atLeast('admin') ? servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id) : null,
                 atLeast('admin') ? availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id) : null);
         });
         const name = h('input', { maxlength: 120, required: true });
