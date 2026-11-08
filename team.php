@@ -144,6 +144,12 @@
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
     const post = (action, body = {}) => call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
     const atLeast = (need) => ['member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['member', 'scheduler', 'admin', 'owner'].indexOf(need);
+    function teamPositions(team, byPriority = false) {
+        return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
+            Number(b.id === team.leader_position_id) - Number(a.id === team.leader_position_id)
+            || (byPriority ? b.priority - a.priority : 0)
+            || a.name.localeCompare(b.name, lang) || a.id - b.id);
+    }
     const field = (label, input) => h('div', { class: 'field' }, h('label', { text: label }), input);
     const dmyToIso = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) ? iso : ''; };
     const dateInput = (props = {}) => h('input', { type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, ...props });
@@ -334,7 +340,7 @@
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         if (!services.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noServices') }));
         if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositions') }));
-        const rows = data.teams.flatMap((team) => data.positions.filter((position) => position.team_id === team.id).map((position) => h('tr', {},
+        const rows = data.teams.flatMap((team) => teamPositions(team, true).map((position) => h('tr', {},
             h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => assignment.position_id === position.id);
@@ -396,7 +402,7 @@
     function assignmentPicker(service, position) {
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
             data.teams.map((team) => {
-                const positions = data.positions.filter((p) => p.team_id === team.id);
+                const positions = teamPositions(team);
                 return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
             }));
         const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });
@@ -473,8 +479,7 @@
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
         const sortedPositions = [...data.teams].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id)
-            .flatMap((team) => data.positions.filter((pos) => pos.team_id === team.id)
-                .sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id));
+            .flatMap((team) => teamPositions(team));
         const nodes = data.people.map((p) => {
             const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
             const checks = sortedPositions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
@@ -517,7 +522,7 @@
                     h('table', { class: 'team-positions' },
                         h('colgroup', {}, h('col'), h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
-                        h('tbody', {}, data.positions.filter((p) => p.team_id === team.id).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                        h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
                     h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
                         const select = e.target;
                         select.disabled = true;
