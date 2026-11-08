@@ -494,7 +494,8 @@
 
     async function viewTeams() {
         const nodes = data.teams.map((team) => {
-            const pos = h('input', { maxlength: 100, placeholder: t('position1'), required: true });
+            const pos = h('input', { id: `new-position-${team.id}`, maxlength: 100, placeholder: t('position1'), required: true });
+            const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
             return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
                 h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
                 data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
@@ -520,7 +521,17 @@
                     }) }, [[2, 'priorityHigh'], [1, 'priorityNormal'], [0, 'priorityLow']].map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
                     h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) })),
                     h('td', {}, h('button', { class: 'button small', text: t('remove'), 'aria-label': `${t('remove')}: ${p.name}`, onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))))))),
-                h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => { e.preventDefault(); await post('position_save', { team_id: team.id, name: pos.value }); render(); }) }, h('div', { class: 'grow' }, pos), h('button', { class: 'button small button-primary', text: t('add') })));
+                h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => {
+                    e.preventDefault();
+                    if (addPosition.disabled) return;
+                    const savedOrg = orgId;
+                    addPosition.disabled = true; pos.disabled = true;
+                    try {
+                        await post('position_save', { team_id: team.id, name: pos.value });
+                        await render();
+                        if (orgId === savedOrg && tab === 'teams') root.querySelector(`#new-position-${team.id}`)?.focus();
+                    } finally { addPosition.disabled = false; pos.disabled = false; }
+                }) }, h('div', { class: 'grow' }, pos), addPosition));
         });
         const name = h('input', { maxlength: 100, required: true });
         nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
