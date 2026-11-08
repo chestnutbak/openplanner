@@ -6,6 +6,34 @@ declare(strict_types=1);
 
 const ORG_LEVELS = ['member' => 1, 'scheduler' => 2, 'admin' => 3, 'owner' => 4];
 
+function plannerTeamsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'planner_teams'")->fetchColumn() === 1;
+}
+
+function plannerTeamIds(PDO $db, array $user, int $orgId, string $level): array
+{
+    if (orgLevelAtLeast($level, 'admin')) {
+        $statement = $db->prepare('SELECT id FROM teams WHERE org_id = ?');
+        $statement->execute([$orgId]);
+    } elseif ($level === 'scheduler' && plannerTeamsReady($db)) {
+        $statement = $db->prepare('SELECT pt.team_id FROM planner_teams pt JOIN teams t ON t.id = pt.team_id AND t.org_id = pt.org_id WHERE pt.org_id = ? AND pt.user_id = ?');
+        $statement->execute([$orgId, $user['id']]);
+    } else {
+        return [];
+    }
+    return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function requirePlannerTeam(PDO $db, array $user, int $orgId, int $teamId): void
+{
+    $level = requireOrg($db, $user, $orgId, 'scheduler');
+    if (!in_array($teamId, plannerTeamIds($db, $user, $orgId, $level), true)) {
+        fail('forbidden', 'You may only schedule your assigned teams.', 403);
+    }
+}
+
 function servingLimitsReady(PDO $db): bool
 {
     static $ready;

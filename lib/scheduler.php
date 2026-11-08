@@ -5,7 +5,7 @@ declare(strict_types=1);
 // are active, have not blocked out the date, are not already serving at that service time, and have not declined it.
 // Work is shared fairly: the person with the fewest recent and planned assignments is chosen first.
 
-function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
+function autoSchedule(PDO $db, int $orgId, array $serviceIds = [], ?array $teamIds = null): array
 {
     $sql = 'SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= CURDATE())';
     $args = [$orgId];
@@ -20,7 +20,8 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         return ['assignments' => [], 'unfilled' => []];
     }
 
-    $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0));
+    $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0
+        && ($teamIds === null || in_array((int) $p['team_id'], $teamIds, true))));
 
     $people = $db->prepare('SELECT id, name FROM people WHERE org_id = ? AND active = 1');
     $people->execute([$orgId]);

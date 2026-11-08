@@ -153,6 +153,7 @@
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
     const post = (action, body = {}) => call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
     const atLeast = (need) => ['member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['member', 'scheduler', 'admin', 'owner'].indexOf(need);
+    const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
     function teamPositions(team, byPriority = false) {
         return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
             Number(b.id === team.leader_position_id) - Number(a.id === team.leader_position_id)
@@ -187,6 +188,8 @@
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service', serviceAvailabilityWindowHelp: 'All dated services this month are shown, including completed services. Next month appears during the final seven days of this month.' });
     Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้', serviceAvailabilityWindowHelp: 'แสดงการนมัสการที่ระบุวันที่ทั้งหมดในเดือนนี้ รวมรายการที่ผ่านมาแล้ว เดือนถัดไปจะแสดงในช่วงเจ็ดวันสุดท้ายของเดือนนี้' });
+    Object.assign(messages.en, { plannerTeams: 'Planner teams', plannerTeamsHelp: 'Select one or more teams for a planner. Planners can assign and auto-schedule only these teams; shared services, song plans and roster edits require an admin.', plannerTeamsMigration: 'Run migration 006_planner_teams in Admin → System to configure planner teams.', noPlannerTeams: 'Ask an organization admin to select your planner teams.', plannerInviteHelp: 'Invite new planners as members, then select their planner role and teams after they join.', scheduler: 'Planner' });
+    Object.assign(messages.th, { plannerTeams: 'ทีมที่วางแผนได้', plannerTeamsHelp: 'เลือกหนึ่งทีมหรือหลายทีมสำหรับผู้วางแผน สามารถมอบหมายและจัดเวรอัตโนมัติได้เฉพาะทีมเหล่านี้ การแก้ไขการนมัสการ แผนเพลง และรายชื่อบุคลากรต้องเป็นผู้ดูแล', plannerTeamsMigration: 'รัน migration 006_planner_teams ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมผู้วางแผน', noPlannerTeams: 'ขอให้ผู้ดูแลองค์กรเลือกทีมที่คุณวางแผนได้', plannerInviteHelp: 'เชิญผู้วางแผนใหม่เป็นสมาชิกก่อน แล้วเลือกบทบาทผู้วางแผนและทีมหลังเข้าร่วม', scheduler: 'ผู้วางแผน' });
     let renderVersion = 0;
     function createOrgForm() {
         const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
@@ -233,7 +236,7 @@
         const hm = location.hash.match(/^#service-(\d+|new)$/);
         if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
         const list = [['my', t('my')], ['services', t('services')], ['planner', t('masterPlanner')]];
-        if (atLeast('scheduler')) list.push(['people', t('people')]);
+        if (atLeast('admin')) list.push(['people', t('people')]);
         if (atLeast('admin')) list.push(['teams', t('teams')], ['members', t('members')]);
         if (!list.some(([k]) => k === tab)) tab = 'my', editId = null, landed = false;
         // Keep the tab bar in place between renders and only update it when the set of tabs or their labels change.
@@ -255,7 +258,9 @@
         if (version !== renderVersion) return;
         root.classList.toggle('master-planner', tab === 'planner');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
-        root.replaceChildren(h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === tab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null), body, msg);
+        root.replaceChildren(h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === tab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null),
+            data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
+            body, msg);
     }
 
     const statusBadge = (s) => h('span', { class: 'badge ' + s, text: t(s) });
@@ -386,7 +391,7 @@
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    atLeast('scheduler') ? assignmentPicker(service, position) : null);
+                    canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
             }))));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
@@ -413,7 +418,7 @@
             return card;
         });
         if (!nodes.length) nodes.push(h('p', { class: 'muted', text: t('noServices') }));
-        if (atLeast('scheduler')) {
+        if (atLeast('admin')) {
             nodes.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: `+ ${t('newService')}`, onclick: () => openEdit('new') })));
         }
         if (atLeast('scheduler')) {
@@ -438,7 +443,7 @@
 
     function assignmentPicker(service, position) {
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
-            data.teams.map((team) => {
+            data.teams.filter((team) => canPlanTeam(team.id)).map((team) => {
                 const positions = teamPositions(team);
                 return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
             }));
@@ -485,6 +490,7 @@
     async function viewServiceEdit() {
         if (!atLeast('scheduler')) { editId = null; return viewServices(); }
         const isNew = editId === 'new';
+        if (isNew && !atLeast('admin')) { editId = null; return viewServices(); }
         const { services } = await get('schedule', '&scope=month');
         const s = isNew ? { title: '', service_date: '', service_time: '', assignments: [] } : services.find((x) => x.id === editId);
         if (!s) { editId = null; return viewServices(); }
@@ -496,19 +502,20 @@
             if (isNew) { editId = r.id; history.replaceState(null, '', `#service-${r.id}`); }
             say(t('saved'), true); render();
         }) }, h('h2', { text: t('serviceDetails') }), field(t('title'), title), h('div', { class: 'row' }, field(t('date'), date), field(t('time'), time)), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') })));
-        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })), details];
+        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })),
+            atLeast('admin') ? details : h('div', { class: 'card' }, h('h2', { text: s.title }), h('p', { class: 'muted', text: fmtDate(s.service_date, s.service_time) }))];
         if (!isNew) {
             const card = h('div', { class: 'card stack' }, h('h2', { text: t('whoServes') }));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
             for (const a of s.assignments) {
                 card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
                     a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null,
-                    h('button', { class: 'button small', type: 'button', text: t('unassign'), onclick: act(async () => { await post('unassign', { id: a.id }); render(); }) })));
+                    canPlanTeam(data.positions.find((position) => position.id === a.position_id)?.team_id) ? h('button', { class: 'button small', type: 'button', text: t('unassign'), onclick: act(async () => { await post('unassign', { id: a.id }); render(); }) }) : null));
             }
             card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
             nodes.push(card);
             nodes.push(h('div', { class: 'row' }, h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }),
-                h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) })));
+                atLeast('admin') ? h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) }) : null));
         }
         return h('div', { class: 'stack' }, nodes);
     }
@@ -592,11 +599,29 @@
 
     async function viewMembers() {
         const levels = ['member', 'scheduler', 'admin', 'owner'];
-        const nodes = data.members.map((m) => h('div', { class: 'row item' }, h('span', { class: 'grow name', text: m.display_name || m.username }),
-            h('select', { 'aria-label': t('level'), onchange: act(async (e) => { await post('member_set', { user_id: m.id, level: e.target.value }); render(); }) },
-                levels.map((l) => h('option', { value: l, text: t(l), selected: l === m.level })), h('option', { value: 'remove', text: t('remove') }))));
-        const level = h('select', {}, levels.slice(0, data.level === 'owner' ? 4 : 3).map((l) => h('option', { value: l, text: t(l) })));
+        const nodes = data.members.map((m) => {
+            const editable = m.level !== 'owner' || data.level === 'owner';
+            const checks = data.teams.map((team) => h('label', {}, h('input', { type: 'checkbox', value: team.id, checked: m.team_ids.includes(team.id), disabled: !data.planner_teams_ready }), team.name));
+            const scope = h('fieldset', { hidden: m.level !== 'scheduler' }, h('legend', { text: t('plannerTeams') }), h('div', { class: 'chips' }, checks));
+            const role = h('select', { 'aria-label': `${m.display_name || m.username}: ${t('level')}`, disabled: !editable, onchange: () => { scope.hidden = role.value !== 'scheduler'; } },
+                levels.filter((l) => l !== 'owner' || data.level === 'owner' || m.level === 'owner').map((l) => h('option', { value: l, text: t(l), selected: l === m.level })),
+                h('option', { value: 'remove', text: t('remove') }));
+            const errorBox = h('p', { class: 'message error', role: 'alert' });
+            const save = h('button', { class: 'button small', text: t('save'), disabled: !editable });
+            return h('form', { class: 'stack item', onsubmit: async (event) => {
+                event.preventDefault(); save.disabled = true; errorBox.textContent = '';
+                try {
+                    await post('member_set', { user_id: m.id, level: role.value, team_ids: checks.filter((check) => check.firstChild.checked).map((check) => +check.firstChild.value) });
+                    await render(); say(t('saved'), true);
+                } catch (error) { errorBox.textContent = error.message; }
+                finally { save.disabled = !editable; }
+            } }, h('div', { class: 'row' }, h('span', { class: 'grow name', text: m.display_name || m.username }), role, save), scope, errorBox);
+        });
+        const level = h('select', {}, levels.filter((l) => l !== 'scheduler' && (l !== 'owner' || data.level === 'owner')).map((l) => h('option', { value: l, text: t(l) })));
         return h('div', {}, h('div', { class: 'card' }, nodes),
+            h('p', { class: 'muted', text: t('plannerTeamsHelp') }),
+            !data.planner_teams_ready ? h('p', { class: 'message error', text: t('plannerTeamsMigration') }) : null,
+            h('p', { class: 'muted', text: t('plannerInviteHelp') }),
             h('div', { class: 'card stack' }, field(t('level'), level), h('button', { class: 'button button-primary', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: level.value }); prompt(t('copy'), r.url); }) })));
     }
 

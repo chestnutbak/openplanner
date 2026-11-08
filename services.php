@@ -115,7 +115,7 @@ try {
                 fail('not_found', 'Service not found.', 404);
             }
             $level = requireOrg($db, $user, (int) $service['org_id']);
-            $service['can_edit'] = orgLevelAtLeast($level, 'scheduler');
+            $service['can_edit'] = orgLevelAtLeast($level, 'admin');
             respond(['service' => $service]);
         }
         $orgId = (int) filter_var($_GET['org'] ?? 0, FILTER_VALIDATE_INT);
@@ -127,7 +127,7 @@ try {
               GROUP BY s.id ORDER BY s.service_date IS NULL, s.service_date DESC, s.id DESC LIMIT 200'
         );
         $statement->execute([$orgId]);
-        respond(['services' => $statement->fetchAll(), 'can_edit' => orgLevelAtLeast($level, 'scheduler')]);
+        respond(['services' => $statement->fetchAll(), 'can_edit' => orgLevelAtLeast($level, 'admin')]);
     }
 
     if (!in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
@@ -139,7 +139,7 @@ try {
 
     if ($method === 'POST') {
         $orgId = (int) filter_var($input['org'] ?? 0, FILTER_VALIDATE_INT);
-        requireOrg($db, $user, $orgId, 'scheduler');
+        requireOrg($db, $user, $orgId, 'admin');
         [$title, $date, $notes, $songs] = readServiceInput($input);
         $db->beginTransaction();
         $db->prepare('INSERT INTO services (org_id, title, service_date, notes, owner_id) VALUES (?, ?, ?, ?, ?)')->execute([$orgId, $title, $date, $notes, $user['id']]);
@@ -154,7 +154,7 @@ try {
     if (!$service) {
         fail('not_found', 'Service not found.', 404);
     }
-    requireOrg($db, $user, (int) $service['org_id'], 'scheduler');
+    requireOrg($db, $user, (int) $service['org_id'], 'admin');
 
     if ($method === 'PUT') {
         [$title, $date, $notes, $songs] = readServiceInput($input);

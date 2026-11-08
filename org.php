@@ -136,8 +136,16 @@ try {
                 $m = $db->prepare('SELECT u.id, u.username, u.display_name, m.level FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? ORDER BY u.username');
                 $m->execute([$orgId]);
                 $members = $m->fetchAll();
+                $byUser = [];
+                if (plannerTeamsReady($db)) {
+                    $scopes = $db->prepare('SELECT user_id, team_id FROM planner_teams WHERE org_id = ?');
+                    $scopes->execute([$orgId]);
+                    foreach ($scopes->fetchAll() as $scope) $byUser[(int) $scope['user_id']][] = (int) $scope['team_id'];
+                }
+                foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
+                unset($member);
             }
-            respond(['level' => $level, 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -398,7 +406,12 @@ try {
                 lockOrgSchedule($db, $orgId);
             }
             $serviceIds = array_values(array_filter(array_map('intval', (array) ($input['service_ids'] ?? []))));
-            $result = autoSchedule($db, $orgId, $serviceIds);
+            $teamIds = plannerTeamIds($db, $user, $orgId, $level);
+            if (!$teamIds && $level === 'scheduler') {
+                if ($db->inTransaction()) $db->rollBack();
+                fail('forbidden', 'Ask an organization admin to assign your planner teams.', 403);
+            }
+            $result = autoSchedule($db, $orgId, $serviceIds, $teamIds);
             if (!empty($input['commit'])) {
                 $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
                 foreach ($result['assignments'] as $a) {
@@ -422,7 +435,7 @@ try {
             respond(['ok' => true]);
 
         case 'person_save':
-            requireOrg($db, $user, $orgId, 'scheduler');
+            requireOrg($db, $user, $orgId, 'admin');
             $name = cleanText($input['name'] ?? '', 120);
             if ($name === '') {
                 fail('invalid', 'Enter a name.');
@@ -450,7 +463,7 @@ try {
             respond(['id' => $personId]);
 
         case 'person_delete':
-            requireOrg($db, $user, $orgId, 'scheduler');
+            requireOrg($db, $user, $orgId, 'admin');
             orgRow($db, 'people', intParam($input, 'id'), $orgId);
             $db->prepare('DELETE FROM people WHERE id = ?')->execute([intParam($input, 'id')]);
             respond(['ok' => true]);
@@ -474,18 +487,38 @@ try {
             if ($currentLevel === 'owner' && $newLevel !== 'owner' && (int) $owners->fetchColumn() <= 1) {
                 fail('last_owner', 'An organization needs at least one owner.');
             }
+            $teamIds = [];
+            if ($newLevel === 'scheduler') {
+                if (!plannerTeamsReady($db)) fail('migration_required', 'Run migration 006_planner_teams before assigning planner teams.', 409);
+                if (!is_array($input['team_ids'] ?? null) || !$input['team_ids']) fail('invalid', 'Select at least one team for the planner.');
+                foreach ($input['team_ids'] as $teamId) {
+                    if (!is_int($teamId) || $teamId <= 0) fail('invalid', 'Select valid planner teams.');
+                    orgRow($db, 'teams', $teamId, $orgId);
+                    $teamIds[] = $teamId;
+                }
+                $teamIds = array_unique($teamIds);
+            }
+            $db->beginTransaction();
             if ($newLevel === 'remove') {
                 $db->prepare('DELETE FROM org_members WHERE org_id = ? AND user_id = ?')->execute([$orgId, $target]);
             } elseif (isset(ORG_LEVELS[$newLevel])) {
                 $db->prepare('UPDATE org_members SET level = ? WHERE org_id = ? AND user_id = ?')->execute([$newLevel, $orgId, $target]);
             } else {
+                $db->rollBack();
                 fail('invalid', 'Unknown level.');
             }
+            if (plannerTeamsReady($db)) {
+                $db->prepare('DELETE FROM planner_teams WHERE org_id = ? AND user_id = ?')->execute([$orgId, $target]);
+                $insert = $db->prepare('INSERT INTO planner_teams (org_id, user_id, team_id) VALUES (?, ?, ?)');
+                foreach ($teamIds as $teamId) $insert->execute([$orgId, $target, $teamId]);
+            }
+            $db->commit();
             respond(['ok' => true]);
 
         case 'invite_create':
             requireOrg($db, $user, $orgId, 'admin');
             $inviteLevel = (string) ($input['level'] ?? 'member');
+            if ($inviteLevel === 'scheduler') fail('invalid', 'Invite as a member first, then assign the planner role and teams after joining.');
             if (!isset(ORG_LEVELS[$inviteLevel]) || ($inviteLevel === 'owner' && $level !== 'owner')) {
                 fail('invalid', 'Unknown level.');
             }
@@ -506,6 +539,7 @@ try {
             $person = orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
             $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
             $position = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $position['id']];
+            requirePlannerTeam($db, $user, $orgId, (int) $position['team_id']);
             if (!(int) $person['active']) {
                 $db->rollBack();
                 fail('inactive', 'This person is not active on the roster.', 409);
@@ -545,6 +579,11 @@ try {
 
         case 'unassign':
             requireOrg($db, $user, $orgId, 'scheduler');
+            $find = $db->prepare('SELECT p.team_id FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions p ON p.id = a.position_id WHERE a.id = ? AND s.org_id = ?');
+            $find->execute([intParam($input, 'id'), $orgId]);
+            $teamId = $find->fetchColumn();
+            if ($teamId === false) fail('not_found', 'Assignment not found.', 404);
+            requirePlannerTeam($db, $user, $orgId, (int) $teamId);
             $db->prepare('DELETE a FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.id = ? AND s.org_id = ?')->execute([intParam($input, 'id'), $orgId]);
             respond(['ok' => true]);
 
@@ -610,13 +649,13 @@ try {
             respond(['ok' => true]);
 
         case 'service_delete':
-            requireOrg($db, $user, $orgId, 'scheduler');
+            requireOrg($db, $user, $orgId, 'admin');
             $service = orgRow($db, 'services', intParam($input, 'id'), $orgId);
             $db->prepare('DELETE FROM services WHERE id = ?')->execute([$service['id']]);
             respond(['ok' => true]);
 
         case 'service_save':
-            requireOrg($db, $user, $orgId, 'scheduler');
+            requireOrg($db, $user, $orgId, 'admin');
             $title = cleanText($input['title'] ?? '', 200);
             $date = validDate($input['service_date'] ?? '');
             $time = preg_match('/^\d{2}:\d{2}$/', (string) ($input['service_time'] ?? '')) ? $input['service_time'] . ':00' : null;
