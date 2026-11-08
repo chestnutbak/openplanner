@@ -70,8 +70,9 @@ try {
             if ($all) requireOrg($db, $user, $orgId, 'admin');
             else $person = availabilityPerson($db, $user, $orgId, $_GET);
             if (!serviceAvailabilityReady($db)) respond(['ready' => false]);
-            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND (service_date IS NULL OR service_date >= CURDATE()) ORDER BY service_date IS NULL, service_date, service_time, id');
-            $services->execute([$orgId]);
+            $window = serviceAvailabilityWindow($db);
+            $services = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND service_date >= ? AND service_date < ? ORDER BY service_date, service_time, id');
+            $services->execute([$orgId, $window['start_date'], $window['end_date']]);
             $unavailable = serviceUnavailability($db, $orgId);
             $byPerson = [];
             foreach ($unavailable as $serviceId => $people) {
@@ -557,8 +558,10 @@ try {
             if (!serviceAvailabilityReady($db)) fail('migration_required', 'Run migration 005_service_availability before setting service availability.', 409);
             $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
             if (!is_bool($input['available'] ?? null)) fail('invalid', 'Choose whether you are available for the service.');
-            $today = (string) $db->query('SELECT CURDATE()')->fetchColumn();
-            if ($service['service_date'] !== null && $service['service_date'] < $today) fail('invalid', 'Choose an upcoming service.');
+            $window = serviceAvailabilityWindow($db);
+            if ($service['service_date'] === null || $service['service_date'] < $window['start_date'] || $service['service_date'] >= $window['end_date']) {
+                fail('invalid', 'Choose a service in the current availability month window.');
+            }
             $db->beginTransaction();
             lockOrgSchedule($db, $orgId);
             if ($input['available']) {

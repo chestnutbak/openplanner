@@ -42,6 +42,15 @@ function serviceAvailabilityReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_unavailability'")->fetchColumn() === 1;
 }
 
+function serviceAvailabilityWindow(PDO $db): array
+{
+    return $db->query(
+        "SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01') AS start_date,
+                DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL
+                    IF(CURDATE() >= DATE_SUB(LAST_DAY(CURDATE()), INTERVAL 6 DAY), 2, 1) MONTH), '%Y-%m-01') AS end_date"
+    )->fetch();
+}
+
 function serviceUnavailability(PDO $db, int $orgId): array
 {
     if (!serviceAvailabilityReady($db)) return [];
