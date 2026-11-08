@@ -278,8 +278,13 @@
                 h('button', { class: 'button small button-danger', text: t('decline'), onclick: act(async () => { const note = prompt(t('declineNote')) ?? ''; await post('respond', { id: a.id, status: 'declined', note }); render(); }) })) : null));
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
-            h('div', { class: 'card' }, servingLimitsEditor(limits)),
-            h('div', { class: 'card' }, availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] })));
+            schedulingSettings('servingLimits', servingLimitsEditor(limits)),
+            schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] })));
+    }
+
+    function schedulingSettings(key, editor, personId) {
+        return h('details', { class: personId === undefined ? 'card' : '', 'data-settings': `${key}-${personId ?? 'self'}` },
+            h('summary', { class: 'name', text: t(key) }), editor);
     }
 
     function servingLimitsEditor(limits, personId) {
@@ -334,6 +339,8 @@
                 const card = root.querySelector(`details[data-person-id="${personId}"]`);
                 if (card) card.open = true;
             }
+            const settings = root.querySelector(`details[data-settings="availability-${personId ?? 'self'}"]`);
+            if (settings) settings.open = true;
             say(t('saved'), true);
         };
         let editingId = null;
@@ -540,8 +547,8 @@
                     h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
                         atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
                         h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),
-                atLeast('admin') ? servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id) : null,
-                atLeast('admin') ? availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[p.id] || [] }) : null);
+                atLeast('admin') ? schedulingSettings('servingLimits', servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id), p.id) : null,
+                atLeast('admin') ? schedulingSettings('availability', availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[p.id] || [] }), p.id) : null);
         });
         const name = h('input', { maxlength: 120, required: true });
         nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); render(); }) }, h('h2', { text: t('addPerson') }), field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
