@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/branding.php';
 
 // Shared site header and footer. Labels, sign-in state and which links appear are handled by assets/header.js.
 // $active: songs | plans | team | account | '' ; $options['note']: show the tagline under the brand; $options['content']: include the song-language picker mount.
@@ -12,14 +14,21 @@ function renderHeader(string $active = '', array $options = []): void
     $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'policies.php', 'setup.php'], true);
     $headerUser = $publicPage ? null : currentUser();
     $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
+    $brand = siteBranding();
+    $brandName = htmlspecialchars($brand['name'], ENT_QUOTES, 'UTF-8');
     ?>
+    <style id="siteBranding" data-name="<?= $brandName ?>" data-manifest="<?= $publicPage ? 'false' : 'true' ?>">
+        :root { --navy: <?= $brand['primary'] ?> !important; --brand-gradient: linear-gradient(130deg, <?= $brand['primary'] ?> 0%, <?= $brand['accent'] ?> 100%) !important; }
+        html:not([data-theme="dark"]) { --ink: <?= $brand['primary'] ?> !important; --crimson: <?= $brand['accent'] ?> !important; --link: <?= $brand['primary'] ?> !important; }
+    </style>
+    <script src="assets/branding.js"></script>
     <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
     <header class="topbar"><div class="topbar-inner">
         <a class="brand" href="./">
             <span class="brand-mark" aria-hidden="true">♪</span>
-            <span class="brand-text"><span class="brand-title">OpenPlanner</span><?php if ($note): ?><span class="brand-note" data-wl-nav="tagline">Worship planning</span><?php endif; ?></span>
+            <span class="brand-text"><span class="brand-title"><?= $brandName ?></span><?php if ($note): ?><span class="brand-note" data-wl-nav="tagline">Worship planning</span><?php endif; ?></span>
         </a>
         <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topTools" aria-label="Account and language">
             <span class="menu-avatar" id="menuAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></svg></span>
@@ -45,7 +54,7 @@ function renderFooter(bool $bar = true): void
     if ($bar) {
         ?>
         <footer class="footer-bar"><div class="footer-inner">
-            <span>OpenPlanner</span>
+            <span><?= htmlspecialchars(siteBranding()['name'], ENT_QUOTES, 'UTF-8') ?></span>
             <nav class="policy-links" aria-label="Help and policies">
                 <a href="policies.php?page=privacy" data-wl-nav="privacy">Privacy</a>
                 <a href="policies.php?page=terms" data-wl-nav="terms">Terms</a>

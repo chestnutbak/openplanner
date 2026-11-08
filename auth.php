@@ -315,6 +315,22 @@ try {
                 ->execute([$username, $display, password_hash($password, PASSWORD_DEFAULT), $role]);
             respond(['ok' => true], 201);
 
+        case 'branding_status':
+            requireAdmin();
+            require_once __DIR__ . '/lib/branding.php';
+            respond(['branding' => siteBranding(true)]);
+
+        case 'branding_save':
+            requireAdmin();
+            require_once __DIR__ . '/lib/branding.php';
+            $branding = !empty($input['reset']) ? DEFAULT_BRANDING : validateBranding($input);
+            $db = db();
+            $db->beginTransaction();
+            $save = $db->prepare('INSERT INTO app_settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+            foreach ($branding as $key => $value) $save->execute(['brand_' . $key, $value]);
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'user_update':
             $admin = requireAdmin();
             $target = userById((int) ($input['id'] ?? 0));
@@ -371,6 +387,7 @@ try {
             fail('not_found', 'Unknown action.', 404);
     }
 } catch (Throwable $error) {
+    if (isset($db) && $db instanceof PDO && $db->inTransaction()) $db->rollBack();
     error_log($error->__toString());
     fail('server', 'The database is unavailable. Check the MySQL service, schema, credentials, and PDO MySQL extension.', 500);
 }

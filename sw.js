@@ -1,6 +1,6 @@
-const CACHE = 'wl-shell-v7';
+const CACHE = 'wl-shell-v8';
 const SONGS = 'wl-songs-v3';
-const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
+const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -43,12 +43,17 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
     event.waitUntil((async () => {
         let items = [];
+        let brandName = 'OpenPlanner';
         try {
             const response = await fetch('push.php?action=inbox', { credentials: 'same-origin' });
-            if (response.ok) items = (await response.json()).items || [];
+            if (response.ok) {
+                const data = await response.json();
+                items = data.items || [];
+                if (typeof data.brand_name === 'string' && data.brand_name) brandName = data.brand_name;
+            }
         } catch (error) { /* offline: fall through to the generic notice */ }
-        if (!items.length) items = [{ id: 0, text: 'OpenPlanner', url: 'team' }];
-        await Promise.all(items.map((item) => self.registration.showNotification(item.organization ? `${item.organization} · OpenPlanner` : 'OpenPlanner', {
+        if (!items.length) items = [{ id: 0, text: brandName, url: 'team' }];
+        await Promise.all(items.map((item) => self.registration.showNotification(item.organization ? `${item.organization} · ${brandName}` : brandName, {
             body: item.text, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', tag: item.id ? 'n' + item.id : 'wl', data: { url: item.url },
         })));
     })());

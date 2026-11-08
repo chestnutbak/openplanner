@@ -5,6 +5,16 @@
 OpenPlanner
 ===========
 
+Site administrators can edit the system display name, primary color and accent
+color under **Admin > System > Site branding**. Changes apply across organizations
+to navigation, page titles, headings, buttons, online push notification titles
+and the signed-in install manifest.
+Colors must have at least 4.5:1 contrast against white; dark-mode content retains
+its accessible palette. Restore defaults is available. Settings use the existing
+`app_settings` table, so no migration is required. Reload other open pages to pick
+up changes; installed apps may take time to refresh their name. Offline artwork,
+generic offline notifications and the authenticator issuer remain OpenPlanner.
+
 A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a read-only song cache imported from opensongdatabase. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
 
 The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.

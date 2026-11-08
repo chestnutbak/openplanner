@@ -91,12 +91,12 @@ $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
         * { box-sizing: border-box; }
         body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: #3d4459; background: #fff; font: 16px/1.8 system-ui, sans-serif; }
         main { flex: 1; width: 100%; max-width: 860px; padding: 32px 20px 56px; margin: auto; overflow-wrap: anywhere; }
-        h1, h2 { color: #252b49; line-height: 1.4; }
+        h1, h2 { color: var(--navy, #252b49); line-height: 1.4; }
         h1 { font-size: 30px; } h2 { font-size: 21px; margin-top: 30px; }
-        main a { color: #a91b30; }
+        main a { color: var(--crimson, #a91b30); }
         .policy-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
         .policy-nav a { padding: 8px 0; }
-        .notice { padding: 16px; border-left: 4px solid #a91b30; background: #f4f4f6; }
+        .notice { padding: 16px; border-left: 4px solid var(--crimson, #a91b30); background: #f4f4f6; }
         .contact { border-top: 1px solid #d5d8dc; margin-top: 32px; }
     </style>
 </head>

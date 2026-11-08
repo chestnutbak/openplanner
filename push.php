@@ -16,10 +16,11 @@ try {
     }
 
     if ($method === 'GET' && $action === 'inbox') {
+        require_once __DIR__ . '/lib/branding.php';
         $lang = $db->prepare('SELECT ui_lang FROM users WHERE id = ?');
         $lang->execute([$user['id']]);
         $lang = $lang->fetchColumn() === 'th' ? 'th' : 'en';
-        respond(['items' => notificationInbox($db, $user['id'], $lang)]);
+        respond(['items' => notificationInbox($db, $user['id'], $lang), 'brand_name' => siteBranding()['name']]);
     }
 
     if ($method !== 'POST') {

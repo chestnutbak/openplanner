@@ -111,6 +111,9 @@
         }
 
         Object.assign(messages.en, {
+            branding: 'Site branding', brandName: 'System display name', brandPrimary: 'Primary color', brandAccent: 'Accent color',
+            brandingHelp: 'Applies to all organizations: header, footer, page titles, buttons and install name. Choose dark colors with at least 4.5:1 contrast against white. Dark mode retains its readable content colors.',
+            brandingSave: 'Save branding', brandingReset: 'Restore OpenPlanner defaults', brandingConfirm: 'Restore the default name and colors for everyone?',
             cdn: 'CDN delivery', cdnUrl: 'Public CDN base URL', cdnHelp: 'For S3-stored downloads and MP3s only. Use your HTTPS pull-zone/custom domain (optionally with a path prefix). The CDN origin must expose the same bucket keys. Leave empty and save to proxy files through this site. This does not configure storage, upload files or add direct Bunny Storage support. Storage credentials stay on the server. Cached redirects may take up to 5 minutes to change.',
             cdnSave: 'Save CDN settings', cdnReset: 'Use server settings', cdnSaved: 'CDN settings saved.', cdnConfig: 'Using server configuration', cdnAdmin: 'Using administrator override', cdnInactive: 'No CDN URL: downloads are proxied through this site.', cdnS3: 'Current upload driver is not S3; CDN delivery only applies to files already stored in S3.',
             support: 'Support inbox',
@@ -123,6 +126,9 @@
             occurrences: 'Occurrences', lastSeen: 'Last seen (server time)', reference: 'Reference', acknowledged: 'Acknowledged',
         });
         Object.assign(messages.th, {
+            branding: 'ชื่อและสีของระบบ', brandName: 'ชื่อระบบที่แสดง', brandPrimary: 'สีหลัก', brandAccent: 'สีเน้น',
+            brandingHelp: 'ใช้กับทุกองค์กร: ส่วนหัว ส่วนท้าย ชื่อหน้า ปุ่ม และชื่อแอปที่ติดตั้ง เลือกสีเข้มที่มีความต่างจากสีขาวอย่างน้อย 4.5:1 โหมดมืดยังคงสีเนื้อหาที่อ่านง่าย',
+            brandingSave: 'บันทึกชื่อและสี', brandingReset: 'คืนค่าเริ่มต้น OpenPlanner', brandingConfirm: 'คืนค่าชื่อและสีเริ่มต้นสำหรับทุกคนหรือไม่?',
             cdn: 'การส่งไฟล์ผ่าน CDN', cdnUrl: 'URL หลักสาธารณะของ CDN', cdnHelp: 'ใช้เฉพาะไฟล์ดาวน์โหลดและ MP3 ที่เก็บบน S3 ใส่ HTTPS ของ pull zone หรือโดเมน CDN (เพิ่มเส้นทางนำหน้าได้) ต้นทาง CDN ต้องเข้าถึงไฟล์ด้วยคีย์เดียวกับ bucket เว้นว่างแล้วบันทึกเพื่อส่งไฟล์ผ่านเว็บไซต์ ไม่ได้ตั้งค่าที่เก็บไฟล์ ย้ายไฟล์ หรือเชื่อม Bunny Storage โดยตรง ข้อมูลลับยังอยู่บนเซิร์ฟเวอร์ แคชการเปลี่ยนเส้นทางอาจใช้เวลาถึง 5 นาที',
             cdnSave: 'บันทึกการตั้งค่า CDN', cdnReset: 'ใช้การตั้งค่าเซิร์ฟเวอร์', cdnSaved: 'บันทึกการตั้งค่า CDN แล้ว', cdnConfig: 'ใช้การตั้งค่าเซิร์ฟเวอร์', cdnAdmin: 'ใช้ค่าที่ผู้ดูแลกำหนด', cdnInactive: 'ไม่มี URL ของ CDN: ส่งไฟล์ผ่านเว็บไซต์', cdnS3: 'ไดรเวอร์อัปโหลดปัจจุบันไม่ใช่ S3 การใช้ CDN มีผลเฉพาะไฟล์ที่เก็บใน S3 แล้ว',
             support: 'กล่องรายงานปัญหา',
@@ -246,7 +252,47 @@
 
 
         function systemView() {
-            return h('div', {}, alertsCard(), migrationsCard());
+            return h('div', {}, brandingCard(), alertsCard(), migrationsCard());
+        }
+
+        function brandingCard() {
+            const box = h('p', { class: 'message', role: 'alert' });
+            const nameField = field('brandName', 'brandName', { required: true, maxlength: 60 });
+            const primaryField = field('brandPrimary', 'brandPrimary', { type: 'color', required: true });
+            const accentField = field('brandAccent', 'brandAccent', { type: 'color', required: true });
+            const name = nameField.querySelector('input');
+            const primary = primaryField.querySelector('input');
+            const accent = accentField.querySelector('input');
+            const preview = h('div', { style: 'padding:20px;border-radius:5px;color:white;font-size:24px;font-weight:700;overflow-wrap:anywhere', 'aria-hidden': 'true' });
+            const updatePreview = () => {
+                preview.textContent = name.value;
+                preview.style.background = `linear-gradient(130deg, ${primary.value}, ${accent.value})`;
+            };
+            [name, primary, accent].forEach((input) => input.addEventListener('input', updatePreview));
+            const save = h('button', { class: 'button button-primary', type: 'submit', text: t('brandingSave'), disabled: true });
+            const reset = h('button', { class: 'button', type: 'button', text: t('brandingReset'), disabled: true, onclick: async () => {
+                if (!confirm(t('brandingConfirm'))) return;
+                await persist({ reset: true });
+            } });
+            const persist = async (values) => {
+                save.disabled = reset.disabled = true; box.textContent = '';
+                try {
+                    await call('branding_save', values);
+                    location.reload();
+                } catch (error) {
+                    showMessage(box, error.message);
+                    save.disabled = reset.disabled = false;
+                }
+            };
+            const form = h('form', { class: 'stack', onsubmit: (event) => {
+                event.preventDefault();
+                persist({ name: name.value, primary: primary.value, accent: accent.value });
+            } }, nameField, h('div', { class: 'row' }, primaryField, accentField), preview, h('div', { class: 'row' }, save, reset), box);
+            call('branding_status', {}).then(({ branding }) => {
+                name.value = branding.name; primary.value = branding.primary; accent.value = branding.accent;
+                updatePreview(); save.disabled = reset.disabled = false;
+            }).catch((error) => showMessage(box, error.message));
+            return h('section', { class: 'card stack' }, h('h2', { text: t('branding') }), h('p', { class: 'muted', text: t('brandingHelp') }), form);
         }
 
         function alertsCard() {

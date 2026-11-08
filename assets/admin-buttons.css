@@ -17,11 +17,11 @@ main .button {
     overflow-wrap: anywhere;
     cursor: pointer;
 }
-main .button:hover:not(:disabled) { border-color: #252b49; color: #252b49; background: #f4f4f6; }
-main .button-primary { border-color: #252b49; color: #fff; background: #252b49; }
-main .button-primary:hover:not(:disabled) { border-color: #a91b30; color: #fff; background: #a91b30; }
-main .button-danger { border-color: #a91b30; color: #a91b30; }
-main .button-danger:hover:not(:disabled) { border-color: #a91b30; color: #fff; background: #a91b30; }
+main .button:hover:not(:disabled) { border-color: var(--navy, #252b49); color: var(--navy, #252b49); background: #f4f4f6; }
+main .button-primary { border-color: var(--navy, #252b49); color: #fff; background: var(--navy, #252b49); }
+main .button-primary:hover:not(:disabled) { border-color: var(--crimson, #a91b30); color: #fff; background: var(--crimson, #a91b30); }
+main .button-danger { border-color: var(--crimson, #a91b30); color: var(--crimson, #a91b30); }
+main .button-danger:hover:not(:disabled) { border-color: var(--crimson, #a91b30); color: #fff; background: var(--crimson, #a91b30); }
 main .button:disabled { opacity: .5; cursor: not-allowed; }
 main .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid #d5d8dc; }
 main .tabs button {
@@ -36,5 +36,5 @@ main .tabs button {
     font: 600 15px/1.4 var(--heading-font, "Roboto", "Noto Sans Thai", system-ui, sans-serif);
     white-space: nowrap;
 }
-main .tabs button:hover:not(:disabled) { color: #252b49; background: #f4f4f6; }
-main .tabs button[aria-selected="true"], main .tabs button[aria-pressed="true"] { border-bottom-color: #a91b30; color: #252b49; }
+main .tabs button:hover:not(:disabled) { color: var(--navy, #252b49); background: #f4f4f6; }
+main .tabs button[aria-selected="true"], main .tabs button[aria-pressed="true"] { border-bottom-color: var(--crimson, #a91b30); color: var(--navy, #252b49); }
