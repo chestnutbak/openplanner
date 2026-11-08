@@ -399,38 +399,43 @@
                 return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
             }));
         const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });
-        const add = h('button', { class: 'button button-primary small', type: 'button', text: t('assignBtn'), onclick: act(async (event) => {
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        who.addEventListener('change', async () => {
+            if (!who.value) return;
             const positionId = position?.id || +pos.value;
-            if (!positionId || !who.value) { say(t('pickBoth')); return; }
-            event.currentTarget.disabled = true;
+            if (!positionId) { errorBox.textContent = t('pickBoth'); who.value = ''; return; }
+            errorBox.textContent = '';
+            who.disabled = true;
+            if (pos) pos.disabled = true;
             try {
                 const body = { service_id: service.id, person_id: +who.value, position_id: positionId };
                 for (;;) {
                     try { await post('assign', body); break; }
                     catch (error) {
                         if (error.code === 'blocked' && !body.force) {
-                            if (!confirm(t('blocked'))) break;
+                            if (!confirm(t('blocked'))) return;
                             body.force = true;
                         } else if (error.code === 'schedule_conflict' && !body.force_conflict) {
-                            if (!confirm(t('scheduleConflict'))) break;
+                            if (!confirm(t('scheduleConflict'))) return;
                             body.force_conflict = true;
                         } else { throw error; }
                     }
                 }
+                say(t('saved'), true);
                 await render();
-            } finally { add.disabled = false; }
-        }) });
+            } catch (error) { errorBox.textContent = error.message; }
+            finally { who.value = ''; who.disabled = false; if (pos) pos.disabled = false; }
+        });
         const fill = () => {
             const positionId = position?.id || +pos.value;
             const eligible = new Set(service.eligible_person_ids);
             const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
             who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
                 ...people.map((p) => h('option', { value: p.id, text: p.name })));
-            who.disabled = !people.length;
-            add.disabled = !people.length || !positionId;
+            who.disabled = !people.length || !positionId;
         };
         pos?.addEventListener('change', fill); fill();
-        return h('div', { class: 'stack item' }, pos, who, h('div', {}, add));
+        return h('div', { class: 'stack item' }, pos, who, errorBox);
     }
 
     async function viewServiceEdit() {
