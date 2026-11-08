@@ -71,6 +71,10 @@
         .planner-table .item .badge { margin-top: 2px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
         .card > .availability-editor:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+        .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
+        .service-availability-grid > div { min-width: 0; }
+        .service-availability-grid .field label { overflow-wrap: anywhere; }
+        .service-availability-grid .message:empty { display: none; }
         .team-positions-scroll { overflow-x: auto; }
         .team-positions { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
         .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
@@ -297,7 +301,7 @@
         if (!availability.ready) return h('p', { class: 'message error', text: t('serviceAvailabilityMigration') });
         const unavailable = new Set(availability.unavailable);
         return h('div', { class: 'stack' }, h('h3', { text: t('serviceAvailability') }), h('p', { class: 'muted', text: t('serviceAvailabilityHelp') }),
-            availability.services.length ? availability.services.map((service) => {
+            availability.services.length ? h('div', { class: 'service-availability-grid' }, availability.services.map((service) => {
                 let saved = unavailable.has(service.id) ? '0' : '1';
                 const errorBox = h('p', { class: 'message error', role: 'alert' });
                 const label = `${service.title} · ${fmtDate(service.service_date, service.service_time) || t('undated')}`;
@@ -311,7 +315,7 @@
                 } }, h('option', { value: '1', text: t('available'), selected: saved === '1' }), h('option', { value: '0', text: t('unavailable'), selected: saved === '0' }));
                 const blocked = blockouts.some((block) => service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
                 return h('div', { class: 'stack' }, field(label, select), blocked ? h('p', { class: 'muted', text: t('dateUnavailable') }) : null, errorBox);
-            }) : h('p', { class: 'muted', text: t('noServices') }));
+            })) : h('p', { class: 'muted', text: t('noServices') }));
     }
 
     function availabilityEditor(blockouts, personId, serviceAvailability) {
