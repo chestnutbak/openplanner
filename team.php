@@ -164,6 +164,8 @@
     Object.assign(messages.th, { servingLimits: 'จำนวนครั้งรับใช้ต่อเดือน', totalServing: 'จำนวนการนมัสการรวมต่อเดือน', noLimit: 'ไม่จำกัด', servingLimitsHelp: 'นับแต่ละการนมัสการครั้งเดียวโดยรวมและครั้งเดียวต่อทีม แม้รับใช้หลายตำแหน่ง เว้นว่างคือไม่จำกัด 0 คือไม่จัดเวรอัตโนมัติ ใช้เฉพาะองค์กรนี้และไม่ลบเวรที่มีอยู่ ยังจัดเวรด้วยตนเองได้ ผู้ที่กำหนดจำนวนครั้งจะไม่ถูกจัดเวรอัตโนมัติในการนมัสการที่ไม่ระบุวันที่', limitsMigration: 'ต้องใช้ migration 002_serving_limits เพื่อกำหนดจำนวนครั้งรับใช้ ขอให้ผู้ดูแลเว็บไซต์รัน migration ใน ผู้ดูแล → ระบบ' });
     Object.assign(messages.en, { scheduleConflict: 'This person is already scheduled in a position at this service time. Assign another position anyway?', noAvailablePeople: 'None available', schedulingHelp: 'Choose active people who hold this position, are available, and are not already scheduled at this service time. Services without a time reserve the whole date.' });
     Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
+    Object.assign(messages.en, { leaderDoubleBooking: 'Allow team leader to serve in another position in this team', leaderHelp: 'Allows the leader position plus one other position in the same team and service. Other time conflicts and unavailable dates still apply.', leaderMigration: 'Run migration 003_team_leaders in Admin → System to enable default team leaders and leader scheduling settings.', teamLeader: 'Team leader' });
+    Object.assign(messages.th, { leaderDoubleBooking: 'อนุญาตให้หัวหน้าทีมรับใช้อีกตำแหน่งในทีมนี้', leaderHelp: 'อนุญาตตำแหน่งหัวหน้าทีมพร้อมอีกหนึ่งตำแหน่งในทีมและการนมัสการเดียวกัน ยังตรวจสอบเวลาที่ซ้ำกันและวันที่ไม่ว่าง', leaderMigration: 'รัน migration 003_team_leaders ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ตำแหน่งหัวหน้าทีมเริ่มต้นและการตั้งค่าตาราง', teamLeader: 'หัวหน้าทีม' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     let renderVersion = 0;
@@ -427,7 +429,7 @@
         });
         const fill = () => {
             const positionId = position?.id || +pos.value;
-            const eligible = new Set(service.eligible_person_ids);
+            const eligible = new Set(service.eligible_people_by_position?.[positionId] || []);
             const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
             who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
                 ...people.map((p) => h('option', { value: p.id, text: p.name })));
@@ -495,12 +497,20 @@
             const pos = h('input', { maxlength: 100, placeholder: t('position1'), required: true });
             return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
                 h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
+                data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
+                    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.allow_leader_double_booking, onchange: act(async (event) => {
+                        const toggle = event.currentTarget;
+                        toggle.disabled = true;
+                        try { await post('team_leader_double_booking', { id: team.id, enabled: toggle.checked }); team.allow_leader_double_booking = toggle.checked ? 1 : 0; }
+                        catch (error) { toggle.checked = !!team.allow_leader_double_booking; throw error; }
+                        finally { toggle.disabled = false; }
+                    }) }), t('leaderDoubleBooking')), h('p', { class: 'muted', text: t('leaderHelp') })) : null,
                 h('p', { class: 'muted', text: t('priorityHelp') }),
                 h('div', { class: 'team-positions-scroll', tabindex: '0', role: 'region', 'aria-label': `${team.name}: ${t('positions')}` },
                     h('table', { class: 'team-positions' },
                         h('colgroup', {}, h('col'), h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
-                        h('tbody', {}, data.positions.filter((p) => p.team_id === team.id).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.name }),
+                        h('tbody', {}, data.positions.filter((p) => p.team_id === team.id).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
                     h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
                         const select = e.target;
                         select.disabled = true;
@@ -513,7 +523,9 @@
                 h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => { e.preventDefault(); await post('position_save', { team_id: team.id, name: pos.value }); render(); }) }, h('div', { class: 'grow' }, pos), h('button', { class: 'button small button-primary', text: t('add') })));
         });
         const name = h('input', { maxlength: 100, required: true });
-        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) }, field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam') })));
+        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
+            !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
+            field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready })));
         return h('div', {}, nodes);
     }
 

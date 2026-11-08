@@ -20,9 +20,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         return ['assignments' => [], 'unfilled' => []];
     }
 
-    $positions = $db->prepare('SELECT p.id, p.name, p.slots, p.priority, t.id AS team_id, t.name AS team FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? AND p.slots > 0 ORDER BY t.position_order, p.name, p.id');
-    $positions->execute([$orgId]);
-    $positions = $positions->fetchAll();
+    $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0));
 
     $people = $db->prepare('SELECT id, name FROM people WHERE org_id = ? AND active = 1');
     $people->execute([$orgId]);
@@ -44,13 +42,13 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         $monthly[(int) $row['person_id']][$month][(int) $row['service_id']] = true;
         $teamMonthly[(int) $row['person_id']][(int) $row['team_id']][$month][(int) $row['service_id']] = true;
     }
-    $withinLimit = static function (int $personId, int $teamId, ?string $date) use ($limits, &$monthly, &$teamMonthly): bool {
+    $withinLimit = static function (int $personId, int $teamId, ?string $date, int $serviceId) use ($limits, &$monthly, &$teamMonthly): bool {
         $total = $limits['total'][$personId] ?? null;
         $team = $limits['teams'][$personId][$teamId] ?? null;
         if ($date === null) return $total === null && $team === null;
         $month = substr($date, 0, 7);
-        return ($total === null || count($monthly[$personId][$month] ?? []) < $total)
-            && ($team === null || count($teamMonthly[$personId][$teamId][$month] ?? []) < $team);
+        return ($total === null || ($total > 0 && isset($monthly[$personId][$month][$serviceId])) || count($monthly[$personId][$month] ?? []) < $total)
+            && ($team === null || ($team > 0 && isset($teamMonthly[$personId][$teamId][$month][$serviceId])) || count($teamMonthly[$personId][$teamId][$month] ?? []) < $team);
     };
 
     $skills = [];
@@ -94,7 +92,6 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
     }
 
     $filled = [];
-    $inService = [];
     $declined = [];
     $busy = [];
     $dateOf = array_column($services, 'service_date', 'id');
@@ -108,7 +105,6 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
         $busy[$pid][] = $e;
         if (!array_key_exists($sid, $dateOf)) continue;
         $filled[$sid][(int) $e['position_id']] = ($filled[$sid][(int) $e['position_id']] ?? 0) + 1;
-        $inService[$sid][$pid] = true;
     }
 
     // Priority first; within a priority, preserve rare skills for scarce positions.
@@ -127,11 +123,11 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                 $candidates = [];
                 foreach (array_keys($skills[$positionId] ?? []) as $pid) {
                     foreach ($busy[$pid] ?? [] as $other) {
-                        if (serviceTimesConflict($service, $other)) continue 2;
+                        if (assignmentConflicts($service, $position, $other)) continue 2;
                     }
-                    if (isset($people[$pid]) && !isset($inService[$sid][$pid]) && !isset($declined[$sid][$pid])
+                    if (isset($people[$pid]) && !isset($declined[$sid][$pid])
                         && !$isBlocked($pid, $date)
-                        && $withinLimit($pid, (int) $position['team_id'], $date)) {
+                        && $withinLimit($pid, (int) $position['team_id'], $date, $sid)) {
                         $candidates[] = $pid;
                     }
                 }
@@ -142,8 +138,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds = []): array
                 $pid = $candidates[0];
                 $load[$pid]++;
                 $last[$pid] = $date ?? ($last[$pid] ?? '');
-                $inService[$sid][$pid] = true;
-                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time']];
+                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id']];
                 if ($date) {
                     $month = substr($date, 0, 7);
                     $monthly[$pid][$month][$sid] = true;

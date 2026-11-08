@@ -24,12 +24,36 @@ function servingLimits(PDO $db, int $orgId): array
     return $result;
 }
 
+function teamLeadersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME IN ('leader_position_id', 'allow_leader_double_booking')")->fetchColumn() === 2;
+}
+
+function schedulingPositions(PDO $db, int $orgId): array
+{
+    $leaderFields = teamLeadersReady($db) ? 't.leader_position_id, t.allow_leader_double_booking' : 'NULL AS leader_position_id, 0 AS allow_leader_double_booking';
+    $statement = $db->prepare("SELECT p.*, t.name AS team, $leaderFields FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY t.position_order, p.name, p.id");
+    $statement->execute([$orgId]);
+    return $statement->fetchAll();
+}
+
 function serviceTimesConflict(array $service, array $other): bool
 {
     if ((int) $service['id'] === (int) $other['service_id']) return true;
     return $service['service_date'] !== null && $service['service_date'] === $other['service_date']
         && ($service['service_time'] === null || $other['service_time'] === null
             || $service['service_time'] === $other['service_time']);
+}
+
+function assignmentConflicts(array $service, array $position, array $other): bool
+{
+    if (!serviceTimesConflict($service, $other)) return false;
+    return !((int) $service['id'] === (int) $other['service_id']
+        && (int) $position['team_id'] === (int) $other['team_id']
+        && !empty($position['allow_leader_double_booking'])
+        && (((int) $position['id'] === (int) $position['leader_position_id'])
+            !== ((int) $other['position_id'] === (int) $position['leader_position_id'])));
 }
 
 function schedulingAssignments(PDO $db, int $orgId, array $services): array
@@ -40,8 +64,9 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
     $filter = 's.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
     if ($dates) $filter .= ' OR s.service_date IN (' . implode(',', array_fill(0, count($dates), '?')) . ')';
     $statement = $db->prepare(
-        "SELECT a.service_id, a.person_id, a.position_id, a.status, s.service_date, s.service_time
+        "SELECT a.service_id, a.person_id, a.position_id, a.status, p.team_id, s.service_date, s.service_time
            FROM service_assignments a JOIN services s ON s.id = a.service_id
+           JOIN positions p ON p.id = a.position_id
           WHERE s.org_id = ? AND ($filter)"
     );
     $statement->execute([$orgId, ...$ids, ...$dates]);
@@ -50,6 +75,7 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
 
 function eligibleServicePeople(PDO $db, int $orgId, array $services): array
 {
+    $positions = schedulingPositions($db, $orgId);
     $people = $db->prepare('SELECT id FROM people WHERE org_id = ? AND active = 1');
     $people->execute([$orgId]);
     $people = array_map('intval', $people->fetchAll(PDO::FETCH_COLUMN));
@@ -64,16 +90,20 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services): array
     $result = [];
     foreach ($services as $service) {
         $result[(int) $service['id']] = [];
-        foreach ($people as $personId) {
-            foreach ($busy[$personId] ?? [] as $assignment) {
-                if (((int) $assignment['service_id'] === (int) $service['id'] || $assignment['status'] !== 'declined')
-                    && serviceTimesConflict($service, $assignment)) continue 2;
+        foreach ($positions as $position) {
+            $result[(int) $service['id']][(int) $position['id']] = [];
+            foreach ($people as $personId) {
+                foreach ($busy[$personId] ?? [] as $assignment) {
+                    if ($assignment['status'] === 'declined') {
+                        if ((int) $assignment['service_id'] === (int) $service['id']) continue 2;
+                    } elseif (assignmentConflicts($service, $position, $assignment)) continue 2;
+                }
+                foreach ($byPerson[$personId] ?? [] as $block) {
+                    if ($service['service_date'] !== null && $service['service_date'] >= $block['start_date']
+                        && $service['service_date'] <= $block['end_date']) continue 2;
+                }
+                $result[(int) $service['id']][(int) $position['id']][] = $personId;
             }
-            foreach ($byPerson[$personId] ?? [] as $block) {
-                if ($service['service_date'] !== null && $service['service_date'] >= $block['start_date']
-                    && $service['service_date'] <= $block['end_date']) continue 2;
-            }
-            $result[(int) $service['id']][] = $personId;
         }
     }
     return $result;

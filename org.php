@@ -91,7 +91,8 @@ try {
         }
 
         if ($action === 'overview') {
-            $teams = $db->prepare('SELECT id, name FROM teams WHERE org_id = ? ORDER BY position_order, name');
+            $leaderFields = teamLeadersReady($db) ? ', leader_position_id, allow_leader_double_booking' : ', NULL AS leader_position_id, 0 AS allow_leader_double_booking';
+            $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
             $positions = $db->prepare('SELECT p.id, p.team_id, p.name, p.slots, p.priority FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name');
@@ -118,7 +119,7 @@ try {
                 $m->execute([$orgId]);
                 $members = $m->fetchAll();
             }
-            respond(['level' => $level, 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -162,7 +163,7 @@ try {
             $eligible = orgLevelAtLeast($level, 'scheduler') ? eligibleServicePeople($db, $orgId, $services) : [];
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
-                if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_person_ids'] = $eligible[(int) $service['id']];
+                if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_people_by_position'] = (object) $eligible[(int) $service['id']];
             }
             unset($service);
             respond(['services' => $services] + $monthInfo);
@@ -313,8 +314,22 @@ try {
                 $db->prepare('UPDATE teams SET name = ? WHERE id = ?')->execute([$name, (int) $input['id']]);
                 respond(['id' => (int) $input['id']]);
             }
+            if (!teamLeadersReady($db)) fail('migration_required', 'Run migration 003_team_leaders before creating teams.', 409);
+            $db->beginTransaction();
             $db->prepare('INSERT INTO teams (org_id, name) VALUES (?, ?)')->execute([$orgId, $name]);
-            respond(['id' => (int) $db->lastInsertId()], 201);
+            $teamId = (int) $db->lastInsertId();
+            $db->prepare('INSERT INTO positions (team_id, name) VALUES (?, ?)')->execute([$teamId, 'Team leader']);
+            $db->prepare('UPDATE teams SET leader_position_id = ? WHERE id = ?')->execute([(int) $db->lastInsertId(), $teamId]);
+            $db->commit();
+            respond(['id' => $teamId], 201);
+
+        case 'team_leader_double_booking':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!teamLeadersReady($db)) fail('migration_required', 'Run migration 003_team_leaders before changing leader scheduling.', 409);
+            orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether leader double booking is enabled.');
+            $db->prepare('UPDATE teams SET allow_leader_double_booking = ? WHERE id = ?')->execute([(int) $input['enabled'], intParam($input, 'id')]);
+            respond(['ok' => true]);
 
         case 'team_delete':
             requireOrg($db, $user, $orgId, 'admin');
@@ -462,6 +477,7 @@ try {
             $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
             $person = orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
             $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
+            $position = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $position['id']];
             if (!(int) $person['active']) {
                 $db->rollBack();
                 fail('inactive', 'This person is not active on the roster.', 409);
@@ -473,7 +489,7 @@ try {
                     $db->rollBack();
                     fail('declined', 'This person declined this service. Remove the declined assignment before scheduling them again.', 409);
                 }
-                if (serviceTimesConflict($service, $assignment) && empty($input['force_conflict'])) {
+                if (assignmentConflicts($service, $position, $assignment) && empty($input['force_conflict'])) {
                     $db->rollBack();
                     fail('schedule_conflict', 'This person is already scheduled in a position at this service time.', 409);
                 }
