@@ -258,9 +258,9 @@
         if (version !== renderVersion) return;
         root.classList.toggle('master-planner', tab === 'planner');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
-        root.replaceChildren(h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === tab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null),
+        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === tab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null),
             data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
-            body, msg);
+            body, msg].filter((node) => node !== null));
     }
 
     const statusBadge = (s) => h('span', { class: 'badge ' + s, text: t(s) });
