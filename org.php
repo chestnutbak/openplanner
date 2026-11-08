@@ -110,6 +110,7 @@ try {
 
         if ($action === 'overview') {
             $leaderFields = teamLeadersReady($db) ? ', leader_position_id, allow_leader_double_booking' : ', NULL AS leader_position_id, 0 AS allow_leader_double_booking';
+            $leaderFields .= teamSongAccessReady($db) ? ', song_access' : ', 0 AS song_access';
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
@@ -145,12 +146,13 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
             $wholeMonth = ($_GET['scope'] ?? '') === 'month';
             $plannerMonth = ($_GET['scope'] ?? '') === 'planner';
+            if ($plannerMonth) requireOrg($db, $user, $orgId, 'scheduler');
             $monthInfo = [];
             $from = $wholeMonth
                 ? (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn()
@@ -189,13 +191,28 @@ try {
             }
             $eligible = orgLevelAtLeast($level, 'scheduler') ? eligibleServicePeople($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
+            $songsByService = [];
+            $canViewSongs = canAccessSongs($db, $user, $orgId);
+            if ($canViewSongs) {
+                $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.title, g.artist, g.original_key
+                    FROM service_songs ss JOIN services s ON s.id = ss.service_id JOIN songs g ON g.id = ss.song_id
+                    WHERE s.org_id = ? AND $filter ORDER BY ss.position, ss.id");
+                $songRows->execute($args);
+                require_once __DIR__ . '/lib/languages.php';
+                foreach ($songRows->fetchAll() as $song) {
+                    $versions = loadVersions($db, (int) $song['song_id']);
+                    $song['titles'] = (object) array_map(static fn ($v) => $v['title'], $versions);
+                    $songsByService[(int) $song['service_id']][] = $song;
+                }
+            }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                if ($canViewSongs) $service['songs'] = $songsByService[(int) $service['id']] ?? [];
                 if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_people_by_position'] = (object) $eligible[(int) $service['id']];
                 if (orgLevelAtLeast($level, 'scheduler')) $service['unavailable_person_ids'] = array_keys($unavailable[(int) $service['id']] ?? []);
             }
             unset($service);
-            respond(['services' => $services] + $monthInfo);
+            respond(['services' => $services, 'can_view_songs' => $canViewSongs] + $monthInfo);
         }
 
         if ($action === 'my') {
@@ -364,6 +381,14 @@ try {
             orgRow($db, 'teams', intParam($input, 'id'), $orgId);
             if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether leader double booking is enabled.');
             $db->prepare('UPDATE teams SET allow_leader_double_booking = ? WHERE id = ?')->execute([(int) $input['enabled'], intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'team_song_access':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!teamSongAccessReady($db)) fail('migration_required', 'Run migration 007_team_song_access first.', 409);
+            orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether song access is enabled.');
+            $db->prepare('UPDATE teams SET song_access = ? WHERE id = ?')->execute([(int) $input['enabled'], intParam($input, 'id')]);
             respond(['ok' => true]);
 
         case 'team_delete':

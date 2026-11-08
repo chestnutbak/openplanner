@@ -9,6 +9,7 @@ require __DIR__ . '/lib/osd_client.php';
 try {
     $db = db();
     $user = requireUser();
+    requireSongAccess($user);
     session_write_close();
     // Site admins and editors manage the shared library; organization schedulers and above may also import.
     $allowed = in_array($user['role'], ['admin', 'editor'], true);

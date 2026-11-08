@@ -96,6 +96,8 @@ try {
                 fail('not_found', 'Service not found.', 404);
             }
             requireOrg($db, $user, (int) $service['org_id']);
+            $service['can_view_songs'] = canAccessSongs($db, $user, (int) $service['org_id']);
+            if (!$service['can_view_songs']) $service['songs'] = [];
             $service['service_time'] = $row['service_time'];
             $service['organization'] = $row['organization'];
             $assignments = $db->prepare(
@@ -115,11 +117,13 @@ try {
                 fail('not_found', 'Service not found.', 404);
             }
             $level = requireOrg($db, $user, (int) $service['org_id']);
+            requireSongAccess($user, (int) $service['org_id']);
             $service['can_edit'] = orgLevelAtLeast($level, 'admin');
             respond(['service' => $service]);
         }
         $orgId = (int) filter_var($_GET['org'] ?? 0, FILTER_VALIDATE_INT);
         $level = requireOrg($db, $user, $orgId);
+        requireSongAccess($user, $orgId);
         $statement = $db->prepare(
             'SELECT s.id, s.title, s.service_date, s.service_time, s.owner_id, COUNT(ss.id) AS song_count
                FROM services s LEFT JOIN service_songs ss ON ss.service_id = s.id

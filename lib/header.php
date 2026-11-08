@@ -10,6 +10,8 @@ function renderHeader(string $active = '', array $options = []): void
     $current = static fn (string $name): string => $active === $name ? ' aria-current="page"' : '';
     $note = true;
     $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'policies.php', 'setup.php'], true);
+    $headerUser = currentUser();
+    $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
     ?>
     <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
@@ -23,13 +25,13 @@ function renderHeader(string $active = '', array $options = []): void
             <span class="menu-avatar" id="menuAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></svg></span>
         </button>
         <nav class="top-nav" aria-label="Main">
-            <a class="nav-link" id="songsLink" href="songs"<?= $current('songs') ?> data-wl-nav="songs">Songs</a>
+            <a class="nav-link<?= $showSongs ? '' : ' hidden' ?>" id="songsLink" href="songs"<?= $current('songs') ?> data-wl-nav="songs">Songs</a>
             <a class="nav-link" id="teamLink" href="team"<?= $current('team') ?> data-wl-nav="team">Team</a>
             <a class="nav-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Admin</a>
         </nav>
         <div class="top-tools" id="topTools">
             <button type="button" class="theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button>
-            <span id="contentLangPicker"></span>
+            <span id="contentLangPicker"<?= $showSongs ? '' : ' class="hidden"' ?>></span>
             <span id="uiLangPicker"></span>
             <a class="account-pill" id="accountLink" href="login"<?= $current('account') ?> data-wl-nav="signIn">Sign in</a>
         </div>

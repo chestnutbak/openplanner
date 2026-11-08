@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/lib/bootstrap.php'; requirePageUser(); require_once __DIR__ . '/lib/header.php'; ?>
+<?php require_once __DIR__ . '/lib/bootstrap.php'; requirePageSongAccess(); require_once __DIR__ . '/lib/header.php'; ?>
 <!doctype html>
 <html lang="th">
 <head>

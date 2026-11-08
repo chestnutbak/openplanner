@@ -93,7 +93,7 @@ try {
             }
         }
         markFormSeen();
-        respond(['user' => $user, 'prefs' => $prefs, 'csrf' => csrfToken(), 'needs_setup' => $needsSetup, 'captcha' => captchaPublic()]);
+        respond(['user' => $user, 'can_access_songs' => $user ? canAccessSongs(db(), $user) : false, 'prefs' => $prefs, 'csrf' => csrfToken(), 'needs_setup' => $needsSetup, 'captcha' => captchaPublic()]);
     }
     if ($method !== 'POST') {
         fail('method', 'Method not allowed.', 405);

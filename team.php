@@ -77,6 +77,9 @@
         .person-settings > .availability-editor { margin: 0; padding: 12px; border-top: 1px solid var(--line); }
         .person-settings > .availability-editor > h2 { display: none; }
         .person-settings > .message { padding: 12px; }
+        .service-team-list, .service-song-list { margin: 0; padding-left: 22px; }
+        .service-team-list li, .service-song-list li { padding: 5px 0; }
+        .service-team-list .badge { margin-left: 8px; }
         .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
         .service-availability-grid > div { min-width: 0; }
         .service-availability-grid .field label { overflow-wrap: anywhere; }
@@ -196,6 +199,8 @@
     Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้', serviceAvailabilityWindowHelp: 'แสดงการนมัสการที่ระบุวันที่ทั้งหมดในเดือนนี้ รวมรายการที่ผ่านมาแล้ว เดือนถัดไปจะแสดงในช่วงเจ็ดวันสุดท้ายของเดือนนี้' });
     Object.assign(messages.en, { plannerTeams: 'Planner teams', plannerTeamsHelp: 'Select one or more teams for a planner. Planners can assign and auto-schedule only these teams; shared services, song plans and roster edits require an admin.', plannerTeamsMigration: 'Run migration 006_planner_teams in Admin → System to configure planner teams.', noPlannerTeams: 'Ask an organization admin to select your planner teams.', plannerInviteHelp: 'Invite new planners as members, then select their planner role and teams after they join.', scheduler: 'Planner' });
     Object.assign(messages.th, { plannerTeams: 'ทีมที่วางแผนได้', plannerTeamsHelp: 'เลือกหนึ่งทีมหรือหลายทีมสำหรับผู้วางแผน สามารถมอบหมายและจัดเวรอัตโนมัติได้เฉพาะทีมเหล่านี้ การแก้ไขการนมัสการ แผนเพลง และรายชื่อบุคลากรต้องเป็นผู้ดูแล', plannerTeamsMigration: 'รัน migration 006_planner_teams ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมผู้วางแผน', noPlannerTeams: 'ขอให้ผู้ดูแลองค์กรเลือกทีมที่คุณวางแผนได้', plannerInviteHelp: 'เชิญผู้วางแผนใหม่เป็นสมาชิกก่อน แล้วเลือกบทบาทผู้วางแผนและทีมหลังเข้าร่วม', scheduler: 'ผู้วางแผน' });
+    Object.assign(messages.en, { songAccess: 'Allow this team to view songs and service song plans', songAccessMigration: 'Run migration 007_team_song_access in Admin → System to configure song-enabled teams.', noServiceSongs: 'No songs scheduled.', songKey: 'Key' });
+    Object.assign(messages.th, { songAccess: 'อนุญาตทีมนี้ดูเพลงและแผนเพลงการนมัสการ', songAccessMigration: 'รัน migration 007_team_song_access ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมที่เข้าถึงเพลงได้', noServiceSongs: 'ยังไม่มีเพลงในแผน', songKey: 'คีย์' });
     let renderVersion = 0;
     function createOrgForm() {
         const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
@@ -241,7 +246,8 @@
         if (['#services', '#planner'].includes(location.hash) && !landed) { tab = location.hash === '#planner' ? 'planner' : 'services'; landed = true; }
         const hm = location.hash.match(/^#service-(\d+|new)$/);
         if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
-        const list = [['my', t('my')], ['services', t('services')], ['planner', t('masterPlanner')]];
+        const list = [['my', t('my')], ['services', t('services')]];
+        if (atLeast('scheduler')) list.push(['planner', t('masterPlanner')]);
         if (atLeast('admin')) list.push(['people', t('people')]);
         if (atLeast('admin')) list.push(['teams', t('teams')], ['members', t('members')]);
         if (!list.some(([k]) => k === tab)) tab = 'my', editId = null, landed = false;
@@ -439,13 +445,26 @@
         const nodes = services.map((s) => {
             const card = h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('span', { class: 'name', text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) })));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
-            for (const a of s.assignments) {
-                card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
-                    a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null));
+            for (const team of data.teams) {
+                const positionIds = new Set(teamPositions(team).map((position) => position.id));
+                const assignments = s.assignments.filter((assignment) => positionIds.has(assignment.position_id));
+                if (!assignments.length) continue;
+                card.append(h('section', { class: 'stack' }, h('h3', { text: team.name }),
+                    h('ul', { class: 'service-team-list' }, assignments.map((a) => h('li', {},
+                        h('span', { text: `${a.position}: ${a.person}` }), statusBadge(a.status),
+                        a.decline_note ? h('div', { class: 'muted', text: a.decline_note }) : null)))));
+            }
+            if (data.can_view_songs) {
+                card.append(h('section', { class: 'stack' }, h('h3', { text: t('planSongs') }),
+                    s.songs.length ? h('ol', { class: 'service-song-list' }, s.songs.map((song) => h('li', {},
+                        h('div', { class: 'row between' },
+                            h('a', { href: `song?id=${song.song_id}`, text: [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title }),
+                            h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key}` })),
+                        song.artist ? h('div', { class: 'muted', text: song.artist }) : null))) : h('p', { class: 'muted', text: t('noServiceSongs') })));
             }
             card.append(h('div', { class: 'row' },
                 atLeast('scheduler') ? h('button', { class: 'button button-primary', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null,
-                h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` })));
+                data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null));
             return card;
         });
         if (!nodes.length) nodes.push(h('p', { class: 'muted', text: t('noServices') }));
@@ -532,7 +551,7 @@
             }
             card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
             nodes.push(card);
-            nodes.push(h('div', { class: 'row' }, h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }),
+            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null,
                 atLeast('admin') ? h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) }) : null));
         }
         return h('div', { class: 'stack' }, nodes);
@@ -573,6 +592,12 @@
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
             return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
                 h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
+                data.team_song_access_ready ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.song_access, onchange: act(async (event) => {
+                    const toggle = event.currentTarget; toggle.disabled = true;
+                    try { await post('team_song_access', { id: team.id, enabled: toggle.checked }); team.song_access = toggle.checked ? 1 : 0; }
+                    catch (error) { toggle.checked = !!team.song_access; throw error; }
+                    finally { toggle.disabled = false; }
+                }) }), t('songAccess')) : null,
                 data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
                     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.allow_leader_double_booking, onchange: act(async (event) => {
                         const toggle = event.currentTarget;
@@ -612,7 +637,8 @@
         nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready })));
-        return h('div', {}, !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null, nodes);
+        return h('div', {}, !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
+            !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null, nodes);
     }
 
     async function viewMembers() {

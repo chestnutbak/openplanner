@@ -57,7 +57,7 @@ function respondCached(array $data, int $maxAge): never
 
 try {
     $db = db();
-    requireUser();
+    requireSongAccess(requireUser());
     session_write_close();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $wantedLangs = normalizeLangList($_GET['langs'] ?? ($_GET['lang'] ?? ''));

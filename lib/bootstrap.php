@@ -63,6 +63,49 @@ function jsonBody(): array
     return $input;
 }
 
+function teamSongAccessReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME = 'song_access'")->fetchColumn() === 1;
+}
+
+function canAccessSongs(PDO $db, array $user, ?int $orgId = null): bool
+{
+    if (in_array($user['role'], ['admin', 'editor'], true)) return true;
+    $args = [$user['id']];
+    $scope = '';
+    if ($orgId !== null) { $scope = ' AND m.org_id = ?'; $args[] = $orgId; }
+    $members = $db->prepare("SELECT m.org_id, m.level FROM org_members m WHERE m.user_id = ? $scope");
+    $members->execute($args);
+    $members = $members->fetchAll();
+    if (!$members) return $orgId === null;
+    foreach ($members as $member) {
+        if (in_array($member['level'], ['admin', 'owner'], true)) return true;
+    }
+    if (!teamSongAccessReady($db)) return false;
+    $statement = $db->prepare(
+        "SELECT COUNT(*) FROM org_members m
+         JOIN people p ON p.org_id = m.org_id AND p.user_id = m.user_id AND p.active = 1
+         JOIN person_positions pp ON pp.person_id = p.id
+         JOIN positions po ON po.id = pp.position_id
+         JOIN teams t ON t.id = po.team_id AND t.org_id = m.org_id
+         WHERE m.user_id = ? AND t.song_access = 1 $scope"
+    );
+    $statement->execute($args);
+    return (int) $statement->fetchColumn() > 0;
+}
+
+function requireSongAccess(array $user, ?int $orgId = null): void
+{
+    if (!canAccessSongs(db(), $user, $orgId)) fail('forbidden', 'Song access is limited to song-enabled teams.', 403);
+}
+
+function requirePageSongAccess(?int $orgId = null): void
+{
+    $user = requirePageUser();
+    if (!canAccessSongs(db(), $user, $orgId)) { header('Location: team', true, 302); exit; }
+}
+
 // Sessions live in Redis when config.php has 'session' => ['redis' => 'tcp://127.0.0.1:6379'] (optionally '?auth=PASSWORD&prefix=wl:').
 // Falls back to PHP's file sessions if the phpredis extension or the server is unavailable, so a Redis outage never takes the site down.
 function configureSessionStore(): void

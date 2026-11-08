@@ -6,6 +6,7 @@
         my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
     };
     let user = null;
+    let canAccessSongs = false;
     Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
     Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
     let pendingCount = null;
@@ -41,6 +42,8 @@
         button?.setAttribute('aria-label', text('menu'));
         
         document.getElementById('adminLink')?.classList.toggle('hidden', !user || user.role !== 'admin');
+        document.getElementById('songsLink')?.classList.toggle('hidden', !canAccessSongs);
+        document.getElementById('contentLangPicker')?.classList.toggle('hidden', !canAccessSongs);
         const admin = document.getElementById('adminLink');
         if (admin && user?.role === 'admin') {
             admin.href = alertCount ? 'admin#system' : 'admin';
@@ -104,7 +107,7 @@
     }
     function loadUser() {
         const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
-        session.then((me) => { user = me.user || null; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
+        session.then((me) => { user = me.user || null; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
     }
     loadUser();
     // Pages that sign in or out without reloading fire this so the menu updates at once.

@@ -5,9 +5,11 @@ require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/header.php';
 require_once __DIR__ . '/seo.php';
 
-requirePageUser();
+$pageUser = requirePageUser();
+$canAccessSongs = canAccessSongs(db(), $pageUser);
 
 $page = $page ?? 'home';
+if ($page !== 'home' && !$canAccessSongs) { header('Location: team', true, 302); exit; }
 if (!in_array($page, ['home', 'songs', 'song'], true)) {
     $page = 'home';
 }
@@ -20,7 +22,7 @@ $seoCanonical = seoBaseUrl() . ($page === 'home' ? '/' : '/' . $page);
 $seoNoindex = !seoIndexable() || $embed || isset($_GET['new']) || isset($_GET['q']);
 $directoryPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10000000]]) ?: 1;
 $seoDirectory = '';
-if ($page !== 'song') {
+if ($page !== 'song' && $canAccessSongs) {
     ob_start();
     try {
         seoRenderDirectory(db(), $page === 'home' ? 1 : $directoryPage);
@@ -357,8 +359,10 @@ if ($seoNoindex) {
             <h1 id="upcomingHeading" data-i18n="upcomingHeading">Upcoming service</h1>
             <div class="upcoming-card" id="upcomingService" aria-live="polite">Loading service…</div>
         </section>
+<?php if ($canAccessSongs): ?>
         <div class="section-head"><h2 data-i18n="recentHeading">Recently added</h2><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
         <div class="song-list" id="songList"><?= $seoDirectory ?></div>
+<?php endif; ?>
 <?php elseif ($page === 'songs'): ?>
         <div class="section-head"><h2 data-i18n="indexHeading">Songs</h2><span class="source-meta" id="visibleCount"></span></div>
         <div class="search-row">
@@ -1413,6 +1417,7 @@ if ($seoNoindex) {
             } else {
                 card.append(element('p', t('noPosition')));
             }
+            if (service.can_view_songs) {
             card.append(element('h3', t('setList')));
             if (service.songs.length) {
                 const list = document.createElement('ol');
@@ -1432,6 +1437,7 @@ if ($seoNoindex) {
             } else {
                 card.append(element('p', t('noScheduledSongs')));
             }
+            }
             if (service.notes) card.append(element('h3', t('notes')), element('p', service.notes, 'notes'));
             const actions = document.createElement('div');
             actions.className = 'upcoming-actions';
@@ -1439,7 +1445,8 @@ if ($seoNoindex) {
             planLink.href = `plan?org=${encodeURIComponent(service.org_id)}&id=${encodeURIComponent(service.id)}`;
             const scheduleLink = element('a', t('openSchedule'), 'button');
             scheduleLink.href = `team?org=${encodeURIComponent(service.org_id)}`;
-            actions.append(planLink, scheduleLink);
+            if (service.can_view_songs) actions.append(planLink);
+            actions.append(scheduleLink);
             card.append(actions);
         }
 
@@ -1489,6 +1496,7 @@ if ($seoNoindex) {
         }
         let sentinelObserver;
         async function loadSongs(more = false) {
+            if (!<?= $canAccessSongs ? 'true' : 'false' ?>) return;
             if (PAGE === 'home') {
                 try {
                     songs = (await api({}, `?recent=10&langs=${WL.content.join(",")}&ui=${lang}`)).songs;
