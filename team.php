@@ -67,6 +67,12 @@
         .planner-table .item:first-child { padding-top: 0; }
         .planner-table .item .badge { margin-top: 4px; }
         .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+        .team-positions-scroll { overflow-x: auto; }
+        .team-positions { width: 100%; border-collapse: collapse; }
+        .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+        .team-positions thead th { color: var(--link); font-size: 13px; }
+        .team-positions tbody th { font-weight: 400; }
+        .team-positions select { min-width: 110px; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
     </style>
 </head>
@@ -147,6 +153,8 @@
     Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
     Object.assign(messages.en, { priority: 'Priority', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityHelp: 'Auto-scheduling fills High priority positions first, then Normal and Low. Within each priority, scarce skills and fair workload still apply.' });
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงก่อน ตามด้วยปกติและต่ำ ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม' });
+    Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
+    Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'Upcoming services by team position (up to 60 services). Scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่กำลังจะมาถึงแยกตามตำแหน่งทีม (สูงสุด 60 รายการ) เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
     let renderVersion = 0;
@@ -413,16 +421,19 @@
             return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
                 h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
                 h('p', { class: 'muted', text: t('priorityHelp') }),
-                data.positions.filter((p) => p.team_id === team.id).map((p) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: p.name }),
-                    field(t('priority'), h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
+                h('div', { class: 'team-positions-scroll', tabindex: '0', role: 'region', 'aria-label': `${team.name}: ${t('positions')}` },
+                    h('table', { class: 'team-positions' },
+                        h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
+                        h('tbody', {}, data.positions.filter((p) => p.team_id === team.id).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.name }),
+                    h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
                         const select = e.target;
                         select.disabled = true;
                         try { await post('position_priority', { id: p.id, priority: +select.value }); p.priority = +select.value; }
                         catch (error) { select.value = String(p.priority); throw error; }
                         finally { select.disabled = false; }
                     }) }, [[2, 'priorityHigh'], [1, 'priorityNormal'], [0, 'priorityLow']].map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
-                    h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': t('slots'), title: t('slots'), style: 'width:64px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) }),
-                    h('button', { class: 'button small', text: t('remove'), onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))),
+                    h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) })),
+                    h('td', {}, h('button', { class: 'button small', text: t('remove'), 'aria-label': `${t('remove')}: ${p.name}`, onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))))))),
                 h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => { e.preventDefault(); await post('position_save', { team_id: team.id, name: pos.value }); render(); }) }, h('div', { class: 'grow' }, pos), h('button', { class: 'button small button-primary', text: t('add') })));
         });
         const name = h('input', { maxlength: 100, required: true });
