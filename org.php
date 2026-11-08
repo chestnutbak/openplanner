@@ -28,6 +28,19 @@ function personForUser(PDO $db, int $orgId, int $userId): ?array
     return $statement->fetch() ?: null;
 }
 
+function availabilityPerson(PDO $db, array $user, int $orgId, array $input): array
+{
+    if (isset($input['person_id'])) {
+        requireOrg($db, $user, $orgId, 'admin');
+        return orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
+    }
+    $person = personForUser($db, $orgId, $user['id']);
+    if (!$person) {
+        fail('invalid', 'You are not on this organization’s roster.');
+    }
+    return $person;
+}
+
 function baseUrl(): string
 {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -51,6 +64,18 @@ try {
         }
         $orgId = intParam($_GET, 'org');
         $level = requireOrg($db, $user, $orgId);
+
+        if ($action === 'availability') {
+            requireOrg($db, $user, $orgId, 'admin');
+            $blocks = $db->prepare(
+                'SELECT b.id, b.person_id, b.start_date, b.end_date, b.reason
+                   FROM blockouts b JOIN people pe ON pe.id = b.person_id
+                  WHERE pe.org_id = ? AND b.end_date >= CURDATE()
+                  ORDER BY b.start_date, b.end_date, b.id'
+            );
+            $blocks->execute([$orgId]);
+            respond(['blockouts' => $blocks->fetchAll()]);
+        }
 
         if ($action === 'overview') {
             $teams = $db->prepare('SELECT id, name FROM teams WHERE org_id = ? ORDER BY position_order, name');
@@ -396,19 +421,34 @@ try {
             respond(['ok' => true]);
 
         case 'blockout_add':
-            $person = personForUser($db, $orgId, $user['id']);
+        case 'blockout_save':
+            $person = availabilityPerson($db, $user, $orgId, $input);
             $start = validDate($input['start_date'] ?? '');
-            $end = validDate($input['end_date'] ?? '') ?? $start;
-            if (!$person || !$start || $end < $start) {
+            $end = empty($input['end_date']) ? $start : validDate($input['end_date']);
+            if (!$start || !$end || date('Y-m-d', strtotime($start)) !== $start
+                || date('Y-m-d', strtotime($end)) !== $end || $end < $start) {
                 fail('invalid', 'Choose valid dates.');
             }
-            $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, cleanText($input['reason'] ?? '', 200)]);
+            $reason = cleanText($input['reason'] ?? '', 200);
+            if (isset($input['id'])) {
+                $find = $db->prepare('SELECT id FROM blockouts WHERE id = ? AND person_id = ?');
+                $find->execute([intParam($input, 'id'), $person['id']]);
+                if (!$find->fetchColumn()) {
+                    fail('not_found', 'Unavailable date range not found.', 404);
+                }
+                $db->prepare('UPDATE blockouts SET start_date = ?, end_date = ?, reason = ? WHERE id = ? AND person_id = ?')
+                    ->execute([$start, $end, $reason, intParam($input, 'id'), $person['id']]);
+                respond(['id' => intParam($input, 'id')]);
+            }
+            $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, $reason]);
             respond(['id' => (int) $db->lastInsertId()], 201);
 
         case 'blockout_delete':
-            $person = personForUser($db, $orgId, $user['id']);
-            if ($person) {
-                $db->prepare('DELETE FROM blockouts WHERE id = ? AND person_id = ?')->execute([intParam($input, 'id'), $person['id']]);
+            $person = availabilityPerson($db, $user, $orgId, $input);
+            $delete = $db->prepare('DELETE FROM blockouts WHERE id = ? AND person_id = ?');
+            $delete->execute([intParam($input, 'id'), $person['id']]);
+            if (!$delete->rowCount()) {
+                fail('not_found', 'Unavailable date range not found.', 404);
             }
             respond(['ok' => true]);
 
