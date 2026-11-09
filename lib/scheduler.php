@@ -185,7 +185,9 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 $positionLoad[$pid][$positionId] = ($positionLoad[$pid][$positionId] ?? 0) + 1;
                 $rotationHistory[] = ['person_id' => $pid, 'team_id' => $teamId, 'position_id' => $positionId,
                     'service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time']];
-                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id'], 'disallow_team_lead' => $position['disallow_team_lead'] ?? 0];
+                $busyAssignment = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id'], 'disallow_team_lead' => $position['disallow_team_lead'] ?? 0];
+                if (array_key_exists('allow_team_lead', $position)) $busyAssignment['allow_team_lead'] = $position['allow_team_lead'];
+                $busy[$pid][] = $busyAssignment;
                 if ($date) {
                     $month = substr($date, 0, 7);
                     $monthly[$pid][$month][$sid] = true;

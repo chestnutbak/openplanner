@@ -76,6 +76,12 @@ function positionSkillLevelsReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'person_positions' AND COLUMN_NAME = 'skill_level'")->fetchColumn() === 1;
 }
 
+function positionLeaderBookingReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'allow_team_lead'")->fetchColumn() === 1;
+}
+
 function serviceAvailabilityReady(PDO $db): bool
 {
     static $ready;
@@ -123,7 +129,7 @@ function assignmentConflicts(array $service, array $position, array $other): boo
     if (leaderPositionConflict($service, $position, $other)) return true;
     return !((int) $service['id'] === (int) $other['service_id']
         && (int) $position['team_id'] === (int) $other['team_id']
-        && !empty($position['allow_leader_double_booking'])
+        && (array_key_exists('allow_team_lead', $position) || !empty($position['allow_leader_double_booking']))
         && (((int) $position['id'] === (int) $position['leader_position_id'])
             !== ((int) $other['position_id'] === (int) $position['leader_position_id'])));
 }
@@ -134,10 +140,12 @@ function leaderPositionConflict(array $service, array $position, array $other): 
         || (int) $position['team_id'] !== (int) $other['team_id']) return false;
     $leaderId = (int) $position['leader_position_id'];
     if ((int) $position['id'] === $leaderId && (int) $other['position_id'] !== $leaderId) {
-        return !empty($other['disallow_team_lead']);
+        return array_key_exists('allow_team_lead', $position)
+            ? empty($other['allow_team_lead']) : !empty($other['disallow_team_lead']);
     }
     return (int) $other['position_id'] === $leaderId && (int) $position['id'] !== $leaderId
-        && !empty($position['disallow_team_lead']);
+        && (array_key_exists('allow_team_lead', $position)
+            ? empty($position['allow_team_lead']) : !empty($position['disallow_team_lead']));
 }
 
 function schedulingAssignments(PDO $db, int $orgId, array $services): array
@@ -148,6 +156,7 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
     $filter = 's.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
     if ($dates) $filter .= ' OR s.service_date IN (' . implode(',', array_fill(0, count($dates), '?')) . ')';
     $leaderRestriction = positionLeaderRestrictionsReady($db) ? 'p.disallow_team_lead' : '0 AS disallow_team_lead';
+    if (positionLeaderBookingReady($db)) $leaderRestriction .= ', p.allow_team_lead';
     $statement = $db->prepare(
         "SELECT a.service_id, a.person_id, a.position_id, a.status, p.team_id, $leaderRestriction, s.service_date, s.service_time
            FROM service_assignments a JOIN services s ON s.id = a.service_id

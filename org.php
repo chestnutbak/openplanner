@@ -116,6 +116,7 @@ try {
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
             $leaderRestriction = positionLeaderRestrictionsReady($db) ? 'p.disallow_team_lead' : '0 AS disallow_team_lead';
+            $leaderRestriction .= positionLeaderBookingReady($db) ? ', p.allow_team_lead' : ', 0 AS allow_team_lead';
             $positions = $db->prepare("SELECT p.id, p.team_id, p.name, p.slots, p.priority, $leaderRestriction FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name");
             $positions->execute([$orgId]);
             $people = $db->prepare('SELECT id, user_id, name, phone, email, notify_pref, active FROM people WHERE org_id = ? ORDER BY name');
@@ -152,7 +153,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -406,6 +407,7 @@ try {
 
         case 'team_leader_double_booking':
             requireOrg($db, $user, $orgId, 'admin');
+            if (positionLeaderBookingReady($db)) fail('invalid', 'Set leader permission on each position in Teams instead.', 409);
             if (!teamLeadersReady($db)) fail('migration_required', 'Run migration 003_team_leaders before changing leader scheduling.', 409);
             orgRow($db, 'teams', intParam($input, 'id'), $orgId);
             if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether leader double booking is enabled.');
@@ -453,8 +455,10 @@ try {
             $db->prepare('UPDATE positions SET slots = ? WHERE id = ?')->execute([max(0, min(20, intParam($input, 'slots'))), intParam($input, 'id')]);
             respond(['ok' => true]);
 
+        case 'position_leader_booking':
         case 'position_leader_restriction':
             requireOrg($db, $user, $orgId, 'admin');
+            if ($action === 'position_leader_booking' && !positionLeaderBookingReady($db)) fail('migration_required', 'Run migration 012_position_leader_booking first.', 409);
             if (!positionLeaderRestrictionsReady($db)) fail('migration_required', 'Run migration 010_position_leader_restrictions first.', 409);
             if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether this position can also lead.');
             $db->beginTransaction();
@@ -465,7 +469,12 @@ try {
                 $db->rollBack();
                 fail('invalid', 'The team leader position cannot be restricted.');
             }
-            $db->prepare('UPDATE positions SET disallow_team_lead = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $position['id']]);
+            $allowed = $action === 'position_leader_booking' ? $input['enabled'] : !$input['enabled'];
+            if (positionLeaderBookingReady($db)) {
+                $db->prepare('UPDATE positions SET allow_team_lead = ?, disallow_team_lead = ? WHERE id = ?')->execute([(int) $allowed, (int) !$allowed, (int) $position['id']]);
+            } else {
+                $db->prepare('UPDATE positions SET disallow_team_lead = ? WHERE id = ?')->execute([(int) !$allowed, (int) $position['id']]);
+            }
             $db->commit();
             respond(['ok' => true]);
 
