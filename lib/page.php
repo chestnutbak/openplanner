@@ -391,7 +391,6 @@ if ($seoNoindex) {
                 <button class="button hidden" id="suggestSong" data-i18n-attr="title:suggestTitle"><span aria-hidden="true">✎</span> <span data-i18n="suggest">Suggest edit</span></button>
                 <div class="toolbar-actions hidden" id="toolbarActions">
                     <button class="button" id="editSong" data-i18n-attr="title:editTitle"><span aria-hidden="true">✎</span> <span data-i18n="edit">Edit</span></button>
-                    <button class="button button-danger" id="deleteSong" data-i18n-attr="title:deleteTitle"><span aria-hidden="true">⌫</span> <span data-i18n="delete">Delete</span></button>
                 </div>
             </div>
         </div>
@@ -557,6 +556,8 @@ if ($seoNoindex) {
         };
         Object.assign(messages.en, { editorCredits: 'Credits and release details', editorMedia: 'Listening links and audio', editorLookup: 'Find song information' });
         Object.assign(messages.th, { editorCredits: 'เครดิตและรายละเอียดการเผยแพร่', editorMedia: 'ลิงก์ฟังเพลงและไฟล์เสียง', editorLookup: 'ค้นหาข้อมูลเพลง' });
+        Object.assign(messages.en, { localEditHelp: 'Changes are saved only in this Planner instance, across its organizations. The source database is unchanged. Re-imports are blocked after a local edit to protect your work.', locallyEdited: 'Locally edited in this Planner instance', editorMedia: 'Listening links', offlineCacheError: 'The song was saved, but its offline copy could not be cleared. Reopen Play online to refresh it.' });
+        Object.assign(messages.th, { localEditHelp: 'บันทึกการแก้ไขเฉพาะใน Planner นี้และใช้ร่วมกันทุกองค์กร ไม่เปลี่ยนฐานข้อมูลต้นทาง หลังแก้ไขจะป้องกันการนำเข้าทับเพื่อรักษาข้อมูลของคุณ', locallyEdited: 'แก้ไขเฉพาะใน Planner นี้', editorMedia: 'ลิงก์ฟังเพลง', offlineCacheError: 'บันทึกเพลงแล้ว แต่ล้างสำเนาออฟไลน์ไม่ได้ เปิดโหมดเล่นขณะออนไลน์อีกครั้งเพื่ออัปเดต' });
         Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', upcomingNone: 'No upcoming dated services in your organizations.', yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'Open my schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
         Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', upcomingNone: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'เปิดตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
         Object.assign(messages.en, { songPlay: 'Play mode', exitSongPlay: 'Exit Play mode' });
@@ -957,7 +958,7 @@ if ($seoNoindex) {
             document.getElementById('songPlay')?.classList.toggle('hidden', !selectedSong);
             if (!selectedSong && songPlaying) setSongPlaying(false);
             ui.toolbarActions.classList.toggle('hidden', !selectedSong || !canEdit());
-            document.getElementById('suggestSong').classList.toggle('hidden', !selectedSong || canEdit());
+            document.getElementById('suggestSong').classList.add('hidden');
             if (!selectedSong && document.getElementById('serverSong')) return;
             ui.songView.replaceChildren();
             if (!selectedSong) {
@@ -966,7 +967,7 @@ if ($seoNoindex) {
                 if (songMissing) ui.songView.append(Object.assign(document.createElement('div'), { className: 'empty-list', textContent: t('songNotFound') }));
                 return;
             }
-            ui.sourceMeta.textContent = '';
+            ui.sourceMeta.textContent = selectedSong.local_edited_at ? t('locallyEdited') : '';
             ui.songView.className = 'reader';
             const heading = document.createElement('div');
             heading.className = 'song-heading';
@@ -1562,7 +1563,7 @@ if ($seoNoindex) {
 
         async function loadSong(id) {
             try {
-                selectedSong = (await api({}, `?id=${encodeURIComponent(id)}&langs=${WL.content.join(",")}&ui=${lang}${new URLSearchParams(location.search).has('play') ? '&play=1' : ''}`)).song;
+                selectedSong = (await api({ cache: 'no-store' }, `?id=${encodeURIComponent(id)}&langs=${WL.content.join(",")}&ui=${lang}${new URLSearchParams(location.search).has('play') ? '&play=1' : ''}`)).song;
                 songMissing = false;
                 targetKey = selectedSong.original_key.replace(/m$/, '');
                 const wanted = (new URLSearchParams(location.search).get('key') || '').replace(/m$/, '');
@@ -1573,6 +1574,7 @@ if ($seoNoindex) {
             } catch (error) {
                 selectedSong = null;
                 songMissing = true;
+                ui.status.textContent = error.message;
             }
             renderSong();
         }
@@ -1582,7 +1584,7 @@ if ($seoNoindex) {
         let editLang = '';
         let editAudio = new Set();
         let pendingAudio = null;
-        let pendingSource = '';
+        let editHash = '';
         async function audioCall(action, init) {
             const response = await fetch(`audio.php?action=${action}`, { method: 'POST', credentials: 'same-origin', ...init, headers: { 'X-CSRF-Token': auth.csrf, ...(init.headers || {}) } });
             const result = await response.json().catch(() => ({}));
@@ -1680,8 +1682,7 @@ if ($seoNoindex) {
             ui.verPreview.value = version.preview_url || '';
             ui.verLyrics.value = version.lyrics || '';
             renderVersionBar();
-            renderAudioRow();
-            renderLookup();
+            ui.audioRow.classList.add('hidden');
         }
         function renderVersionBar() {
             ui.verTabs.replaceChildren();
@@ -1707,7 +1708,7 @@ if ($seoNoindex) {
         function openEditor(song = null, note = '', suggest = false) {
             lookupGeneration++;
             for (const section of document.querySelectorAll('#songForm details')) section.open = false;
-            document.getElementById('editorLookup').classList.toggle('hidden', suggest || !canEdit());
+            document.getElementById('editorLookup').classList.add('hidden');
             document.getElementById('editorError').textContent = '';
             suggesting = suggest;
             document.getElementById('suggestFields').classList.toggle('hidden', !suggest);
@@ -1716,8 +1717,9 @@ if ($seoNoindex) {
             for (const id of ['suggestSender', 'suggestSenderLabel']) document.getElementById(id).classList.toggle('hidden', !!auth.user);
             if (suggest && !auth.user && auth.captcha) Captcha.mount(document.getElementById('suggestCaptcha'), auth.captcha);
             ui.songForm.querySelector('[type="submit"]').textContent = t(suggest ? 'suggestSend' : 'save');
-            document.getElementById('draftNote').textContent = note;
+            document.getElementById('draftNote').textContent = note || t('localEditHelp');
             ui.songId.value = song?.id || '';
+            editHash = song?.edit_hash || '';
             ui.dialogTitle.textContent = suggest ? t('suggestHeading') : song?.id ? t('editSongHeading') : t('addSong');
             ui.artist.value = song?.artist || '';
             ui.originalKey.value = song?.original_key || 'C';
@@ -1727,7 +1729,6 @@ if ($seoNoindex) {
             editVersions = {};
             editAudio = new Set(song?.id ? song.audio || [] : []);
             pendingAudio = !song?.id && song?.audio?.length ? { urls: song.audio, lang: song.audio_lang || '' } : null;
-            pendingSource = song?.source_url || '';
             for (const [code, version] of Object.entries(song?.versions || {})) editVersions[code] = { ...version };
             if (!Object.keys(editVersions).length) editVersions[WL.content[0]] = { title: '', spotify: '', youtube: '', lyrics: '' };
             editLang = '';
@@ -1835,15 +1836,6 @@ if ($seoNoindex) {
             ui.songForm.addEventListener('invalid', (event) => {
                 for (let section = event.target.closest('details'); section; section = section.parentElement.closest('details')) section.open = true;
             }, true);
-            document.getElementById('deleteSong').addEventListener('click', async () => {
-                if (!selectedSong || !window.confirm(t('confirmDelete', songTitle(selectedSong)))) return;
-                try {
-                    await api({ method: 'DELETE', body: JSON.stringify({ id: Number(selectedSong.id) }) });
-                    location.href = 'songs';
-                } catch (error) {
-                    ui.status.textContent = error.message;
-                }
-            });
             ui.songForm.addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const id = ui.songId.value;
@@ -1855,7 +1847,7 @@ if ($seoNoindex) {
                     return;
                 }
                 saveActiveVersion();
-                const payload = { artist: ui.artist.value, original_key: ui.originalKey.value, writers: ui.writers.value, translator: ui.translator.value, release_date: releaseIso, versions: editVersions, source_url: pendingSource };
+                const payload = { artist: ui.artist.value, original_key: ui.originalKey.value, writers: ui.writers.value, translator: ui.translator.value, release_date: releaseIso, versions: editVersions, expected_hash: editHash };
                 if (suggesting) {
                     try {
                         await api({ method: 'POST', body: JSON.stringify({ ...payload, song_id: Number(id), note: document.getElementById('suggestNote').value, sender: document.getElementById('suggestSender').value,                         website: document.getElementById('suggestWebsite').value, captcha: Captcha.token(document.getElementById('suggestCaptcha')) }) }, '', 'suggest.php?action=create');
@@ -1868,29 +1860,28 @@ if ($seoNoindex) {
                     }
                     return;
                 }
-                const send = (extra = {}) => api({ method: id ? 'PUT' : 'POST', body: JSON.stringify(id ? { ...payload, ...extra, id: Number(id) } : { ...payload, ...extra }) });
+                const send = () => api({ method: 'PUT', body: JSON.stringify({ ...payload, id: Number(id) }) });
+                const saveButton = ui.songForm.querySelector('[type="submit"]');
+                saveButton.disabled = true;
                 try {
-                    let result;
-                    try {
-                        result = await send();
-                    } catch (error) {
-                        if (error.code !== 'duplicate' || !window.confirm(t('dupConfirm', error.data.existing.title))) throw error;
-                        result = await send({ allow_duplicate: true });
-                    }
+                    await send();
                     saved = true;
                     ui.songDialog.close();
-                    if (!id && pendingAudio?.urls.length) {
-                        const lang = editVersions[pendingAudio.lang] ? pendingAudio.lang : Object.keys(editVersions)[0];
-                        let stored = false;
-                        for (const url of pendingAudio.urls) {
-                            try { await audioCall('fetch', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ song_id: result.id, lang, url }) }); stored = true; break; } catch (error) {}
+                    if (window.caches) {
+                        try {
+                            const cache = await caches.open('wl-songs-v3');
+                            const requests = await cache.keys();
+                            await Promise.all(requests.filter((request) => new URL(request.url).searchParams.get('id') === String(id)).map((request) => cache.delete(request)));
+                        } catch (error) {
+                            console.warn('Local song saved but offline cache invalidation failed.', error);
+                            ui.status.textContent = t('offlineCacheError');
                         }
-                        if (!stored) { window.alert(t('audioFailed')); }
                     }
-                    if (id) await loadSong(id);
-                    else location.href = `song?id=${encodeURIComponent(result.id)}`;
+                    await loadSong(id);
                 } catch (error) {
                     showEditorError(error.message);
+                } finally {
+                    saveButton.disabled = false;
                 }
             });
         }
@@ -2019,12 +2010,7 @@ if ($seoNoindex) {
         if (PAGE === 'song') {
             const params = new URLSearchParams(location.search);
             if (params.has('new')) {
-                authReady.then(() => {
-                    if (!canEdit()) { location.href = auth.user ? './' : 'login'; return; }
-                    let stored = null;
-                    try { stored = JSON.parse(sessionStorage.getItem('songDraft') || 'null'); sessionStorage.removeItem('songDraft'); } catch (error) {}
-                    openEditor(stored?.draft || null, stored?.note || '');
-                });
+                location.replace('songs');
             } else {
                 authReady.then(() => loadSong(params.get('id')));
             }

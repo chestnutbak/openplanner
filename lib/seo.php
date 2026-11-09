@@ -68,7 +68,7 @@ function seoRenderSong(array $song): void
         }
     }
     foreach ($song['versions'] as $lang => $version) {
-        echo '<section lang="' . seoEscape($lang) . '"><h2>' . seoEscape($version['title'] ?: SONG_LANGUAGES[$lang]['name']) . '</h2>';
+        echo '<section lang="' . seoEscape($lang) . '"><h2>' . seoEscape($version['title'] ?: (songLanguages()[$lang]['name'] ?? $lang)) . '</h2>';
         echo '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">' . seoEscape(seoPlainLyrics($version['lyrics'])) . '</pre></section>';
     }
     echo '</article>';

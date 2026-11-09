@@ -111,6 +111,8 @@
         }
 
         Object.assign(messages.en, {
+            phonetics: 'Phonetics languages', phoneticsHelp: 'Create one additional phonetics version per general song language. Admins and editors can then add its text to imported songs using Edit > Add language. Text is entered manually, not generated or sent back to the source. Reload other open pages after adding a language.',
+            phoneticsBase: 'General language', phoneticsName: 'Phonetics display name', phoneticsCreate: 'Create phonetics language', phoneticsFull: 'Every general language already has a phonetics variant.',
             branding: 'Site branding', brandName: 'System display name', brandPrimary: 'Primary color', brandAccent: 'Accent color',
             brandingHelp: 'Applies to all organizations: header, footer, page titles, buttons and install name. Choose dark colors with at least 4.5:1 contrast against white. Dark mode retains its readable content colors.',
             brandingSave: 'Save branding', brandingReset: 'Restore OpenPlanner defaults', brandingConfirm: 'Restore the default name and colors for everyone?',
@@ -126,6 +128,8 @@
             occurrences: 'Occurrences', lastSeen: 'Last seen (server time)', reference: 'Reference', acknowledged: 'Acknowledged',
         });
         Object.assign(messages.th, {
+            phonetics: 'ภาษาคำอ่าน', phoneticsHelp: 'เพิ่มภาษาคำอ่านได้หนึ่งแบบต่อภาษาเพลงหลัก ผู้ดูแลและผู้แก้ไขเพิ่มข้อความในเพลงที่นำเข้าได้จาก แก้ไข > เพิ่มภาษา ต้องกรอกคำอ่านเอง ระบบไม่สร้างคำอ่านหรือส่งกลับฐานข้อมูลต้นทาง โหลดหน้าอื่นใหม่หลังเพิ่มภาษา',
+            phoneticsBase: 'ภาษาเพลงหลัก', phoneticsName: 'ชื่อภาษาคำอ่านที่แสดง', phoneticsCreate: 'สร้างภาษาคำอ่าน', phoneticsFull: 'ทุกภาษาเพลงหลักมีภาษาคำอ่านแล้ว',
             branding: 'ชื่อและสีของระบบ', brandName: 'ชื่อระบบที่แสดง', brandPrimary: 'สีหลัก', brandAccent: 'สีเน้น',
             brandingHelp: 'ใช้กับทุกองค์กร: ส่วนหัว ส่วนท้าย ชื่อหน้า ปุ่ม และชื่อแอปที่ติดตั้ง เลือกสีเข้มที่มีความต่างจากสีขาวอย่างน้อย 4.5:1 โหมดมืดยังคงสีเนื้อหาที่อ่านง่าย',
             brandingSave: 'บันทึกชื่อและสี', brandingReset: 'คืนค่าเริ่มต้น OpenPlanner', brandingConfirm: 'คืนค่าชื่อและสีเริ่มต้นสำหรับทุกคนหรือไม่?',
@@ -252,7 +256,35 @@
 
 
         function systemView() {
-            return h('div', {}, brandingCard(), alertsCard(), migrationsCard());
+            return h('div', {}, brandingCard(), phoneticsCard(), alertsCard(), migrationsCard());
+        }
+
+        function phoneticsCard() {
+            const box = h('p', { class: 'message', role: 'alert' });
+            const list = h('ul', { class: 'stack' });
+            const base = h('select', { id: 'phoneticsBase', required: true });
+            const name = h('input', { id: 'phoneticsName', required: true, maxlength: 60 });
+            const create = h('button', { type: 'submit', class: 'button button-primary', text: t('phoneticsCreate'), disabled: true });
+            const form = h('form', { class: 'stack', onsubmit: async (event) => {
+                event.preventDefault(); create.disabled = true; box.textContent = '';
+                try {
+                    await call('phonetics_create', { base: base.value, name: name.value });
+                    location.reload();
+                } catch (error) { showMessage(box, error.message); create.disabled = false; }
+            } },
+            h('div', { class: 'field' }, h('label', { for: base.id, text: t('phoneticsBase') }), base),
+            h('div', { class: 'field' }, h('label', { for: name.id, text: t('phoneticsName') }), name),
+            h('div', { class: 'row' }, create));
+            call('phonetics_status', {}).then(({ languages }) => {
+                list.replaceChildren(...Object.entries(languages).filter(([, meta]) => meta.base).map(([code, meta]) =>
+                    h('li', { text: `${languages[meta.base].name}: ${meta.name} (${code})` })));
+                const available = Object.entries(languages).filter(([code, meta]) => !meta.base && !languages[`${code}-phon`]);
+                base.replaceChildren(...available.map(([code, meta]) => h('option', { value: code, text: meta.name })));
+                const suggestName = () => { name.value = `${languages[base.value].name} phonetics`; };
+                if (available.length) { suggestName(); base.addEventListener('change', suggestName); create.disabled = false; }
+                else { form.classList.add('hidden'); showMessage(box, t('phoneticsFull'), 'ok'); }
+            }).catch((error) => showMessage(box, error.message));
+            return h('section', { class: 'card stack' }, h('h2', { text: t('phonetics') }), h('p', { class: 'muted', text: t('phoneticsHelp') }), list, form, box);
         }
 
         function brandingCard() {

@@ -320,6 +320,34 @@ try {
             require_once __DIR__ . '/lib/branding.php';
             respond(['branding' => siteBranding(true)]);
 
+        case 'phonetics_status':
+            requireAdmin();
+            respond(['languages' => songLanguages()]);
+
+        case 'phonetics_create':
+            requireAdmin();
+            $base = $input['base'] ?? null;
+            $name = $input['name'] ?? null;
+            if (!is_string($base) || !isset(SONG_LANGUAGES[$base]) || !is_string($name)
+                || trim($name) === '' || mb_strlen(trim($name)) > 60 || preg_match('/[\x00-\x1f\x7f<>]/', $name)) {
+                fail('invalid', 'Choose a general language and a display name of 1-60 characters.');
+            }
+            $db = db();
+            $db->beginTransaction();
+            $db->exec("INSERT IGNORE INTO app_settings (name, value) VALUES ('phonetics_languages', '{}')");
+            $stored = $db->query("SELECT value FROM app_settings WHERE name = 'phonetics_languages' FOR UPDATE")->fetchColumn();
+            $variants = json_decode((string) $stored, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($variants)) throw new UnexpectedValueException('Invalid phonetics catalog.');
+            if (isset($variants[$base])) {
+                $db->rollBack();
+                fail('exists', 'This general language already has a phonetics variant.', 409);
+            }
+            $variants[$base] = trim($name);
+            $db->prepare("UPDATE app_settings SET value = ? WHERE name = 'phonetics_languages'")
+                ->execute([json_encode($variants, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+            $db->commit();
+            respond(['ok' => true, 'code' => $base . '-phon'], 201);
+
         case 'branding_save':
             requireAdmin();
             require_once __DIR__ . '/lib/branding.php';

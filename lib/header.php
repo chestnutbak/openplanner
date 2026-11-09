@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/branding.php';
+require_once __DIR__ . '/languages.php';
 
 // Shared site header and footer. Labels, sign-in state and which links appear are handled by assets/header.js.
 // $active: songs | plans | team | account | '' ; $options['note']: show the tagline under the brand; $options['content']: include the song-language picker mount.
@@ -16,12 +17,14 @@ function renderHeader(string $active = '', array $options = []): void
     $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
     $brand = siteBranding();
     $brandName = htmlspecialchars($brand['name'], ENT_QUOTES, 'UTF-8');
+    $songLanguages = songLanguages(true);
     ?>
     <style id="siteBranding" data-name="<?= $brandName ?>" data-manifest="<?= $publicPage ? 'false' : 'true' ?>">
         :root { --navy: <?= $brand['primary'] ?> !important; --brand-gradient: linear-gradient(130deg, <?= $brand['primary'] ?> 0%, <?= $brand['accent'] ?> 100%) !important; }
         html:not([data-theme="dark"]) { --ink: <?= $brand['primary'] ?> !important; --crimson: <?= $brand['accent'] ?> !important; --link: <?= $brand['primary'] ?> !important; }
     </style>
     <script src="assets/branding.js"></script>
+    <script type="application/json" id="songLanguageCatalog"><?= json_encode(array_map(static fn ($code, $meta) => ['code' => $code] + $meta, array_keys($songLanguages), array_values($songLanguages)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>

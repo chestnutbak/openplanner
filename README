@@ -1,6 +1,6 @@
 > **openplanner** — the planner half of the former Songbook monolith: organizations, people, teams, scheduling, service plans and notifications.
-> It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`) into a read-only local cache used by plan Play; the songs page's floating **+** opens the same search/import dialog. The source defaults to `https://worshipdb.asia`; `osd.base_url`/`OSD_BASE_URL` can override it on the server, and an optional `osd.token`/`OSD_TOKEN` stays in config. Previously saved Admin → System source overrides are ignored. Changing the source does not merge or replace existing cached songs from another origin. Home and song pages only show already-imported songs.
-> Song editing, imports, audio, storage, history and support live in opensongdatabase. Parts of this file written for the combined app describing them no longer apply. See `docs/SPLIT.md`.
+> It keeps its own database and accounts. Songs are imported on demand from opensongdatabase (`osd_import.php`, `lib/osd_client.php`) into a local library used by plan Play; the songs page's floating **+** opens the same search/import dialog. Site admins/editors can edit imported songs locally. The source defaults to `https://worshipdb.asia`; `osd.base_url`/`OSD_BASE_URL` can override it on the server, and an optional `osd.token`/`OSD_TOKEN` stays in config. Previously saved Admin → System source overrides are ignored. Changing the source does not merge or replace existing cached songs from another origin. Home and song pages only show already-imported songs.
+> Source song authoring, bulk imports, audio, storage, history and support live in opensongdatabase. Local Planner edits do not update the source or create source revisions. Parts of this file written for the combined app no longer apply. See `docs/SPLIT.md`.
 
 OpenPlanner
 ===========
@@ -15,7 +15,30 @@ its accessible palette. Restore defaults is available. Settings use the existing
 up changes; installed apps may take time to refresh their name. Offline artwork,
 generic offline notifications and the authenticator issuer remain OpenPlanner.
 
-A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a read-only song cache imported from opensongdatabase. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
+A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a song library imported from opensongdatabase and editable locally by site admins/editors. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
+
+### Local song edits and phonetics
+
+Apply **008_local_song_edits** through Admin > System before saving local edits.
+Site admins/editors can open an imported song and choose **Edit** to change its
+metadata, key, language titles, lyrics/chords and listening links. These changes
+apply across organizations in this Planner instance, never to opensongdatabase.
+Other site/organization roles do not gain song-edit rights. Stale saves are
+rejected; reload the song before retrying. Locally edited songs are marked, and
+re-import/refresh is blocked to prevent overwriting local work. Unedited imports
+continue to contain only the selected source versions. Local song creation,
+deletion, media uploads, automatic phonetics generation and revision history are
+not part of this feature.
+
+Site admins can use **Admin > System > Phonetics languages** to create one
+phonetics variant for each general language (English, Thai or Burmese), with a
+custom display name. Codes are `en-phon`, `th-phon` and `my-phon`. Reload other
+open pages after creating a variant. Admins/editors then use **Edit > Add
+language** on an imported song to enter phonetics manually. The song-language
+picker can display the base language and its phonetics together, within the
+existing two-language limit. Match the original chart's sections and line
+structure for reliable alignment. Interface languages are unchanged; variants
+are persistent and cannot be deleted from the admin interface.
 
 The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, church registration (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.
 Protected pages also check for session loss when opened, focused, restored or brought online, once a minute while visible, and after a same-origin API returns 401. Confirmed sign-outs redirect to sign-in with the current page preserved (including plan frames). Background session checks do not extend the inactivity timeout; network failures do not cause sign-out redirects.

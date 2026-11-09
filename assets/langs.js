@@ -6,8 +6,8 @@
         { code: 'th', name: 'Thai', native: 'ไทย' },
         { code: 'my', name: 'Burmese', native: 'မြန်မာ' },
     ];
-    // Languages a song can be written in. Keep in sync with SONG_LANGUAGES in lib/languages.php.
-    const SONG_LANGUAGES = [
+    // The shared header supplies site-managed phonetics variants before preferences are read.
+    const SONG_LANGUAGES = JSON.parse(document.getElementById('songLanguageCatalog')?.textContent || 'null') || [
         { code: 'en', name: 'English', native: 'English', short: 'EN' },
         { code: 'th', name: 'Thai', native: 'ไทย', short: 'TH' },
         { code: 'my', name: 'Burmese', native: 'မြန်မာ', short: 'MY' },

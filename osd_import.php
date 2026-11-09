@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Search opensongdatabase and import (or refresh) read-only copies of its songs. Schedulers and above of any team may import.
+// Search opensongdatabase and import its songs. Locally edited copies cannot be refreshed.
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/orgs.php';
 require __DIR__ . '/lib/osd_client.php';

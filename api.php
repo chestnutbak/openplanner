@@ -5,6 +5,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/songs.php';
 require_once __DIR__ . '/lib/languages.php';
 require_once __DIR__ . '/lib/song_search.php';
+require_once __DIR__ . '/lib/song_edit.php';
 
 // Titles and available languages for a set of list rows.
 function attachVersionInfo(PDO $db, array $rows, array $langs, string $uiLang = ''): array
@@ -24,7 +25,7 @@ function attachVersionInfo(PDO $db, array $rows, array $langs, string $uiLang = 
     foreach ($rows as &$row) {
         $titles = $byId[(int) $row['id']] ?? [];
         $row['titles'] = (object) $titles;
-        $row['langs'] = array_values(array_filter(array_keys(SONG_LANGUAGES), static fn ($code) => isset($withLyrics[(int) $row['id']][$code])));
+        $row['langs'] = array_values(array_filter(array_keys(songLanguages()), static fn ($code) => isset($withLyrics[(int) $row['id']][$code])));
         // The title follows the interface language, then the chosen song languages, then any other.
         $row['display_title'] = displayTitle(array_map(static fn ($t) => ['title' => $t], $titles), array_merge($uiLang !== '' ? [$uiLang] : [], $langs)) ?: $row['display_title'];
         $row['alt_title'] = '';
@@ -58,22 +59,23 @@ function respondCached(array $data, int $maxAge): never
 try {
     $db = db();
     requireSongAccess(requireUser());
-    session_write_close();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $wantedLangs = normalizeLangList($_GET['langs'] ?? ($_GET['lang'] ?? ''));
     $uiLang = validLang((string) ($_GET['ui'] ?? '')) ? (string) $_GET['ui'] : '';
 
-    // The local library is a read-only copy of songs imported from opensongdatabase.
     if ($method === 'GET') {
+        session_write_close();
         if (isset($_GET['id'])) {
             $songId = filter_var($_GET['id'], FILTER_VALIDATE_INT);
-            $statement = $db->prepare('SELECT id, song_number, title, artist, release_date, writers, translator, original_key FROM songs WHERE id = ?');
+            $localEdited = localSongEditsReady($db) ? 'local_edited_at' : 'NULL AS local_edited_at';
+            $statement = $db->prepare("SELECT id, song_number, title, artist, release_date, writers, translator, original_key, $localEdited FROM songs WHERE id = ?");
             $statement->execute([$songId ?: 0]);
             $song = $statement->fetch();
             if (!$song) {
                 fail('not_found', 'Song not found.', 404);
             }
             $versions = loadVersions($db, (int) $song['id']);
+            $song['edit_hash'] = localSongHash($song, $versions);
             $shown = resolveLangs($versions, $wantedLangs);
             $song['versions'] = $versions;
             $song['langs'] = array_keys($versions);
@@ -197,8 +199,37 @@ try {
         respondCached($out, 20);
     }
 
-    header('Allow: GET');
-    fail('method', 'The imported library is read-only here; edit songs in opensongdatabase and re-import them.', 405);
+    if ($method === 'PUT') {
+        requireEditor();
+        requireCsrf();
+        $input = jsonBody();
+        session_write_close();
+        if (!localSongEditsReady($db)) fail('migration_required', 'Apply migration 008_local_song_edits in Admin > System before editing songs.', 409);
+        $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) fail('invalid', 'Choose an imported song to edit.');
+        $clean = localSongInput($input);
+        $expected = $input['expected_hash'] ?? null;
+        if (!is_string($expected) || !preg_match('/^[a-f0-9]{64}$/', $expected)) fail('invalid', 'Reload the song before editing.');
+        $db->beginTransaction();
+        $find = $db->prepare('SELECT * FROM songs WHERE id = ? FOR UPDATE');
+        $find->execute([$id]);
+        $song = $find->fetch();
+        if (!$song) {
+            $db->rollBack();
+            fail('not_found', 'Song not found.', 404);
+        }
+        if (!hash_equals(localSongHash($song, loadVersions($db, (int) $id)), $expected)) {
+            $db->rollBack();
+            fail('conflict', 'This song changed while you were editing. Reload it before saving again.', 409);
+        }
+        $db->prepare('UPDATE songs SET title = ?, artist = ?, release_date = ?, writers = ?, translator = ?, original_key = ?, local_edited_at = NOW() WHERE id = ?')
+            ->execute([$clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $id]);
+        saveVersions($db, (int) $id, $clean['versions']);
+        $db->commit();
+        respond(['ok' => true, 'id' => (int) $id]);
+    }
+    header('Allow: GET, PUT');
+    fail('method', 'Import a song before editing it. Only local updates are supported.', 405);
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log($error->__toString());

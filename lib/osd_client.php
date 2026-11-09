@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 // Client for opensongdatabase. The planner never reads that database directly: songs are fetched over HTTP
-// from the configured base URL and stored as read-only copies in the local songs/song_versions tables.
+// from the configured base URL and stored as local copies in the songs/song_versions tables.
 
 require_once __DIR__ . '/languages.php';
 require_once __DIR__ . '/songs.php';
+require_once __DIR__ . '/song_edit.php';
 
 const OSD_MAX_RESPONSE_BYTES = 2000000;
 
@@ -148,9 +149,14 @@ function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string 
         $db->beginTransaction();
     }
     try {
-        $find = $db->prepare('SELECT id FROM songs WHERE source_origin = ? AND source_song_id = ? FOR UPDATE');
+        $localEdited = localSongEditsReady($db) ? 'local_edited_at' : 'NULL AS local_edited_at';
+        $find = $db->prepare("SELECT id, $localEdited FROM songs WHERE source_origin = ? AND source_song_id = ? FOR UPDATE");
         $find->execute([$origin, $sourceId]);
-        $localId = (int) $find->fetchColumn();
+        $existing = $find->fetch();
+        $localId = (int) ($existing['id'] ?? 0);
+        if ($existing && $existing['local_edited_at'] !== null) {
+            throw new OutOfBoundsException('This song has local edits. Re-import is blocked to preserve your changes.');
+        }
         if ($localId) {
             $db->prepare('UPDATE songs SET title = ?, artist = ?, release_date = ?, writers = ?, translator = ?, original_key = ?, refreshed_at = NOW(), source_missing = 0 WHERE id = ?')
                 ->execute([$clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $localId]);

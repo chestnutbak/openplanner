@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Song languages and the per-language "versions" of a song (title, chart, links).
-// To offer another song language, add it here and to LANGUAGES in assets/langs.js.
+// General languages are fixed; site admins can register one phonetics variant per general language.
 // 'script' is a regex class body for the characters unique to the language's writing system; it lets titles and charts
 // be split by language. A language without it (English) is the default for anything not matched, so languages that share
 // the Latin script cannot be told apart automatically.
@@ -14,9 +14,33 @@ const SONG_LANGUAGES = [
 ];
 const MAX_USER_LANGUAGES = 2;
 
+function songLanguages(bool $allowUnavailable = false): array
+{
+    static $catalog;
+    if ($catalog !== null) return $catalog;
+    $languages = SONG_LANGUAGES;
+    try {
+        $statement = db()->query("SELECT value FROM app_settings WHERE name = 'phonetics_languages'");
+        $value = $statement->fetchColumn();
+        $variants = $value === false ? [] : json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($variants)) throw new UnexpectedValueException('Invalid phonetics catalog.');
+        foreach ($variants as $base => $name) {
+            if (!isset(SONG_LANGUAGES[$base]) || !is_string($name) || trim($name) === '' || mb_strlen($name) > 60) {
+                throw new UnexpectedValueException('Invalid phonetics language.');
+            }
+            $languages[$base . '-phon'] = ['name' => $name, 'native' => $name, 'short' => SONG_LANGUAGES[$base]['short'] . '-P', 'base' => $base];
+        }
+    } catch (PDOException | JsonException | UnexpectedValueException $error) {
+        if (!$allowUnavailable) throw $error;
+        error_log('Song language catalog unavailable: ' . $error->__toString());
+        return SONG_LANGUAGES;
+    }
+    return $catalog = $languages;
+}
+
 function validLang(string $code): bool
 {
-    return isset(SONG_LANGUAGES[$code]);
+    return isset(songLanguages()[$code]);
 }
 
 // "th,en" or ['th','en'] -> unique valid codes, at most $max.
@@ -481,7 +505,7 @@ function loadVersions(PDO $db, int $songId): array
 function orderVersions(array $versions): array
 {
     $ordered = [];
-    foreach (array_keys(SONG_LANGUAGES) as $code) {
+    foreach (array_keys(songLanguages()) as $code) {
         if (isset($versions[$code])) {
             $ordered[$code] = $versions[$code];
         }
@@ -517,7 +541,7 @@ function saveVersions(PDO $db, int $songId, array $versions): void
 // Best single title for fallbacks: English, then the other languages in registry order.
 function fallbackTitle(array $versions): string
 {
-    foreach (array_keys(SONG_LANGUAGES) as $code) {
+    foreach (array_keys(songLanguages()) as $code) {
         if (trim((string) ($versions[$code]['title'] ?? '')) !== '') {
             return trim($versions[$code]['title']);
         }
