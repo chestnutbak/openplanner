@@ -2047,7 +2047,7 @@ if ($seoNoindex) {
             }
         } else {
             if (PAGE === 'songs') ui.search.value = new URLSearchParams(location.search).get('q') || '';
-            loadSongs();
+            authReady.then(() => loadSongs());
         }
     </script>
 <script src="assets/pwa.js" defer></script>

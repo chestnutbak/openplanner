@@ -27,13 +27,13 @@ async function rememberAccount(data) {
     await (await caches.open(PRIVATE)).put(at('auth.php?action=me'), Response.json(saved));
 }
 async function warmHome() {
-    const response = await fetch(at('auth.php?action=me'), { credentials: 'same-origin', cache: 'no-store' });
+    const response = await fetch(at('auth.php?action=me'), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error(`Account snapshot failed (${response.status})`);
     const data = await response.json();
     if (!data.user) { await clearPrivate(); return; }
     await rememberAccount(data);
-    const home = await fetch(at('./'), { credentials: 'same-origin', cache: 'no-store' });
-    const upcoming = await fetch(at('services.php?action=upcoming'), { credentials: 'same-origin', cache: 'no-store' });
+    const home = await fetch(at('./'), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const upcoming = await fetch(at('services.php?action=upcoming'), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (home.redirected || [401, 403].includes(home.status) || [401, 403].includes(upcoming.status)) { await clearPrivate(); return; }
     if (!home.ok || !upcoming.ok) throw new Error('Upcoming service snapshot could not be refreshed');
     const cache = await caches.open(PRIVATE);

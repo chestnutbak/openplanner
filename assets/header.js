@@ -6,6 +6,7 @@
         my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
     };
     let user = null;
+    let offlineIdentity = false;
     let canAccessSongs = false;
     Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
     Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
@@ -55,7 +56,7 @@
                 admin.title = text('operationalAlerts');
             }
         }
-        const reviewer = !!user && ['admin', 'editor'].includes(user.role);
+        const reviewer = !offlineIdentity && !!user && ['admin', 'editor'].includes(user.role);
         document.getElementById('suggestLink')?.classList.toggle('hidden', !reviewer);
         if (reviewer && pendingCount === null) { pendingCount = 0; fetch('suggest.php?action=count', { credentials: 'same-origin' }).then((r) => r.json()).then((c) => { pendingCount = c.pending || 0; paint(); }).catch(() => {}); }
         const link = document.getElementById('suggestLink');
@@ -94,7 +95,7 @@
     paint();
     if (window.WL) WL.onChange(paint);
     async function loadAlerts() {
-        if (user?.role !== 'admin' || document.hidden) return;
+        if (offlineIdentity || user?.role !== 'admin' || document.hidden) return;
         try {
             const response = await fetch('monitoring.php?action=count', { credentials: 'same-origin' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -107,7 +108,7 @@
     }
     function loadUser() {
         const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
-        session.then((me) => { user = me.user || null; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
+        session.then((me) => { user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
     }
     loadUser();
     // Pages that sign in or out without reloading fire this so the menu updates at once.
