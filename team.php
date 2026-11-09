@@ -140,6 +140,8 @@
         },
     };
     const auth = { user: null, csrf: '' };
+    messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance recent and planned service workload, avoid repeating the last team position where possible, and share each position fairly. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Skills, availability, conflicts and monthly limits still apply.';
+    messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ที่ผ่านมาและที่วางไว้ให้สมดุล สลับตำแหน่งจากครั้งก่อนเมื่อทำได้ และกระจายงานแต่ละตำแหน่งอย่างเป็นธรรม ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงทักษะ วันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;

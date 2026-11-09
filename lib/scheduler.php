@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // Auto scheduler: fills each position's open slots on upcoming services with people who hold that position,
 // are active, have not blocked out the date, are not already serving at that service time, and have not declined it.
-// Work is shared fairly: the person with the fewest recent and planned assignments is chosen first.
+// Balance service workload first, then rotate team positions; stable shuffled ties keep preview and save consistent.
 
 function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, string $month): array
 {
@@ -78,23 +78,28 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
         return false;
     };
 
-    // Fairness: assignments in the last 90 days and already planned ones, plus the most recent service date per person.
+    // Include the last 90 days and all planned work, counting a multi-position service only once.
     $load = array_fill_keys(array_keys($people), 0);
-    $last = [];
+    $served = [];
+    $positionLoad = [];
+    $rotationHistory = [];
     $history = $db->prepare(
-        "SELECT a.person_id, s.service_date FROM service_assignments a JOIN services s ON s.id = a.service_id
+        "SELECT a.person_id, a.position_id, p.team_id, s.id AS service_id, s.service_date, s.service_time
+           FROM service_assignments a JOIN services s ON s.id = a.service_id
+           JOIN positions p ON p.id = a.position_id
           WHERE s.org_id = ? AND a.status <> 'declined' AND (s.service_date IS NULL OR s.service_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY))"
     );
     $history->execute([$orgId]);
     foreach ($history->fetchAll() as $h) {
         $pid = (int) $h['person_id'];
         if (isset($load[$pid])) {
-            $load[$pid]++;
-            if ($h['service_date'] && (!isset($last[$pid]) || $h['service_date'] > $last[$pid])) {
-                $last[$pid] = $h['service_date'];
-            }
+            $served[$pid][(int) $h['service_id']] = true;
+            $positionId = (int) $h['position_id'];
+            $positionLoad[$pid][$positionId] = ($positionLoad[$pid][$positionId] ?? 0) + 1;
+            if ($h['service_date'] !== null) $rotationHistory[] = $h;
         }
     }
+    foreach ($served as $pid => $serviceSet) $load[$pid] = count($serviceSet);
 
     $filled = [];
     $declined = [];
@@ -113,16 +118,39 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
     }
 
     // Priority first; within a priority, preserve rare skills for scarce positions.
+    $positionTie = [];
+    foreach ($positions as $position) {
+        $positionTie[(int) $position['id']] = hash('sha256', "$orgId:{$start->format('Y-m')}:{$position['id']}");
+    }
     usort($positions, static fn ($a, $b) => ((int) $b['priority'] <=> (int) $a['priority'])
-        ?: (count($skills[(int) $a['id']] ?? []) <=> count($skills[(int) $b['id']] ?? [])));
+        ?: (count($skills[(int) $a['id']] ?? []) <=> count($skills[(int) $b['id']] ?? []))
+        ?: strcmp($positionTie[(int) $a['id']], $positionTie[(int) $b['id']]));
 
     $assignments = [];
     $unfilled = [];
     foreach ($services as $service) {
         $sid = (int) $service['id'];
         $date = $service['service_date'];
+        $previousRoles = [];
+        $previousService = [];
+        $serviceOrder = [$date, $service['service_time'] ?? '', $sid];
+        foreach ($rotationHistory as $past) {
+            $pastOrder = [$past['service_date'], $past['service_time'] ?? '', (int) $past['service_id']];
+            if ($pastOrder >= $serviceOrder) continue;
+            $personId = (int) $past['person_id'];
+            $teamId = (int) $past['team_id'];
+            $lastOrder = $previousService[$personId][$teamId] ?? null;
+            if ($lastOrder === null || $pastOrder > $lastOrder) {
+                $previousService[$personId][$teamId] = $pastOrder;
+                $previousRoles[$personId][$teamId] = [];
+            }
+            if ($pastOrder === $previousService[$personId][$teamId]) {
+                $previousRoles[$personId][$teamId][(int) $past['position_id']] = true;
+            }
+        }
         foreach ($positions as $position) {
             $positionId = (int) $position['id'];
+            $teamId = (int) $position['team_id'];
             $missing = (int) $position['slots'] - ($filled[$sid][$positionId] ?? 0);
             while ($missing > 0) {
                 $candidates = [];
@@ -139,10 +167,22 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 if (!$candidates) {
                     break;
                 }
-                usort($candidates, static fn ($a, $b) => [$load[$a], $last[$a] ?? '', $people[$a]] <=> [$load[$b], $last[$b] ?? '', $people[$b]]);
+                $ranks = [];
+                foreach ($candidates as $candidate) {
+                    $ranks[$candidate] = [
+                        $load[$candidate],
+                        (int) isset($previousRoles[$candidate][$teamId][$positionId]),
+                        $positionLoad[$candidate][$positionId] ?? 0,
+                        hash('sha256', "$orgId:$sid:$positionId:$candidate"),
+                    ];
+                }
+                usort($candidates, static fn ($a, $b) => $ranks[$a] <=> $ranks[$b]);
                 $pid = $candidates[0];
-                $load[$pid]++;
-                $last[$pid] = $date ?? ($last[$pid] ?? '');
+                if (!isset($served[$pid][$sid])) $load[$pid]++;
+                $served[$pid][$sid] = true;
+                $positionLoad[$pid][$positionId] = ($positionLoad[$pid][$positionId] ?? 0) + 1;
+                $rotationHistory[] = ['person_id' => $pid, 'team_id' => $teamId, 'position_id' => $positionId,
+                    'service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time']];
                 $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id'], 'disallow_team_lead' => $position['disallow_team_lead'] ?? 0];
                 if ($date) {
                     $month = substr($date, 0, 7);
