@@ -432,11 +432,12 @@
             h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => assignment.position_id === position.id);
+                const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    !assignments.length && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
+                    filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
             }))));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
