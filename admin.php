@@ -327,8 +327,9 @@
             } }, nameField, h('div', { class: 'row' }, primaryField, accentField), preview, h('div', { class: 'row' }, save, reset), box);
             call('branding_status', {}).then(({ branding, colors }) => {
                 for (const [select, current] of [[primary, branding.primary], [accent, branding.accent]]) {
-                    select.replaceChildren(...Object.entries(colors).map(([key, value]) => h('option', { value, text: `${t('color_' + key)} (${value})` })));
-                    if (!Object.values(colors).includes(current)) select.append(h('option', { value: current, text: `${t('color_current')} (${current})` }));
+                    const colorOption = (value, label) => h('option', { value, text: `${label} (${value})`, style: `background-color:${value};color:#fff` });
+                    select.replaceChildren(...Object.entries(colors).map(([key, value]) => colorOption(value, t('color_' + key))));
+                    if (!Object.values(colors).includes(current)) select.append(colorOption(current, t('color_current')));
                 }
                 name.value = branding.name; primary.value = branding.primary; accent.value = branding.accent;
                 updatePreview(); save.disabled = reset.disabled = false;
