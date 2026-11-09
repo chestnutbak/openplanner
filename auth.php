@@ -18,7 +18,7 @@ function userRow(string $username): ?array
 
 function completeLogin(array $row): array
 {
-    session_regenerate_id(true);
+    regenerateSessionId();
     unset($_SESSION['pending_uid'], $_SESSION['pending_at']);
     $_SESSION['uid'] = (int) $row['id'];
     $_SESSION['sv'] = (int) ($row['session_version'] ?? 0);
@@ -121,7 +121,7 @@ try {
                 fail('invalid_credentials', 'Incorrect username or password.', 401);
             }
             if ((int) $row['totp_enabled']) {
-                session_regenerate_id(true);
+                regenerateSessionId();
                 $_SESSION['pending_uid'] = (int) $row['id'];
                 $_SESSION['pending_at'] = time();
                 respond(['step' => 'totp']);

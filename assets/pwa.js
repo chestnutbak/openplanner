@@ -73,6 +73,10 @@
     async function prepareOffline() {
         if (!supported || !standalone() || !navigator.onLine || preparingOffline) return preparingOffline;
         preparingOffline = (async () => {
+            // Let the page establish its session cookie before the worker makes account requests.
+            if (!window.WL?.sessionInfo) return;
+            const session = await window.WL.sessionInfo();
+            if (!session.user || session.offline) return;
             const reg = await registration;
             if (!reg) throw new Error('Service worker unavailable');
             await navigator.serviceWorker.ready;
@@ -122,7 +126,7 @@
         if (document.documentElement.dataset.offline) location.reload();
         else void prepareOffline();
     });
-    window.addEventListener('focus', prepareOffline);
+    window.addEventListener('focus', () => { reportConnection(); void prepareOffline(); });
     window.addEventListener('offline', reportConnection);
     navigator.serviceWorker?.addEventListener('controllerchange', () => { reportConnection(); void prepareOffline(); });
     reportConnection();

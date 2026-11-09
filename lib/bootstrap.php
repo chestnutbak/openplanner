@@ -131,6 +131,20 @@ function configureSessionStore(): void
 const SESSION_APP_SECONDS = 30 * 86400;
 const SESSION_BROWSER_SECONDS = 4 * 3600;
 
+function renewAppSessionCookie(): void
+{
+    if (empty($_SESSION['app_session'])) return;
+    $params = session_get_cookie_params();
+    unset($params['lifetime']);
+    setcookie(session_name(), session_id(), ['expires' => time() + SESSION_APP_SECONDS] + $params);
+}
+
+function regenerateSessionId(): void
+{
+    session_regenerate_id(true);
+    renewAppSessionCookie();
+}
+
 function startSession(bool $touch = true): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -139,7 +153,7 @@ function startSession(bool $touch = true): void
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     // The store keeps sessions for the longest lifetime; the shorter browser idle limit is enforced below.
-    $isApp = ($_COOKIE['wl_app'] ?? '') === '1';
+    $isApp = ($_COOKIE['wl_app'] ?? '') === '1' || ($_GET['source'] ?? '') === 'pwa';
     ini_set('session.gc_maxlifetime', (string) SESSION_APP_SECONDS);
     ini_set('session.use_strict_mode', '1');
     configureSessionStore();
@@ -147,6 +161,7 @@ function startSession(bool $touch = true): void
     session_set_cookie_params(['lifetime' => $isApp ? SESSION_APP_SECONDS : 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
     session_start();
     $now = time();
+    $isApp = $isApp || !empty($_SESSION['app_session']);
     $limit = $isApp ? SESSION_APP_SECONDS : SESSION_BROWSER_SECONDS;
     if (isset($_SESSION['last_seen']) && $now - (int) $_SESSION['last_seen'] > $limit) {
         $_SESSION = [];
@@ -154,6 +169,10 @@ function startSession(bool $touch = true): void
     }
     if ($touch) {
         $_SESSION['last_seen'] = $now;
+    }
+    if ($isApp) {
+        $_SESSION['app_session'] = true;
+        if ($touch) renewAppSessionCookie();
     }
 }
 
