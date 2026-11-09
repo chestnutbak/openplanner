@@ -15,15 +15,17 @@ async function clearPrivate() {
     await caches.delete(PRIVATE);
     await caches.delete(SONGS);
 }
-async function rememberAccount(data) {
+async function rememberAccount(data, savedAt = null) {
     const cache = await caches.open(PRIVATE);
     const previous = await cache.match(at('auth.php?action=me'));
+    let previousSavedAt;
     if (previous) {
         const old = await previous.json();
         if (old.user.id !== data.user.id || old.can_access_songs !== data.can_access_songs) await clearPrivate();
+        else previousSavedAt = old.saved_at;
     }
     // Offline identity is display-only: never persist CSRF tokens, CAPTCHA or setup state.
-    const saved = { user: data.user, can_access_songs: data.can_access_songs, prefs: data.prefs, csrf: '', offline: true, saved_at: new Date().toISOString() };
+    const saved = { user: data.user, can_access_songs: data.can_access_songs, prefs: data.prefs, csrf: '', offline: true, saved_at: savedAt ?? previousSavedAt };
     await (await caches.open(PRIVATE)).put(at('auth.php?action=me'), Response.json(saved));
 }
 async function warmHome() {
@@ -39,6 +41,7 @@ async function warmHome() {
     const cache = await caches.open(PRIVATE);
     await cache.put(at('./'), home);
     await cache.put(at('services.php?action=upcoming'), upcoming);
+    await rememberAccount(data, new Date().toISOString());
 }
 self.addEventListener('message', (event) => {
     if (!['offline-home', 'offline-connection'].includes(event.data?.type)) return;
