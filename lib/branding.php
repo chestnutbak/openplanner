@@ -2,6 +2,18 @@
 declare(strict_types=1);
 
 const DEFAULT_BRANDING = ['name' => 'OpenPlanner', 'primary' => '#252b49', 'accent' => '#a91b30'];
+const BRAND_COLORS = [
+    'navy' => '#252b49',
+    'blue' => '#00096f',
+    'ocean' => '#004080',
+    'teal' => '#115e59',
+    'forest' => '#166534',
+    'purple' => '#6b21a8',
+    'plum' => '#86198f',
+    'crimson' => '#a91b30',
+    'rust' => '#9a3412',
+    'slate' => '#334155',
+];
 
 function siteBranding(bool $strict = false): array
 {

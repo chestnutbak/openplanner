@@ -9,7 +9,8 @@ Site administrators can edit the system display name, primary color and accent
 color under **Admin > System > Site branding**. Changes apply across organizations
 to navigation, page titles, headings, buttons, online push notification titles
 and the signed-in install manifest.
-Colors must have at least 4.5:1 contrast against white; dark-mode content retains
+Colors are selected from named presets with at least 4.5:1 contrast against white;
+previously saved colors remain selectable as the current color. Dark-mode content retains
 its accessible palette. Restore defaults is available. Settings use the existing
 `app_settings` table, so no migration is required. Reload other open pages to pick
 up changes; installed apps may take time to refresh their name. Offline artwork,

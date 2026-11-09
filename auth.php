@@ -318,7 +318,7 @@ try {
         case 'branding_status':
             requireAdmin();
             require_once __DIR__ . '/lib/branding.php';
-            respond(['branding' => siteBranding(true)]);
+            respond(['branding' => siteBranding(true), 'colors' => BRAND_COLORS]);
 
         case 'phonetics_status':
             requireAdmin();

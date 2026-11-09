@@ -111,10 +111,12 @@
         }
 
         Object.assign(messages.en, {
+            color_navy: 'Navy', color_blue: 'Deep blue', color_ocean: 'Ocean blue', color_teal: 'Teal', color_forest: 'Forest green',
+            color_purple: 'Purple', color_plum: 'Plum', color_crimson: 'Crimson', color_rust: 'Rust', color_slate: 'Slate', color_current: 'Current color',
             phonetics: 'Phonetics languages', phoneticsHelp: 'Create one additional phonetics version per general song language. Admins and editors can then add its text to imported songs using Edit > Add language. Text is entered manually, not generated or sent back to the source. Reload other open pages after adding a language.',
             phoneticsBase: 'General language', phoneticsName: 'Phonetics display name', phoneticsCreate: 'Create phonetics language', phoneticsFull: 'Every general language already has a phonetics variant.',
             branding: 'Site branding', brandName: 'System display name', brandPrimary: 'Primary color', brandAccent: 'Accent color',
-            brandingHelp: 'Applies to all organizations: header, footer, page titles, buttons and install name. Choose dark colors with at least 4.5:1 contrast against white. Dark mode retains its readable content colors.',
+            brandingHelp: 'Applies to all organizations: header, footer, page titles, buttons and install name. Every preset meets at least 4.5:1 contrast against white. Dark mode retains its readable content colors.',
             brandingSave: 'Save branding', brandingReset: 'Restore OpenPlanner defaults', brandingConfirm: 'Restore the default name and colors for everyone?',
             cdn: 'CDN delivery', cdnUrl: 'Public CDN base URL', cdnHelp: 'For S3-stored downloads and MP3s only. Use your HTTPS pull-zone/custom domain (optionally with a path prefix). The CDN origin must expose the same bucket keys. Leave empty and save to proxy files through this site. This does not configure storage, upload files or add direct Bunny Storage support. Storage credentials stay on the server. Cached redirects may take up to 5 minutes to change.',
             cdnSave: 'Save CDN settings', cdnReset: 'Use server settings', cdnSaved: 'CDN settings saved.', cdnConfig: 'Using server configuration', cdnAdmin: 'Using administrator override', cdnInactive: 'No CDN URL: downloads are proxied through this site.', cdnS3: 'Current upload driver is not S3; CDN delivery only applies to files already stored in S3.',
@@ -128,10 +130,12 @@
             occurrences: 'Occurrences', lastSeen: 'Last seen (server time)', reference: 'Reference', acknowledged: 'Acknowledged',
         });
         Object.assign(messages.th, {
+            color_navy: 'กรมท่า', color_blue: 'น้ำเงินเข้ม', color_ocean: 'น้ำเงินมหาสมุทร', color_teal: 'เขียวอมฟ้า', color_forest: 'เขียวป่า',
+            color_purple: 'ม่วง', color_plum: 'ม่วงพลัม', color_crimson: 'แดงเข้ม', color_rust: 'ส้มอิฐ', color_slate: 'เทาเข้ม', color_current: 'สีปัจจุบัน',
             phonetics: 'ภาษาคำอ่าน', phoneticsHelp: 'เพิ่มภาษาคำอ่านได้หนึ่งแบบต่อภาษาเพลงหลัก ผู้ดูแลและผู้แก้ไขเพิ่มข้อความในเพลงที่นำเข้าได้จาก แก้ไข > เพิ่มภาษา ต้องกรอกคำอ่านเอง ระบบไม่สร้างคำอ่านหรือส่งกลับฐานข้อมูลต้นทาง โหลดหน้าอื่นใหม่หลังเพิ่มภาษา',
             phoneticsBase: 'ภาษาเพลงหลัก', phoneticsName: 'ชื่อภาษาคำอ่านที่แสดง', phoneticsCreate: 'สร้างภาษาคำอ่าน', phoneticsFull: 'ทุกภาษาเพลงหลักมีภาษาคำอ่านแล้ว',
             branding: 'ชื่อและสีของระบบ', brandName: 'ชื่อระบบที่แสดง', brandPrimary: 'สีหลัก', brandAccent: 'สีเน้น',
-            brandingHelp: 'ใช้กับทุกองค์กร: ส่วนหัว ส่วนท้าย ชื่อหน้า ปุ่ม และชื่อแอปที่ติดตั้ง เลือกสีเข้มที่มีความต่างจากสีขาวอย่างน้อย 4.5:1 โหมดมืดยังคงสีเนื้อหาที่อ่านง่าย',
+            brandingHelp: 'ใช้กับทุกองค์กร: ส่วนหัว ส่วนท้าย ชื่อหน้า ปุ่ม และชื่อแอปที่ติดตั้ง สีที่มีให้เลือกทุกสีมีความต่างจากสีขาวอย่างน้อย 4.5:1 โหมดมืดยังคงสีเนื้อหาที่อ่านง่าย',
             brandingSave: 'บันทึกชื่อและสี', brandingReset: 'คืนค่าเริ่มต้น OpenPlanner', brandingConfirm: 'คืนค่าชื่อและสีเริ่มต้นสำหรับทุกคนหรือไม่?',
             cdn: 'การส่งไฟล์ผ่าน CDN', cdnUrl: 'URL หลักสาธารณะของ CDN', cdnHelp: 'ใช้เฉพาะไฟล์ดาวน์โหลดและ MP3 ที่เก็บบน S3 ใส่ HTTPS ของ pull zone หรือโดเมน CDN (เพิ่มเส้นทางนำหน้าได้) ต้นทาง CDN ต้องเข้าถึงไฟล์ด้วยคีย์เดียวกับ bucket เว้นว่างแล้วบันทึกเพื่อส่งไฟล์ผ่านเว็บไซต์ ไม่ได้ตั้งค่าที่เก็บไฟล์ ย้ายไฟล์ หรือเชื่อม Bunny Storage โดยตรง ข้อมูลลับยังอยู่บนเซิร์ฟเวอร์ แคชการเปลี่ยนเส้นทางอาจใช้เวลาถึง 5 นาที',
             cdnSave: 'บันทึกการตั้งค่า CDN', cdnReset: 'ใช้การตั้งค่าเซิร์ฟเวอร์', cdnSaved: 'บันทึกการตั้งค่า CDN แล้ว', cdnConfig: 'ใช้การตั้งค่าเซิร์ฟเวอร์', cdnAdmin: 'ใช้ค่าที่ผู้ดูแลกำหนด', cdnInactive: 'ไม่มี URL ของ CDN: ส่งไฟล์ผ่านเว็บไซต์', cdnS3: 'ไดรเวอร์อัปโหลดปัจจุบันไม่ใช่ S3 การใช้ CDN มีผลเฉพาะไฟล์ที่เก็บใน S3 แล้ว',
@@ -290,11 +294,12 @@
         function brandingCard() {
             const box = h('p', { class: 'message', role: 'alert' });
             const nameField = field('brandName', 'brandName', { required: true, maxlength: 60 });
-            const primaryField = field('brandPrimary', 'brandPrimary', { type: 'color', required: true });
-            const accentField = field('brandAccent', 'brandAccent', { type: 'color', required: true });
+            const colorField = (id) => h('div', { class: 'field' }, h('label', { for: id, text: t(id) }), h('select', { id, required: true }));
+            const primaryField = colorField('brandPrimary');
+            const accentField = colorField('brandAccent');
             const name = nameField.querySelector('input');
-            const primary = primaryField.querySelector('input');
-            const accent = accentField.querySelector('input');
+            const primary = primaryField.querySelector('select');
+            const accent = accentField.querySelector('select');
             const preview = h('div', { style: 'padding:20px;border-radius:5px;color:white;font-size:24px;font-weight:700;overflow-wrap:anywhere', 'aria-hidden': 'true' });
             const updatePreview = () => {
                 preview.textContent = name.value;
@@ -320,7 +325,11 @@
                 event.preventDefault();
                 persist({ name: name.value, primary: primary.value, accent: accent.value });
             } }, nameField, h('div', { class: 'row' }, primaryField, accentField), preview, h('div', { class: 'row' }, save, reset), box);
-            call('branding_status', {}).then(({ branding }) => {
+            call('branding_status', {}).then(({ branding, colors }) => {
+                for (const [select, current] of [[primary, branding.primary], [accent, branding.accent]]) {
+                    select.replaceChildren(...Object.entries(colors).map(([key, value]) => h('option', { value, text: `${t('color_' + key)} (${value})` })));
+                    if (!Object.values(colors).includes(current)) select.append(h('option', { value: current, text: `${t('color_current')} (${current})` }));
+                }
                 name.value = branding.name; primary.value = branding.primary; accent.value = branding.accent;
                 updatePreview(); save.disabled = reset.disabled = false;
             }).catch((error) => showMessage(box, error.message));
