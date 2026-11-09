@@ -436,7 +436,7 @@
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
+                    !assignments.length && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
             }))));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
