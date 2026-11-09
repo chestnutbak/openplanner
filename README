@@ -26,9 +26,21 @@ apply across organizations in this Planner instance, never to opensongdatabase.
 Other site/organization roles do not gain song-edit rights. Stale saves are
 rejected; reload the song before retrying. Locally edited songs are marked, and
 re-import/refresh is blocked to prevent overwriting local work. Unedited imports
-continue to contain only the selected source versions. Local song creation,
-deletion, media uploads, automatic phonetics generation and revision history are
-not part of this feature.
+continue to contain only the selected source versions. Media uploads, automatic
+phonetics generation and revision history are not part of this feature.
+
+### Song numbers and custom songs
+
+Imported songs display the source database's `song_number` (or its source ID if
+no number is supplied), not their internal Planner ID. Apply **009_song_numbers**
+to backfill older unnumbered imports from their source IDs; subsequent imports
+store the supplied source number. Existing service references and URLs do not change.
+Site admins/editors can choose **+ > Create custom song** to enter a song manually.
+Custom songs display `C-<Planner ID>`, e.g. `C-5`; IDs are never reused by the UI.
+Editing an imported song keeps its source number, not a custom prefix. Numbers
+appear in library rows, song information, service song lists and plan lists.
+Admins/editors may delete custom songs only when they are not used in any service
+plan; imported songs cannot be deleted here.
 
 Site admins can use **Admin > System > Phonetics languages** to create one
 phonetics variant for each general language (English, Thai or Burmese), with a

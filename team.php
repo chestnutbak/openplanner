@@ -467,7 +467,7 @@
                 card.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('planSongs') }),
                     s.songs.length ? h('ol', { class: 'service-song-list' }, s.songs.map((song) => h('li', {},
                         h('div', { class: 'row between' },
-                            h('a', { href: `song?id=${song.song_id}`, text: [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title }),
+                            h('a', { href: `song?id=${song.song_id}`, text: `#${song.display_number} ${[lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title}` }),
                             h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key}` })),
                         song.artist ? h('div', { class: 'muted', text: song.artist }) : null))) : h('p', { class: 'muted', text: t('noServiceSongs') })));
             }

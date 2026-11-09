@@ -9,6 +9,7 @@ require __DIR__ . '/lib/orgs.php';
 require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/scheduler.php';
 require_once __DIR__ . '/lib/antispam.php';
+require_once __DIR__ . '/lib/songs.php';
 
 function intParam(array $source, string $key): int
 {
@@ -200,12 +201,13 @@ try {
             $songsByService = [];
             $canViewSongs = canAccessSongs($db, $user, $orgId);
             if ($canViewSongs) {
-                $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.title, g.artist, g.original_key
+                $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.song_number, g.source_song_id, g.title, g.artist, g.original_key
                     FROM service_songs ss JOIN services s ON s.id = ss.service_id JOIN songs g ON g.id = ss.song_id
                     WHERE s.org_id = ? AND $filter ORDER BY ss.position, ss.id");
                 $songRows->execute($args);
                 require_once __DIR__ . '/lib/languages.php';
                 foreach ($songRows->fetchAll() as $song) {
+                    $song['display_number'] = songDisplayNumber($song);
                     $versions = loadVersions($db, (int) $song['song_id']);
                     $song['titles'] = (object) array_map(static fn ($v) => $v['title'], $versions);
                     $songsByService[(int) $song['service_id']][] = $song;

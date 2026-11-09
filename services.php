@@ -40,12 +40,13 @@ function loadService(PDO $db, int $id): ?array
         return null;
     }
     $songs = $db->prepare(
-        'SELECT ss.song_id, ss.song_key AS `key`, g.title, g.artist, g.original_key
+        'SELECT ss.song_id, ss.song_key AS `key`, g.song_number, g.source_song_id, g.title, g.artist, g.original_key
            FROM service_songs ss JOIN songs g ON g.id = ss.song_id WHERE ss.service_id = ? ORDER BY ss.position, ss.id'
     );
     $songs->execute([$id]);
     $service['songs'] = $songs->fetchAll();
     foreach ($service['songs'] as &$row) {
+        $row['display_number'] = songDisplayNumber($row);
         $versions = loadVersions($db, (int) $row['song_id']);
         $row['titles'] = (object) array_map(static fn ($v) => $v['title'], $versions);
         $row['media'] = [];

@@ -134,7 +134,7 @@
     let canEdit = false;
 
     const t = (key, ...args) => { const value = (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key; return typeof value === 'function' ? value(...args) : value; };
-    const songTitle = (song) => song.display_title || [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || Object.values(song.titles || {}).find(Boolean) || song.title || '';
+    const songTitle = (song) => `${song.display_number ? '#' + song.display_number + ' ' : ''}${song.display_title || [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || Object.values(song.titles || {}).find(Boolean) || song.title || ''}`;
     function h(tag, attrs = {}, ...children) {
         const node = document.createElement(tag);
         for (const [key, value] of Object.entries(attrs)) {
@@ -314,7 +314,7 @@
             )) : [h('p', { class: 'muted', text: t('noSongs') })]));
         }
 
-        const addToPlan = (song) => { plan.songs.push({ song_id: song.id, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
+        const addToPlan = (song) => { plan.songs.push({ song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         function osdPreview(song) {

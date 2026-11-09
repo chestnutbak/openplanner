@@ -23,6 +23,7 @@ function attachVersionInfo(PDO $db, array $rows, array $langs, string $uiLang = 
         }
     }
     foreach ($rows as &$row) {
+        $row['display_number'] = songDisplayNumber($row);
         $titles = $byId[(int) $row['id']] ?? [];
         $row['titles'] = (object) $titles;
         $row['langs'] = array_values(array_filter(array_keys(songLanguages()), static fn ($code) => isset($withLyrics[(int) $row['id']][$code])));
@@ -68,13 +69,15 @@ try {
         if (isset($_GET['id'])) {
             $songId = filter_var($_GET['id'], FILTER_VALIDATE_INT);
             $localEdited = localSongEditsReady($db) ? 'local_edited_at' : 'NULL AS local_edited_at';
-            $statement = $db->prepare("SELECT id, song_number, title, artist, release_date, writers, translator, original_key, $localEdited FROM songs WHERE id = ?");
+            $statement = $db->prepare("SELECT id, source_song_id, song_number, title, artist, release_date, writers, translator, original_key, $localEdited FROM songs WHERE id = ?");
             $statement->execute([$songId ?: 0]);
             $song = $statement->fetch();
             if (!$song) {
                 fail('not_found', 'Song not found.', 404);
             }
             $versions = loadVersions($db, (int) $song['id']);
+            $song['display_number'] = songDisplayNumber($song);
+            $song['is_custom'] = $song['source_song_id'] === null;
             $song['edit_hash'] = localSongHash($song, $versions);
             $shown = resolveLangs($versions, $wantedLangs);
             $song['versions'] = $versions;
@@ -93,7 +96,8 @@ try {
         $total = (int) $db->query('SELECT COUNT(*) FROM songs')->fetchColumn();
         $first = $wantedLangs[0] ?? '';
         $second = $wantedLangs[1] ?? '';
-        $columns = "s.id, s.title, s.artist, s.original_key, COALESCE(NULLIF(v1.title, ''), NULLIF(v2.title, ''), NULLIF(s.title, '')) AS display_title";
+        $numberColumns = 's.song_number, s.source_song_id, ';
+        $columns = "s.id, $numberColumns s.title, s.artist, s.original_key, COALESCE(NULLIF(v1.title, ''), NULLIF(v2.title, ''), NULLIF(s.title, '')) AS display_title";
         $from = 'FROM songs s LEFT JOIN song_versions v1 ON v1.song_id = s.id AND v1.lang = :first LEFT JOIN song_versions v2 ON v2.song_id = s.id AND v2.lang = :second';
         if (isset($_GET['recent'])) {
             $limit = max(1, min(50, (int) $_GET['recent']));
@@ -114,9 +118,9 @@ try {
             $params['ui'] = $uiLang;
         }
         if ($uiJoin !== '') {
-            $columns = "s.id, s.title, s.artist, s.original_key, COALESCE(NULLIF(vu.title, ''), NULLIF(v1.title, ''), NULLIF(v2.title, ''), NULLIF(s.title, '')) AS display_title";
+            $columns = "s.id, $numberColumns s.title, s.artist, s.original_key, COALESCE(NULLIF(vu.title, ''), NULLIF(v1.title, ''), NULLIF(v2.title, ''), NULLIF(s.title, '')) AS display_title";
         } elseif ($uiLang !== '' && $uiLang === $second) {
-            $columns = "s.id, s.title, s.artist, s.original_key, COALESCE(NULLIF(v2.title, ''), NULLIF(v1.title, ''), NULLIF(s.title, '')) AS display_title";
+            $columns = "s.id, $numberColumns s.title, s.artist, s.original_key, COALESCE(NULLIF(v2.title, ''), NULLIF(v1.title, ''), NULLIF(s.title, '')) AS display_title";
         }
         // Advanced search: `in` picks where the text is looked for (title = titles and artist, credits = writers and translator, lyrics = chart text without chords);
         // `key` and `has` (a song language that has a chart) narrow the result further.
@@ -199,15 +203,24 @@ try {
         respondCached($out, 20);
     }
 
-    if ($method === 'PUT') {
+    if ($method === 'POST' || $method === 'PUT') {
         requireEditor();
         requireCsrf();
         $input = jsonBody();
         session_write_close();
         if (!localSongEditsReady($db)) fail('migration_required', 'Apply migration 008_local_song_edits in Admin > System before editing songs.', 409);
-        $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if (!$id) fail('invalid', 'Choose an imported song to edit.');
         $clean = localSongInput($input);
+        if ($method === 'POST') {
+            $db->beginTransaction();
+            $db->prepare('INSERT INTO songs (title, artist, release_date, writers, translator, original_key, local_edited_at) VALUES (?, ?, ?, ?, ?, ?, NOW())')
+                ->execute([$clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key']]);
+            $id = (int) $db->lastInsertId();
+            saveVersions($db, $id, $clean['versions']);
+            $db->commit();
+            respond(['ok' => true, 'id' => $id, 'display_number' => 'C-' . $id], 201);
+        }
+        $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) fail('invalid', 'Choose a song to edit.');
         $expected = $input['expected_hash'] ?? null;
         if (!is_string($expected) || !preg_match('/^[a-f0-9]{64}$/', $expected)) fail('invalid', 'Reload the song before editing.');
         $db->beginTransaction();
@@ -228,8 +241,37 @@ try {
         $db->commit();
         respond(['ok' => true, 'id' => (int) $id]);
     }
-    header('Allow: GET, PUT');
-    fail('method', 'Import a song before editing it. Only local updates are supported.', 405);
+    if ($method === 'DELETE') {
+        requireEditor();
+        requireCsrf();
+        $input = jsonBody();
+        session_write_close();
+        $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) fail('invalid', 'Choose a custom song.');
+        $db->beginTransaction();
+        $find = $db->prepare('SELECT source_song_id FROM songs WHERE id = ? FOR UPDATE');
+        $find->execute([$id]);
+        $song = $find->fetch();
+        if (!$song) {
+            $db->rollBack();
+            fail('not_found', 'Song not found.', 404);
+        }
+        if ($song['source_song_id'] !== null) {
+            $db->rollBack();
+            fail('forbidden', 'Only custom songs can be deleted here.', 403);
+        }
+        $used = $db->prepare('SELECT COUNT(*) FROM service_songs WHERE song_id = ?');
+        $used->execute([$id]);
+        if ((int) $used->fetchColumn() > 0) {
+            $db->rollBack();
+            fail('in_use', 'Remove this custom song from service plans before deleting it.', 409);
+        }
+        $db->prepare('DELETE FROM songs WHERE id = ?')->execute([$id]);
+        $db->commit();
+        respond(['ok' => true]);
+    }
+    header('Allow: GET, POST, PUT, DELETE');
+    fail('method', 'Method not allowed.', 405);
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log($error->__toString());

@@ -82,6 +82,7 @@ function osdSearch(string $query, int $limit = 20, array $langs = [], string $ui
         }
         $songs[] = [
             'source_song_id' => $id,
+            'display_number' => (string) ($row['song_number'] ?? $id),
             'title' => mb_substr((string) ($row['display_title'] ?? $row['title'] ?? ''), 0, 200),
             'artist' => mb_substr((string) ($row['artist'] ?? ''), 0, 200),
             'original_key' => (string) ($row['original_key'] ?? ''),
@@ -143,6 +144,8 @@ function osdImportSong(PDO $db, int $sourceId, ?int $userId, array $wantedLangs)
 function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string $origin, array $wantedLangs): array
 {
     $clean = osdCleanSong($song, $wantedLangs);
+    $number = filter_var($song['song_number'] ?? $sourceId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$number || $number > 4294967295) throw new UnexpectedValueException('The source song has an invalid number.');
     // Join a caller-managed transaction when one is open (for example test fixtures).
     $ownsTransaction = !$db->inTransaction();
     if ($ownsTransaction) {
@@ -158,12 +161,12 @@ function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string 
             throw new OutOfBoundsException('This song has local edits. Re-import is blocked to preserve your changes.');
         }
         if ($localId) {
-            $db->prepare('UPDATE songs SET title = ?, artist = ?, release_date = ?, writers = ?, translator = ?, original_key = ?, refreshed_at = NOW(), source_missing = 0 WHERE id = ?')
-                ->execute([$clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $localId]);
+            $db->prepare('UPDATE songs SET song_number = ?, title = ?, artist = ?, release_date = ?, writers = ?, translator = ?, original_key = ?, refreshed_at = NOW(), source_missing = 0 WHERE id = ?')
+                ->execute([$number, $clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $localId]);
         } else {
-            $db->prepare('INSERT INTO songs (title, artist, release_date, writers, translator, original_key, source_origin, source_song_id, imported_by, imported_at, refreshed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())')
-                ->execute([$clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $origin, $sourceId, $userId]);
+            $db->prepare('INSERT INTO songs (song_number, title, artist, release_date, writers, translator, original_key, source_origin, source_song_id, imported_by, imported_at, refreshed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())')
+                ->execute([$number, $clean['title'], $clean['artist'], $clean['release_date'], $clean['writers'], $clean['translator'], $clean['original_key'], $origin, $sourceId, $userId]);
             $localId = (int) $db->lastInsertId();
         }
         saveVersions($db, $localId, $clean['versions']);
@@ -177,7 +180,7 @@ function osdStoreSong(PDO $db, int $sourceId, array $song, ?int $userId, string 
         throw $error;
     }
     return [
-        'id' => $localId, 'source_song_id' => $sourceId, 'title' => $clean['title'], 'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
+        'id' => $localId, 'source_song_id' => $sourceId, 'song_number' => $number, 'display_number' => (string) $number, 'title' => $clean['title'], 'artist' => $clean['artist'], 'original_key' => $clean['original_key'],
         'titles' => (object) array_filter(array_map(static fn ($v) => $v['title'], $clean['versions'])),
     ];
 }

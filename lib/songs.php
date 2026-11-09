@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+function songDisplayNumber(array $song): string
+{
+    if ($song['source_song_id'] !== null) {
+        return (string) ($song['song_number'] ?? $song['source_song_id']);
+    }
+    return 'C-' . ($song['id'] ?? $song['song_id']);
+}
+
 function cleanPreviewUrl(string $url): ?string
 {
     $url = trim($url);

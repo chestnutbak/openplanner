@@ -351,6 +351,7 @@ if ($seoNoindex) {
             <div class="osd-results" id="osdResults"></div>
             <p class="muted" id="importStatus" role="status" aria-live="polite"></p>
             <p class="muted" data-i18n="importOsdHint">Songs are copied into the local library, so plans keep working if the source is offline.</p>
+            <a class="button hidden" id="createCustomSong" href="song?new" data-i18n="createCustom">Create custom song</a>
         </div>
     </dialog>
     <main class="page">
@@ -391,6 +392,7 @@ if ($seoNoindex) {
                 <button class="button hidden" id="suggestSong" data-i18n-attr="title:suggestTitle"><span aria-hidden="true">✎</span> <span data-i18n="suggest">Suggest edit</span></button>
                 <div class="toolbar-actions hidden" id="toolbarActions">
                     <button class="button" id="editSong" data-i18n-attr="title:editTitle"><span aria-hidden="true">✎</span> <span data-i18n="edit">Edit</span></button>
+                    <button class="button button-danger hidden" id="deleteCustomSong" data-i18n="delete">Delete</button>
                 </div>
             </div>
         </div>
@@ -556,6 +558,8 @@ if ($seoNoindex) {
         };
         Object.assign(messages.en, { editorCredits: 'Credits and release details', editorMedia: 'Listening links and audio', editorLookup: 'Find song information' });
         Object.assign(messages.th, { editorCredits: 'เครดิตและรายละเอียดการเผยแพร่', editorMedia: 'ลิงก์ฟังเพลงและไฟล์เสียง', editorLookup: 'ค้นหาข้อมูลเพลง' });
+        Object.assign(messages.en, { createCustom: 'Create custom song', customHeading: 'Custom song (C- number assigned on save)' });
+        Object.assign(messages.th, { createCustom: 'สร้างเพลงเฉพาะใน Planner', customHeading: 'เพลงเฉพาะใน Planner (กำหนดหมายเลข C- เมื่อบันทึก)' });
         Object.assign(messages.en, { localEditHelp: 'Changes are saved only in this Planner instance, across its organizations. The source database is unchanged. Re-imports are blocked after a local edit to protect your work.', locallyEdited: 'Locally edited in this Planner instance', editorMedia: 'Listening links', offlineCacheError: 'The song was saved, but its offline copy could not be cleared. Reopen Play online to refresh it.' });
         Object.assign(messages.th, { localEditHelp: 'บันทึกการแก้ไขเฉพาะใน Planner นี้และใช้ร่วมกันทุกองค์กร ไม่เปลี่ยนฐานข้อมูลต้นทาง หลังแก้ไขจะป้องกันการนำเข้าทับเพื่อรักษาข้อมูลของคุณ', locallyEdited: 'แก้ไขเฉพาะใน Planner นี้', editorMedia: 'ลิงก์ฟังเพลง', offlineCacheError: 'บันทึกเพลงแล้ว แต่ล้างสำเนาออฟไลน์ไม่ได้ เปิดโหมดเล่นขณะออนไลน์อีกครั้งเพื่ออัปเดต' });
         Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', upcomingNone: 'No upcoming dated services in your organizations.', yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'Open my schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
@@ -629,7 +633,7 @@ if ($seoNoindex) {
             if (ui.songForm) {
                 ui.songForm.querySelector('[type="submit"]').textContent = t(suggesting ? 'suggestSend' : 'save');
                 document.getElementById('cancelDialog').textContent = t('cancel');
-                ui.dialogTitle.textContent = suggesting ? t('suggestHeading') : ui.songId.value ? t('editSongHeading') : t('addSong');
+                ui.dialogTitle.textContent = suggesting ? t('suggestHeading') : ui.songId.value ? t('editSongHeading') : t('customHeading');
             }
             const accountLink = document.getElementById('accountLink');
             accountLink.textContent = auth.user ? (auth.user.display_name || auth.user.username) : t('signIn');
@@ -639,6 +643,7 @@ if ($seoNoindex) {
             const addSong = document.getElementById('addSong');
             addSong.classList.toggle('hidden', !canEdit());
             addSong.title = addSong.ariaLabel = t('addSong');
+            document.getElementById('createCustomSong').classList.toggle('hidden', !canEdit());
         }
         function onLangChange() {
             lang = WL.ui;
@@ -896,6 +901,12 @@ if ($seoNoindex) {
                 if (song.alt_title) artist.textContent = `${song.alt_title} · ${artist.textContent}`;
                 WLSearch.highlight(artist, artist.textContent, listState.query);
                 labels.append(title, artist);
+                if (song.display_number) {
+                    const number = document.createElement('span');
+                    number.className = 'source-meta';
+                    number.textContent = `#${song.display_number}`;
+                    labels.prepend(number);
+                }
                 if (song.match && listState.query) {
                     const match = document.createElement('span'); match.className = 'search-match';
                     const label = document.createElement('span'); label.className = 'match-label';
@@ -958,6 +969,7 @@ if ($seoNoindex) {
             document.getElementById('songPlay')?.classList.toggle('hidden', !selectedSong);
             if (!selectedSong && songPlaying) setSongPlaying(false);
             ui.toolbarActions.classList.toggle('hidden', !selectedSong || !canEdit());
+            document.getElementById('deleteCustomSong').classList.toggle('hidden', !selectedSong?.is_custom || !canEdit());
             document.getElementById('suggestSong').classList.add('hidden');
             if (!selectedSong && document.getElementById('serverSong')) return;
             ui.songView.replaceChildren();
@@ -967,7 +979,7 @@ if ($seoNoindex) {
                 if (songMissing) ui.songView.append(Object.assign(document.createElement('div'), { className: 'empty-list', textContent: t('songNotFound') }));
                 return;
             }
-            ui.sourceMeta.textContent = selectedSong.local_edited_at ? t('locallyEdited') : '';
+            ui.sourceMeta.textContent = [`#${selectedSong.display_number}`, selectedSong.local_edited_at ? t('locallyEdited') : ''].filter(Boolean).join(' · ');
             ui.songView.className = 'reader';
             const heading = document.createElement('div');
             heading.className = 'song-heading';
@@ -1329,7 +1341,7 @@ if ($seoNoindex) {
             try {
                 if (document.fonts?.ready) await document.fonts.ready;
                 const url = URL.createObjectURL(new Blob([buildSongPdf(song)], { type: 'application/pdf' }));
-                const link = Object.assign(document.createElement('a'), { href: url, download: `WIT${String(song.id).padStart(5, '0')} ${songTitle(song).replace(/[\\/:*?"<>|]+/g, ' ')}.pdf` });
+                const link = Object.assign(document.createElement('a'), { href: url, download: `${song.display_number} ${songTitle(song).replace(/[\\/:*?"<>|]+/g, ' ')}.pdf` });
                 document.body.append(link);
                 link.click();
                 link.remove();
@@ -1720,7 +1732,7 @@ if ($seoNoindex) {
             document.getElementById('draftNote').textContent = note || t('localEditHelp');
             ui.songId.value = song?.id || '';
             editHash = song?.edit_hash || '';
-            ui.dialogTitle.textContent = suggest ? t('suggestHeading') : song?.id ? t('editSongHeading') : t('addSong');
+            ui.dialogTitle.textContent = suggest ? t('suggestHeading') : song?.id ? t('editSongHeading') : t('customHeading');
             ui.artist.value = song?.artist || '';
             ui.originalKey.value = song?.original_key || 'C';
             ui.writers.value = song?.writers || '';
@@ -1827,6 +1839,14 @@ if ($seoNoindex) {
             const isNew = params.has('new');
             let saved = false;
             document.getElementById('editSong').addEventListener('click', () => selectedSong && openEditor(selectedSong));
+            document.getElementById('deleteCustomSong').addEventListener('click', async (event) => {
+                if (!selectedSong?.is_custom || !confirm(t('confirmDelete', songTitle(selectedSong)))) return;
+                event.currentTarget.disabled = true;
+                try {
+                    await api({ method: 'DELETE', body: JSON.stringify({ id: selectedSong.id }) });
+                    location.href = 'songs';
+                } catch (error) { ui.status.textContent = error.message; event.target.disabled = false; }
+            });
             document.getElementById('suggestSong').addEventListener('click', () => {
                 if (selectedSong) openEditor(selectedSong, '', true);
             });
@@ -1860,11 +1880,11 @@ if ($seoNoindex) {
                     }
                     return;
                 }
-                const send = () => api({ method: 'PUT', body: JSON.stringify({ ...payload, id: Number(id) }) });
+                const send = () => api({ method: id ? 'PUT' : 'POST', body: JSON.stringify({ ...payload, ...(id ? { id: Number(id) } : {}) }) });
                 const saveButton = ui.songForm.querySelector('[type="submit"]');
                 saveButton.disabled = true;
                 try {
-                    await send();
+                    const result = await send();
                     saved = true;
                     ui.songDialog.close();
                     if (window.caches) {
@@ -1877,7 +1897,8 @@ if ($seoNoindex) {
                             ui.status.textContent = t('offlineCacheError');
                         }
                     }
-                    await loadSong(id);
+                    if (id) await loadSong(id);
+                    else location.href = `song?id=${encodeURIComponent(result.id)}`;
                 } catch (error) {
                     showEditorError(error.message);
                 } finally {
@@ -2010,7 +2031,10 @@ if ($seoNoindex) {
         if (PAGE === 'song') {
             const params = new URLSearchParams(location.search);
             if (params.has('new')) {
-                location.replace('songs');
+                authReady.then(() => {
+                    if (!canEdit()) { location.replace('songs'); return; }
+                    openEditor();
+                });
             } else {
                 authReady.then(() => loadSong(params.get('id')));
             }
