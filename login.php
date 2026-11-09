@@ -84,6 +84,7 @@
                 recoveryTitle: 'Save your recovery codes', recoveryHelp: 'Each code works once if you lose your device. They will not be shown again.', done: 'I have saved them',
                 disable2fa: 'Turn off 2FA', regenerate: 'New recovery codes', passwordConfirm: 'Confirm with your password', changePassword: 'Change password',
                 currentPassword: 'Current password', newPassword: 'New password (10+ characters)', save: 'Save', saved: 'Saved.',
+                songDisplay: 'Song display', enableNashville: 'Enable Nashville Numbers', nashvilleHelp: 'Show an optional Nashville Numbers switch on songs and in Play. Minor keys use the relative major (Am = 6m). Reload open song pages after changing this setting.', nashvilleMigration: 'Apply database migration 013 to enable this setting.',
                 users: 'Users', addUser: 'Add user', displayName: 'Display name', role: 'Role', status: 'Status', actions: 'Actions', active: 'Active', disabled: 'Disabled',
                 create: 'Create user', created: 'User created.', disable: 'Disable', enable: 'Enable', reset2fa: 'Reset 2FA', setPassword: 'Set password', makeAdmin: 'Make admin', makeEditor: 'Make editor',
                 promptPassword: 'New password for', confirmReset: 'Turn off two-factor authentication for', never: 'Never', lastLogin: 'Last sign-in', you: '(you)',
@@ -104,6 +105,7 @@
                 recoveryTitle: 'บันทึกรหัสกู้คืนของคุณ', recoveryHelp: 'แต่ละรหัสใช้ได้ครั้งเดียวหากอุปกรณ์สูญหาย และจะไม่แสดงอีก', done: 'บันทึกแล้ว',
                 disable2fa: 'ปิด 2FA', regenerate: 'สร้างรหัสกู้คืนใหม่', passwordConfirm: 'ยืนยันด้วยรหัสผ่านของคุณ', changePassword: 'เปลี่ยนรหัสผ่าน',
                 currentPassword: 'รหัสผ่านปัจจุบัน', newPassword: 'รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)', save: 'บันทึก', saved: 'บันทึกแล้ว',
+                songDisplay: 'การแสดงเพลง', enableNashville: 'เปิดใช้ Nashville Numbers', nashvilleHelp: 'แสดงสวิตช์ Nashville Numbers ในหน้าเพลงและโหมดเล่น คีย์ไมเนอร์ใช้เมเจอร์คู่สัมพันธ์ (Am = 6m) โหลดหน้าเพลงที่เปิดอยู่ใหม่หลังเปลี่ยนการตั้งค่า', nashvilleMigration: 'กรุณารันการอัปเดตฐานข้อมูล 013 เพื่อเปิดใช้การตั้งค่านี้',
                 users: 'ผู้ใช้', addUser: 'เพิ่มผู้ใช้', displayName: 'ชื่อที่แสดง', role: 'สิทธิ์', status: 'สถานะ', actions: 'การทำงาน', active: 'ใช้งาน', disabled: 'ปิดใช้งาน',
                 create: 'สร้างผู้ใช้', created: 'สร้างผู้ใช้แล้ว', disable: 'ปิดใช้งาน', enable: 'เปิดใช้งาน', reset2fa: 'รีเซ็ต 2FA', setPassword: 'ตั้งรหัสผ่าน', makeAdmin: 'ตั้งเป็นผู้ดูแล', makeEditor: 'ตั้งเป็นผู้แก้ไข',
                 promptPassword: 'รหัสผ่านใหม่สำหรับ', confirmReset: 'ปิดการยืนยันตัวตนสองขั้นตอนของ', never: 'ไม่เคย', lastLogin: 'เข้าสู่ระบบล่าสุด', you: '(คุณ)',
@@ -125,6 +127,7 @@
         const root = document.getElementById('root');
         let me = null;
         let csrf = '';
+        let songPrefs = {};
         let view = { step: 'login' };
 
         function signInDestination() {
@@ -183,7 +186,7 @@
         }
         async function refresh() {
             const result = await call('me');
-            me = result.user; csrf = result.csrf; WL.init(result); lang = WL.ui;
+            me = result.user; csrf = result.csrf; songPrefs = result.prefs || {}; WL.init(result); lang = WL.ui;
             if (me && pendingInvite()) {
                 location.replace(`team?invite=${encodeURIComponent(pendingInvite())}`);
                 return;
@@ -346,11 +349,30 @@
             })().catch((error) => card.append(h('p', { class: 'message error', text: error.message })));
             return card;
         }
+        function songDisplayCard() {
+            const box = h('p', { class: 'message', role: 'status' });
+            const toggle = h('input', { id: 'enableNashville', type: 'checkbox', checked: songPrefs.enable_nashville, disabled: !songPrefs.nashville_available });
+            toggle.addEventListener('change', async () => {
+                toggle.disabled = true;
+                try {
+                    await call('set_nashville', { enabled: toggle.checked });
+                    songPrefs.enable_nashville = toggle.checked;
+                    showMessage(box, t('saved'), 'ok');
+                } catch (error) {
+                    toggle.checked = !!songPrefs.enable_nashville;
+                    showMessage(box, error.message);
+                } finally { toggle.disabled = false; }
+            });
+            return h('div', { class: 'card stack' }, h('h2', { text: t('songDisplay') }),
+                h('label', { class: 'row', for: 'enableNashville' }, toggle, t('enableNashville')),
+                h('p', { class: 'muted', text: t('nashvilleHelp') }),
+                !songPrefs.nashville_available ? h('p', { class: 'muted', text: t('nashvilleMigration') }) : null, box);
+        }
         function renderAccount() {
             const header = h('div', { class: 'card row', style: 'justify-content:space-between' },
                 h('div', {}, h('div', { class: 'muted', text: t('signedInAs') }), h('strong', { text: me.display_name || me.username }), ' ', h('span', { class: 'badge', text: t(`role_${me.role}`) })),
                 h('button', { class: 'button', type: 'button', text: t('signOut'), onclick: async () => { await call('logout', {}); view = { step: 'login' }; await refresh(); render(); } }));
-            return h('div', {}, h('h1', { text: t('account') }), header, notificationsCard(), twofaCard(), passwordCard());
+            return h('div', {}, h('h1', { text: t('account') }), header, songDisplayCard(), notificationsCard(), twofaCard(), passwordCard());
         }
         function render() {
             applyStatic();

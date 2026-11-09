@@ -472,6 +472,8 @@ if ($seoNoindex) {
         let targetKey = 'C';
         let searchTimer;
         let chordsHidden = false;
+        let nashvilleEnabled = false;
+        let nashvilleMode = false;
         let textZoom = 100;
         let upcomingService;
         let upcomingError = '';
@@ -682,6 +684,20 @@ if ($seoNoindex) {
             if (slash) suffix = `${slash[1]}/${transposeNote(slash[2])}`;
             return transposeNote(match[1]) + suffix;
         }
+        function nashvilleNote(note) {
+            const pitch = pitchClasses[note];
+            if (pitch === undefined) return note;
+            // Nashville uses the relative major as its reference for minor keys.
+            const tonic = (pitchOf(targetKey) + (selectedSong.original_key.endsWith('m') ? 3 : 0)) % 12;
+            return ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'][(pitch - tonic + 12) % 12];
+        }
+        function displayChord(chord) {
+            const transposed = transposeChord(chord);
+            if (!nashvilleEnabled || !nashvilleMode) return transposed;
+            const match = transposed.match(/^([A-G][#b]?)(.*)$/);
+            if (!match) return transposed;
+            return nashvilleNote(match[1]) + match[2].replace(/\/([A-G][#b]?)$/, (_, note) => `/${nashvilleNote(note)}`);
+        }
         function shownKey() { return `${targetKey}${selectedSong.original_key.endsWith('m') ? 'm' : ''}`; }
         const libraryLabels = {
             en: { tools: 'History, usage and song tools', usage: 'Service usage',
@@ -773,7 +789,7 @@ if ($seoNoindex) {
                 if (showChords) {
                     const chord = document.createElement('span');
                     chord.className = 'chord';
-                    chord.textContent = segment.chord ? transposeChord(segment.chord) : '';
+                    chord.textContent = segment.chord ? displayChord(segment.chord) : '';
                     node.append(chord);
                 }
                 const text = document.createElement('span');
@@ -1036,6 +1052,26 @@ if ($seoNoindex) {
             if (<?= $embed ? 'true' : 'false' ?>) {
                 // Set list songs use the key chosen in the plan.
                 controls.replaceChildren(toggle);
+            }
+            if (nashvilleEnabled) {
+                const numberControl = document.createElement('label');
+                numberControl.className = 'chart-layout-control chord-switch';
+                const numberLabel = document.createElement('span');
+                numberLabel.textContent = 'Nashville Numbers';
+                const numberSwitch = document.createElement('input');
+                numberSwitch.type = 'checkbox';
+                numberSwitch.id = 'nashvilleSwitch';
+                numberSwitch.setAttribute('role', 'switch');
+                numberSwitch.checked = nashvilleMode;
+                numberSwitch.addEventListener('change', () => {
+                    nashvilleMode = numberSwitch.checked;
+                    try { sessionStorage.setItem(`wl_nashville_${auth.user.id}`, nashvilleMode ? '1' : '0'); }
+                    catch (error) { console.warn('Could not remember Nashville display mode', error); }
+                    renderSong();
+                    document.getElementById('nashvilleSwitch')?.focus({ preventScroll: true });
+                });
+                numberControl.append(numberLabel, numberSwitch);
+                controls.append(numberControl);
             }
             const columnControl = document.createElement('label');
             columnControl.className = 'chart-layout-control';
@@ -1357,6 +1393,12 @@ if ($seoNoindex) {
                 auth.user = result.user || null;
                 auth.csrf = result.csrf || '';
                 auth.captcha = result.captcha || null;
+                nashvilleEnabled = !!auth.user && result.prefs?.enable_nashville === true;
+                nashvilleMode = false;
+                if (nashvilleEnabled) {
+                    try { nashvilleMode = sessionStorage.getItem(`wl_nashville_${auth.user.id}`) === '1'; }
+                    catch (error) { console.warn('Could not read Nashville display mode', error); }
+                }
                 if (result.offline === true) {
                     document.documentElement.dataset.offline = 'true';
                     const notify = () => document.dispatchEvent(new CustomEvent('wl-offline-status', { detail: { offline: true, saved_at: result.saved_at } }));
@@ -1367,6 +1409,8 @@ if ($seoNoindex) {
                 lang = WL.ui;
             } catch (error) {
                 auth.user = null;
+                nashvilleEnabled = false;
+                nashvilleMode = false;
             }
         }
 

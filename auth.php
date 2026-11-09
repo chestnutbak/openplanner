@@ -9,6 +9,12 @@ require_once __DIR__ . '/lib/languages.php';
 
 const ISSUER = 'OpenPlanner';
 
+function nashvilleNumbersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'enable_nashville'")->fetchColumn() === 1;
+}
+
 function userRow(string $username): ?array
 {
     $statement = db()->prepare('SELECT * FROM users WHERE username = ?');
@@ -84,10 +90,12 @@ try {
         $prefs = null;
         if ($user) {
             try {
-                $q = db()->prepare('SELECT ui_lang, content_langs FROM users WHERE id = ?');
+                $nashvilleReady = nashvilleNumbersReady(db());
+                $nashvilleField = $nashvilleReady ? 'enable_nashville' : '0 AS enable_nashville';
+                $q = db()->prepare("SELECT ui_lang, content_langs, $nashvilleField FROM users WHERE id = ?");
                 $q->execute([$user['id']]);
                 $r = $q->fetch();
-                $prefs = ['ui_lang' => validUiLang((string) ($r['ui_lang'] ?? '')) ? $r['ui_lang'] : null, 'content_langs' => normalizeLangList((string) ($r['content_langs'] ?? ''))];
+                $prefs = ['ui_lang' => validUiLang((string) ($r['ui_lang'] ?? '')) ? $r['ui_lang'] : null, 'content_langs' => normalizeLangList((string) ($r['content_langs'] ?? '')), 'enable_nashville' => (bool) ($r['enable_nashville'] ?? false), 'nashville_available' => $nashvilleReady];
             } catch (Throwable) {
                 $prefs = null;
             }
@@ -158,6 +166,13 @@ try {
                 fail('invalid_code', 'That code is not valid.', 401);
             }
             respond(['step' => 'done', 'user' => completeLogin($row)]);
+
+        case 'set_nashville':
+            $user = requireUser();
+            if (!nashvilleNumbersReady(db())) fail('migration_required', 'Apply migration 013 to enable Nashville numbers.', 409);
+            if (!isset($input['enabled']) || !is_bool($input['enabled'])) fail('invalid', 'Choose whether to enable Nashville numbers.', 422);
+            db()->prepare('UPDATE users SET enable_nashville = ? WHERE id = ?')->execute([(int) $input['enabled'], $user['id']]);
+            respond(['ok' => true]);
 
         case 'save_prefs':
             $user = requireUser();
