@@ -696,7 +696,9 @@ if ($seoNoindex) {
             if (!nashvilleEnabled || !nashvilleMode) return transposed;
             const match = transposed.match(/^([A-G][#b]?)(.*)$/);
             if (!match) return transposed;
-            return nashvilleNote(match[1]) + match[2].replace(/\/([A-G][#b]?)$/, (_, note) => `/${nashvilleNote(note)}`);
+            const slash = match[2].match(/^(.*)\/([A-G][#b]?)$/);
+            const suffix = (slash ? slash[1] : match[2]).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
+            return nashvilleNote(match[1]) + suffix + (slash ? `/${nashvilleNote(slash[2])}` : '');
         }
         function shownKey() { return `${targetKey}${selectedSong.original_key.endsWith('m') ? 'm' : ''}`; }
         const libraryLabels = {
