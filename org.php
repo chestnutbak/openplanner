@@ -181,7 +181,7 @@ try {
             $assignmentVisibility = '';
             $assignmentArgs = $args;
             if (!orgLevelAtLeast($level, 'scheduler')) {
-                $assignmentVisibility = " AND (a.status <> 'pending' OR pe.user_id = ?)";
+                $assignmentVisibility = " AND (a.status = 'accepted' OR pe.user_id = ?)";
                 $assignmentArgs[] = $user['id'];
             }
             $assignments = $db->prepare(
