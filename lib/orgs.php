@@ -70,6 +70,12 @@ function positionLeaderRestrictionsReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'disallow_team_lead'")->fetchColumn() === 1;
 }
 
+function positionSkillLevelsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'person_positions' AND COLUMN_NAME = 'skill_level'")->fetchColumn() === 1;
+}
+
 function serviceAvailabilityReady(PDO $db): bool
 {
     static $ready;

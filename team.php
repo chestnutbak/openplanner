@@ -31,6 +31,7 @@
         .card { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
         .stack { display: grid; gap: 12px; }
         .field { display: grid; gap: 6px; }
+        .field[hidden] { display: none; }
         .field label { color: var(--link); font-size: 13px; font-weight: 600; }
         .field input, .field select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
         input:focus, select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgb(37 43 73 / 14%); outline: 0; }
@@ -142,6 +143,8 @@
     const auth = { user: null, csrf: '' };
     messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance recent and planned service workload, avoid repeating the last team position where possible, and share each position fairly. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Skills, availability, conflicts and monthly limits still apply.';
     messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ที่ผ่านมาและที่วางไว้ให้สมดุล สลับตำแหน่งจากครั้งก่อนเมื่อทำได้ และกระจายงานแต่ละตำแหน่งอย่างเป็นธรรม ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงทักษะ วันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
+    Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. Levels are for roster reference and do not change automatic scheduling.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
+    Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่งที่เลือก ระดับนี้ใช้เป็นข้อมูลอ้างอิงในรายชื่อ และไม่เปลี่ยนการจัดตารางอัตโนมัติ', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
@@ -579,13 +582,26 @@
             .flatMap((team) => teamPositions(team));
         const nodes = data.people.map((p) => {
             const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
-            const checks = sortedPositions.map((pos) => h('label', {}, h('input', { type: 'checkbox', value: pos.id, checked: p.position_ids.includes(pos.id) }), `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`));
+            const checks = sortedPositions.map((pos) => {
+                const label = `${data.teams.find((x) => x.id === pos.team_id)?.name || ''} – ${pos.name}`;
+                const selected = p.position_ids.includes(pos.id);
+                const level = h('select', { 'aria-label': `${label}: ${t('skillLevel')}`, disabled: !selected },
+                    [[1, 'skillBeginner'], [2, 'skillIntermediate'], [3, 'skillAdvanced']].map(([value, key]) => h('option', { value, text: t(key), selected: value === (p.position_levels?.[pos.id] ?? 2) })));
+                const levelField = field(t('skillLevel'), level);
+                levelField.hidden = !selected;
+                const checkbox = h('input', { type: 'checkbox', value: pos.id, checked: selected, onchange: () => { level.disabled = !checkbox.checked; levelField.hidden = !checkbox.checked; } });
+                return { id: pos.id, checkbox, level, node: h('div', { class: 'stack' }, h('label', { class: 'check' }, checkbox, label), data.position_skill_levels_ready ? levelField : null) };
+            });
             return h('details', { class: 'card', 'data-person-id': p.id }, h('summary', {}, h('span', { class: 'name', text: p.name })),
                 h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
-                    await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: checks.filter((c) => c.firstChild.checked).map((c) => +c.firstChild.value) });
+                    const selected = checks.filter((control) => control.checkbox.checked);
+                    await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: selected.map((control) => control.id),
+                        ...(data.position_skill_levels_ready ? { position_levels: Object.fromEntries(selected.map((control) => [control.id, +control.level.value])) } : {}) });
                     render();
-                }) }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email), h('div', { class: 'chips' }, checks),
+                }) }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email),
+                    h('p', { class: 'muted', text: t(data.position_skill_levels_ready ? 'skillHelp' : 'skillMigration') }),
+                    h('div', { class: 'stack' }, checks.map((control) => control.node)),
                     h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
                         atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
                         h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),

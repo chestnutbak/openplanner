@@ -1,0 +1,2 @@
+ALTER TABLE person_positions
+    ADD COLUMN skill_level TINYINT UNSIGNED NOT NULL DEFAULT 2;

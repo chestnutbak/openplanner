@@ -121,14 +121,18 @@ try {
             $people = $db->prepare('SELECT id, user_id, name, phone, email, notify_pref, active FROM people WHERE org_id = ? ORDER BY name');
             $people->execute([$orgId]);
             $people = $people->fetchAll();
-            $links = $db->prepare('SELECT pp.person_id, pp.position_id FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?');
+            $skillField = positionSkillLevelsReady($db) ? 'pp.skill_level' : '2 AS skill_level';
+            $links = $db->prepare("SELECT pp.person_id, pp.position_id, $skillField FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?");
             $links->execute([$orgId]);
             $byPerson = [];
+            $skillsByPerson = [];
             foreach ($links->fetchAll() as $l) {
                 $byPerson[(int) $l['person_id']][] = (int) $l['position_id'];
+                $skillsByPerson[(int) $l['person_id']][(int) $l['position_id']] = (int) $l['skill_level'];
             }
             foreach ($people as &$person) {
                 $person['position_ids'] = $byPerson[(int) $person['id']] ?? [];
+                $person['position_levels'] = (object) ($skillsByPerson[(int) $person['id']] ?? []);
                 if (!orgLevelAtLeast($level, 'scheduler')) {
                     $person['phone'] = $person['email'] = '';
                 }
@@ -148,7 +152,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -507,6 +511,24 @@ try {
 
         case 'person_save':
             requireOrg($db, $user, $orgId, 'admin');
+            if (array_key_exists('position_ids', $input)) {
+                if (!is_array($input['position_ids']) || !array_is_list($input['position_ids'])) fail('invalid', 'Choose a list of positions.');
+                foreach ($input['position_ids'] as $positionId) {
+                    if (!is_int($positionId) || $positionId < 1) fail('invalid', 'Choose valid positions.');
+                    positionInOrg($db, $positionId, $orgId);
+                }
+            }
+            if (array_key_exists('position_levels', $input)) {
+                if (!positionSkillLevelsReady($db)) fail('migration_required', 'Run migration 011_position_skill_levels first.', 409);
+                if (!isset($input['position_ids']) || !is_array($input['position_levels'])) fail('invalid', 'Provide selected positions and their skill levels.');
+                foreach ($input['position_levels'] as $positionId => $skillLevel) {
+                    if (!in_array((int) $positionId, $input['position_ids'], true)
+                        || (string) (int) $positionId !== (string) $positionId
+                        || !is_int($skillLevel) || !in_array($skillLevel, [1, 2, 3], true)) {
+                        fail('invalid', 'Choose Beginner, Intermediate or Advanced for a selected position.');
+                    }
+                }
+            }
             $name = cleanText($input['name'] ?? '', 120);
             if ($name === '') {
                 fail('invalid', 'Enter a name.');
@@ -523,11 +545,20 @@ try {
                 $personId = (int) $db->lastInsertId();
             }
             if (isset($input['position_ids']) && is_array($input['position_ids'])) {
+                $existingLevels = [];
+                if (positionSkillLevelsReady($db)) {
+                    $existing = $db->prepare('SELECT position_id, skill_level FROM person_positions WHERE person_id = ?');
+                    $existing->execute([$personId]);
+                    $existingLevels = $existing->fetchAll(PDO::FETCH_KEY_PAIR);
+                }
                 $db->prepare('DELETE FROM person_positions WHERE person_id = ?')->execute([$personId]);
-                $link = $db->prepare('INSERT IGNORE INTO person_positions (person_id, position_id) VALUES (?, ?)');
+                $link = $db->prepare(positionSkillLevelsReady($db)
+                    ? 'INSERT INTO person_positions (person_id, position_id, skill_level) VALUES (?, ?, ?)'
+                    : 'INSERT INTO person_positions (person_id, position_id) VALUES (?, ?)');
                 foreach (array_unique(array_map('intval', $input['position_ids'])) as $positionId) {
-                    positionInOrg($db, $positionId, $orgId);
-                    $link->execute([$personId, $positionId]);
+                    $values = [$personId, $positionId];
+                    if (positionSkillLevelsReady($db)) $values[] = $input['position_levels'][$positionId] ?? $existingLevels[$positionId] ?? 2;
+                    $link->execute($values);
                 }
             }
             $db->commit();
