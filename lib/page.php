@@ -613,7 +613,6 @@ if ($seoNoindex) {
         };
         const auth = { user: null, csrf: '' };
         let suggesting = false;
-        function canEdit() { return Boolean(auth.user) && ['admin', 'editor'].includes(auth.user.role); }
         function songTitle(song) { return song.display_title || song.title || ''; }
         function t(key, ...args) {
             const value = (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
@@ -1349,6 +1348,8 @@ if ($seoNoindex) {
                 ui.status.textContent = t('requestFailed');
             }
         }
+        function canEdit() { return document.documentElement.dataset.offline !== 'true' && Boolean(auth.user) && ['admin', 'editor'].includes(auth.user.role); }
+
         async function loadAuth() {
             try {
                 const response = await fetch('auth.php?action=me', { credentials: 'same-origin' });
@@ -1356,6 +1357,12 @@ if ($seoNoindex) {
                 auth.user = result.user || null;
                 auth.csrf = result.csrf || '';
                 auth.captcha = result.captcha || null;
+                if (result.offline === true) {
+                    document.documentElement.dataset.offline = 'true';
+                    const notify = () => document.dispatchEvent(new CustomEvent('wl-offline-status', { detail: { offline: true, saved_at: result.saved_at } }));
+                    if (window.WLPwa) notify();
+                    else window.addEventListener('load', notify, { once: true });
+                }
                 WL.init(result);
                 lang = WL.ui;
             } catch (error) {
@@ -1510,6 +1517,7 @@ if ($seoNoindex) {
         async function loadSongs(more = false) {
             if (!<?= $canAccessSongs ? 'true' : 'false' ?>) return;
             if (PAGE === 'home') {
+                if (!navigator.onLine || document.documentElement.dataset.offline === 'true') return;
                 try {
                     songs = (await api({}, `?recent=10&langs=${WL.content.join(",")}&ui=${lang}`)).songs;
                     listState.matched = 0;

@@ -24,6 +24,7 @@
             .then(async (response) => {
                 if (!response.ok) throw new Error(`Session check failed (HTTP ${response.status})`);
                 const result = await response.json();
+                if (result.offline === true) return;
                 if (result.signed_in === false) redirect();
                 else if (result.signed_in !== true) throw new Error('Invalid session check response.');
             })

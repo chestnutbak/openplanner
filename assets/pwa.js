@@ -7,7 +7,7 @@
     window.addEventListener('appinstalled', () => { deferredPrompt = null; document.dispatchEvent(new Event('wl-pwa')); });
 
     const supported = 'serviceWorker' in navigator;
-    const registration = supported ? navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(() => null) : Promise.resolve(null);
+    const registration = supported ? navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch((error) => { console.error('Service worker registration failed', error); return null; }) : Promise.resolve(null);
 
     // Firefox refuses to subscribe until the worker is active, so wait for it rather than just for registration.
     const ready = async () => { await registration; return supported ? navigator.serviceWorker.ready : null; };
@@ -65,6 +65,62 @@
         },
         test: (csrf) => fetch('push.php?action=test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: '{}' }).then((r) => r.json()),
     };
+
+    let preparingOffline = null;
+    async function prepareOffline() {
+        if (!supported || !standalone() || !navigator.onLine || preparingOffline) return preparingOffline;
+        preparingOffline = (async () => {
+            const reg = await registration;
+            if (!reg) throw new Error('Service worker unavailable');
+            await navigator.serviceWorker.ready;
+            const worker = navigator.serviceWorker.controller || reg.active;
+            if (!worker) throw new Error('Active service worker unavailable');
+            const channel = new MessageChannel();
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { channel.port1.close(); reject(new Error('Offline preparation timed out')); }, 30000);
+                channel.port1.onmessage = ({ data }) => {
+                    clearTimeout(timer);
+                    channel.port1.close();
+                    if (data.ok) resolve();
+                    else reject(new Error('Offline snapshot could not be saved'));
+                };
+                worker.postMessage({ type: 'offline-home', installed: true }, [channel.port2]);
+            });
+        })().catch((error) => {
+            console.error('Offline preparation unavailable', error);
+            document.dispatchEvent(new CustomEvent('wl-offline-status', { detail: { error: true } }));
+        }).finally(() => { preparingOffline = null; });
+        return preparingOffline;
+    }
+    function showOfflineState(data) {
+        let banner = document.getElementById('offlineStatus');
+        if (!banner) {
+            banner = document.createElement('p');
+            banner.id = 'offlineStatus';
+            banner.setAttribute('role', 'status');
+            banner.style.cssText = 'padding:12px;margin:12px;background:#fff3cd;color:#332701;border:1px solid #c9a227;border-radius:6px';
+            document.querySelector('main')?.prepend(banner);
+        }
+        const th = window.WL?.ui === 'th';
+        banner.textContent = data.error
+            ? (th ? 'ยังบันทึกข้อมูลออฟไลน์ไม่สำเร็จ โปรดเชื่อมต่อแล้วลองอีกครั้ง' : 'Offline data could not be saved. Stay connected and try again.')
+            : (th ? 'ออฟไลน์ — แสดงหน้าแรกและการนมัสการที่บันทึกไว้ ข้อมูลอาจเก่า ดูได้อย่างเดียว กรุณาเชื่อมต่อเพื่อใช้งานหน้าอื่น' : 'Offline — saved homepage and upcoming service. Information may be out of date. Read-only; reconnect to use other pages.');
+        if (!data.error) {
+            if (data.saved_at) banner.append(document.createTextNode(` (${new Date(data.saved_at).toLocaleString()})`));
+            document.documentElement.dataset.offline = 'true';
+            const style = document.createElement('style');
+            style.textContent = '[data-offline] #addSong,[data-offline] #adminLink,[data-offline] #songList,[data-offline] .section-head,[data-offline] #contentLangPicker {display:none!important}';
+            document.head.append(style);
+        }
+    }
+    document.addEventListener('wl-offline-status', (event) => showOfflineState(event.detail));
+    window.addEventListener('online', () => {
+        if (document.documentElement.dataset.offline) location.reload();
+        else void prepareOffline();
+    });
+    window.addEventListener('focus', prepareOffline);
+    navigator.serviceWorker?.addEventListener('controllerchange', prepareOffline);
+    void prepareOffline();
 
     function showInstallInvitation(invitation) {
         if (standalone() || document.getElementById('installInvitation')) return;

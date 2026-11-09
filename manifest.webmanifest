@@ -2,7 +2,7 @@
   "name": "OpenPlanner",
   "short_name": "OpenPlanner",
   "description": "Worship service plans, team scheduling and song library",
-  "start_url": "team?source=pwa",
+  "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

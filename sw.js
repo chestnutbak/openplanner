@@ -1,21 +1,127 @@
-const CACHE = 'wl-shell-v9';
+const CACHE = 'wl-shell-v10';
 const SONGS = 'wl-songs-v3';
-const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
+const PRIVATE = 'wl-offline-home-v1';
+const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
+const appClients = new Set();
+let privateQueue = Promise.resolve();
+const at = (path) => new URL(path, self.registration.scope).href;
+const privateTask = (task) => {
+    const result = privateQueue.then(task);
+    privateQueue = result.catch((error) => console.error('Offline snapshot operation failed', error));
+    return result;
+};
+async function clearPrivate() {
+    await caches.delete(PRIVATE);
+    await caches.delete(SONGS);
+}
+async function rememberAccount(data) {
+    const cache = await caches.open(PRIVATE);
+    const previous = await cache.match(at('auth.php?action=me'));
+    if (previous) {
+        const old = await previous.json();
+        if (old.user.id !== data.user.id || old.can_access_songs !== data.can_access_songs) await clearPrivate();
+    }
+    // Offline identity is display-only: never persist CSRF tokens, CAPTCHA or setup state.
+    const saved = { user: data.user, can_access_songs: data.can_access_songs, prefs: data.prefs, csrf: '', offline: true, saved_at: new Date().toISOString() };
+    await (await caches.open(PRIVATE)).put(at('auth.php?action=me'), Response.json(saved));
+}
+async function warmHome() {
+    const response = await fetch(at('auth.php?action=me'), { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error(`Account snapshot failed (${response.status})`);
+    const data = await response.json();
+    if (!data.user) { await clearPrivate(); return; }
+    await rememberAccount(data);
+    const home = await fetch(at('./'), { credentials: 'same-origin', cache: 'no-store' });
+    const upcoming = await fetch(at('services.php?action=upcoming'), { credentials: 'same-origin', cache: 'no-store' });
+    if (home.redirected || [401, 403].includes(home.status) || [401, 403].includes(upcoming.status)) { await clearPrivate(); return; }
+    if (!home.ok || !upcoming.ok) throw new Error('Upcoming service snapshot could not be refreshed');
+    const cache = await caches.open(PRIVATE);
+    await cache.put(at('./'), home);
+    await cache.put(at('services.php?action=upcoming'), upcoming);
+}
+self.addEventListener('message', (event) => {
+    if (event.data?.type !== 'offline-home') return;
+    const source = event.source;
+    if (!source || new URL(source.url).origin !== self.location.origin) return;
+    if (event.data.installed) appClients.add(source.id);
+    else appClients.delete(source.id);
+    event.waitUntil(privateTask(async () => {
+        if (event.data.installed) await warmHome();
+        event.ports[0]?.postMessage({ ok: true });
+    }).catch((error) => {
+        console.error('Offline preparation failed', error);
+        event.ports[0]?.postMessage({ ok: false });
+    }));
+});
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SONGS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SONGS && k !== PRIVATE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Pages and API calls always go to the network (they are per-user); only static assets and the offline page are cached.
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-    if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== location.origin) return;
+    const action = url.searchParams.get('action');
+    const auth = url.pathname.endsWith('/auth.php');
+    const installed = appClients.has(event.clientId) || (request.mode === 'navigate' && url.searchParams.get('source') === 'pwa');
+    if (installed && event.resultingClientId) appClients.add(event.resultingClientId);
+    if (request.method !== 'GET') {
+        if (auth && ['login', 'verify', 'logout', 'signup'].includes(action)) {
+            event.respondWith(privateTask(async () => { await clearPrivate(); return fetch(request); }));
+        }
+        return;
+    }
+    if (auth && ['me', 'session'].includes(action)) {
+        event.respondWith((async () => {
+            let response;
+            try { response = await fetch(request); }
+            catch (error) {
+                if (!installed) throw error;
+                await privateQueue;
+                const cached = await (await caches.open(PRIVATE)).match(at('auth.php?action=me'));
+                if (!cached) throw error;
+                return action === 'me' ? cached : Response.json({ signed_in: null, offline: true });
+            }
+            if (response.ok) {
+                const data = await response.clone().json();
+                await privateTask(async () => {
+                    if ((action === 'me' && !data.user) || data.signed_in === false) await clearPrivate();
+                    else if (action === 'me' && installed) await rememberAccount(data);
+                    else if (action === 'me') {
+                        const old = await (await caches.open(PRIVATE)).match(at('auth.php?action=me'));
+                        if (old) {
+                            const saved = await old.json();
+                            if (saved.user.id !== data.user.id || saved.can_access_songs !== data.can_access_songs) await clearPrivate();
+                        }
+                    }
+                });
+            } else if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
+            return response;
+        })());
+        return;
+    }
+    if (installed && url.pathname.endsWith('/services.php') && action === 'upcoming') {
+        event.respondWith((async () => {
+            let response;
+            try { response = await fetch(request); }
+            catch (error) {
+                await privateQueue;
+                const cached = await (await caches.open(PRIVATE)).match(at('services.php?action=upcoming'));
+                if (cached) return cached;
+                throw error;
+            }
+            if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
+            // Warm-up stores the matching account, HTML and service together.
+            return response;
+        })());
+        return;
+    }
     // Play mode (play=1) songs: answer from the cache at once and refresh it in the background, so they also open offline.
     if (url.searchParams.has('play') && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
         event.respondWith(caches.open(SONGS).then(async (cache) => {
@@ -27,7 +133,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
     if (request.mode === 'navigate') {
-        event.respondWith(fetch(request).catch(() => caches.match('offline.html')));
+        event.respondWith(fetch(request).catch(async () => {
+            if (installed) {
+                await privateQueue;
+                const home = await (await caches.open(PRIVATE)).match(at('./'));
+                if (home) {
+                    const headers = new Headers(home.headers);
+                    headers.set('X-OpenPlanner-Offline', '1');
+                    return new Response(await home.text(), { headers });
+                }
+            }
+            return caches.match('offline.html');
+        }));
         return;
     }
     if (url.pathname.includes('/assets/')) {
