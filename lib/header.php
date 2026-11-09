@@ -68,4 +68,5 @@ function renderFooter(bool $bar = true): void
         <?php
     }
     echo '<script src="assets/header.js" defer></script>' . "\n";
+    echo '<script src="assets/pwa.js" defer></script>' . "\n";
 }

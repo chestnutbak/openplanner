@@ -1,4 +1,4 @@
-const CACHE = 'wl-shell-v8';
+const CACHE = 'wl-shell-v9';
 const SONGS = 'wl-songs-v3';
 const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
 

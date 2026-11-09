@@ -221,6 +221,7 @@
                 try {
                     const result = await call('login', { username: data.get('username'), password: data.get('password'), website: data.get('website'), captcha: Captcha.token(captchaBox) });
                     if (result.step === 'totp') { view = { step: 'totp' }; return render(); }
+                    window.WLPwa?.afterSignIn();
                     location.replace(signInDestination());
                 } catch (error) {
                     // After repeated failures the server asks for a captcha; show it and let the person try again.
@@ -241,6 +242,7 @@
             const box = h('p', { class: 'message', role: 'alert' });
             const form = h('form', { class: 'stack', onsubmit: submitHandler(box, async (data) => {
                 await call('verify', { code: data.get('code') });
+                window.WLPwa?.afterSignIn();
                 location.replace(signInDestination());
             }) },
                 h('p', { class: 'muted', text: t('codeHelp') }),
@@ -329,8 +331,7 @@
                 const P = window.WLPwa;
                 if (P) {
                     if (P.standalone()) card.append(h('p', { class: 'muted', text: nt('installed') }));
-                    else if (P.canInstall()) card.append(h('p', { class: 'muted', text: nt('installHelp') }), h('button', { class: 'button', type: 'button', text: nt('installBtn'), onclick: guard(async () => { await P.install(); render(); }) }));
-                    else if (P.needsIosHint()) card.append(h('p', { class: 'muted', text: nt('iosHint') }));
+                    else card.append(h('p', { class: 'muted', text: nt('installHelp') }), h('button', { class: 'button', type: 'button', text: nt('installBtn'), onclick: guard(async () => { await P.requestInstall(); }) }));
                     if (!P.pushSupported()) { if (!P.needsIosHint()) card.append(h('p', { class: 'muted', text: nt('unsupported') })); }
                     else if (P.pushDenied()) card.append(h('p', { class: 'muted', text: nt('denied') }));
                     else if (await P.isSubscribed()) {

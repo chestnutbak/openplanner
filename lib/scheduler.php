@@ -57,10 +57,11 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
     };
 
     $skills = [];
-    $links = $db->prepare('SELECT pp.person_id, pp.position_id FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?');
+    $skillField = positionSkillLevelsReady($db) ? 'pp.skill_level' : '2 AS skill_level';
+    $links = $db->prepare("SELECT pp.person_id, pp.position_id, $skillField FROM person_positions pp JOIN people pe ON pe.id = pp.person_id WHERE pe.org_id = ?");
     $links->execute([$orgId]);
     foreach ($links->fetchAll() as $l) {
-        $skills[(int) $l['position_id']][(int) $l['person_id']] = true;
+        $skills[(int) $l['position_id']][(int) $l['person_id']] = (int) $l['skill_level'];
     }
 
     $blocks = [];
@@ -171,6 +172,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 foreach ($candidates as $candidate) {
                     $ranks[$candidate] = [
                         $load[$candidate],
+                        -$skills[$positionId][$candidate],
                         (int) isset($previousRoles[$candidate][$teamId][$positionId]),
                         $positionLoad[$candidate][$positionId] ?? 0,
                         hash('sha256', "$orgId:$sid:$positionId:$candidate"),

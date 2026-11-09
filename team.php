@@ -141,10 +141,10 @@
         },
     };
     const auth = { user: null, csrf: '' };
-    messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance recent and planned service workload, avoid repeating the last team position where possible, and share each position fairly. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Skills, availability, conflicts and monthly limits still apply.';
-    messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ที่ผ่านมาและที่วางไว้ให้สมดุล สลับตำแหน่งจากครั้งก่อนเมื่อทำได้ และกระจายงานแต่ละตำแหน่งอย่างเป็นธรรม ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงทักษะ วันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
-    Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. Levels are for roster reference and do not change automatic scheduling.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
-    Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่งที่เลือก ระดับนี้ใช้เป็นข้อมูลอ้างอิงในรายชื่อ และไม่เปลี่ยนการจัดตารางอัตโนมัติ', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
+    messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance service workloads first, then prefer higher skill levels, rotate positions and balance position usage. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Availability, conflicts and monthly limits still apply.';
+    messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
+    Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
+    Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
@@ -534,7 +534,8 @@
             const eligible = new Set(service.eligible_people_by_position?.[positionId] || []);
             const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
             who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
-                ...people.map((p) => h('option', { value: p.id, text: p.name })));
+                ...people.map((p) => h('option', { value: p.id, text: data.position_skill_levels_ready
+                    ? `${p.name} (${t({ 1: 'skillBeginner', 2: 'skillIntermediate', 3: 'skillAdvanced' }[p.position_levels?.[positionId] ?? 2])})` : p.name })));
             who.disabled = !people.length || !positionId;
         };
         pos?.addEventListener('change', fill); fill();
