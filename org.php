@@ -178,13 +178,19 @@ try {
             $services->execute($args);
             $services = $services->fetchAll();
             $leaderOrder = teamLeadersReady($db) ? '(po.id = COALESCE(t.leader_position_id, 0)) DESC, ' : '';
+            $assignmentVisibility = '';
+            $assignmentArgs = $args;
+            if (!orgLevelAtLeast($level, 'scheduler')) {
+                $assignmentVisibility = " AND (a.status <> 'pending' OR pe.user_id = ?)";
+                $assignmentArgs[] = $user['id'];
+            }
             $assignments = $db->prepare(
                 "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, a.decline_note, pe.name AS person, po.name AS position, t.name AS team
                    FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN people pe ON pe.id = a.person_id
                    JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
-                  WHERE s.org_id = ? AND $filter ORDER BY t.position_order, t.name, t.id, $leaderOrder po.name, po.id"
+                  WHERE s.org_id = ? AND $filter $assignmentVisibility ORDER BY t.position_order, t.name, t.id, $leaderOrder po.name, po.id"
             );
-            $assignments->execute($args);
+            $assignments->execute($assignmentArgs);
             $byService = [];
             foreach ($assignments->fetchAll() as $a) {
                 $byService[(int) $a['service_id']][] = $a;
