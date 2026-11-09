@@ -67,6 +67,9 @@
     };
 
     let preparingOffline = null;
+    const reportConnection = () => navigator.serviceWorker?.controller?.postMessage({
+        type: 'offline-connection', installed: standalone(), online: navigator.onLine,
+    });
     async function prepareOffline() {
         if (!supported || !standalone() || !navigator.onLine || preparingOffline) return preparingOffline;
         preparingOffline = (async () => {
@@ -84,7 +87,7 @@
                     if (data.ok) resolve();
                     else reject(new Error('Offline snapshot could not be saved'));
                 };
-                worker.postMessage({ type: 'offline-home', installed: true }, [channel.port2]);
+                worker.postMessage({ type: 'offline-home', installed: true, online: navigator.onLine }, [channel.port2]);
             });
         })().catch((error) => {
             console.error('Offline preparation unavailable', error);
@@ -115,11 +118,14 @@
     }
     document.addEventListener('wl-offline-status', (event) => showOfflineState(event.detail));
     window.addEventListener('online', () => {
+        reportConnection();
         if (document.documentElement.dataset.offline) location.reload();
         else void prepareOffline();
     });
     window.addEventListener('focus', prepareOffline);
-    navigator.serviceWorker?.addEventListener('controllerchange', prepareOffline);
+    window.addEventListener('offline', reportConnection);
+    navigator.serviceWorker?.addEventListener('controllerchange', () => { reportConnection(); void prepareOffline(); });
+    reportConnection();
     void prepareOffline();
 
     function showInstallInvitation(invitation) {

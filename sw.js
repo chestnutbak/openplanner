@@ -3,6 +3,7 @@ const SONGS = 'wl-songs-v3';
 const PRIVATE = 'wl-offline-home-v1';
 const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
 const appClients = new Set();
+const offlineClients = new Set();
 let privateQueue = Promise.resolve();
 const at = (path) => new URL(path, self.registration.scope).href;
 const privateTask = (task) => {
@@ -40,11 +41,14 @@ async function warmHome() {
     await cache.put(at('services.php?action=upcoming'), upcoming);
 }
 self.addEventListener('message', (event) => {
-    if (event.data?.type !== 'offline-home') return;
+    if (!['offline-home', 'offline-connection'].includes(event.data?.type)) return;
     const source = event.source;
     if (!source || new URL(source.url).origin !== self.location.origin) return;
     if (event.data.installed) appClients.add(source.id);
     else appClients.delete(source.id);
+    if (event.data.online === false) offlineClients.add(source.id);
+    else offlineClients.delete(source.id);
+    if (event.data.type === 'offline-connection') return;
     event.waitUntil(privateTask(async () => {
         if (event.data.installed) await warmHome();
         event.ports[0]?.postMessage({ ok: true });
@@ -71,16 +75,21 @@ self.addEventListener('fetch', (event) => {
     const auth = url.pathname.endsWith('/auth.php');
     const installed = appClients.has(event.clientId) || (request.mode === 'navigate' && url.searchParams.get('source') === 'pwa');
     if (installed && event.resultingClientId) appClients.add(event.resultingClientId);
+    const offline = !self.navigator.onLine || offlineClients.has(event.clientId);
+    if (offline && event.resultingClientId) offlineClients.add(event.resultingClientId);
+    const network = (input, options = {}) => offline
+        ? Promise.reject(new TypeError('Device is offline'))
+        : fetch(input, { ...options, signal: AbortSignal.timeout(10000) });
     if (request.method !== 'GET') {
         if (auth && ['login', 'verify', 'logout', 'signup'].includes(action)) {
-            event.respondWith(privateTask(async () => { await clearPrivate(); return fetch(request); }));
+            event.respondWith(privateTask(async () => { await clearPrivate(); return network(request); }));
         }
         return;
     }
     if (auth && ['me', 'session'].includes(action)) {
         event.respondWith((async () => {
             let response;
-            try { response = await fetch(request); }
+            try { response = await network(request); }
             catch (error) {
                 if (!installed) throw error;
                 await privateQueue;
@@ -109,7 +118,7 @@ self.addEventListener('fetch', (event) => {
     if (installed && url.pathname.endsWith('/services.php') && action === 'upcoming') {
         event.respondWith((async () => {
             let response;
-            try { response = await fetch(request); }
+            try { response = await network(request); }
             catch (error) {
                 await privateQueue;
                 const cached = await (await caches.open(PRIVATE)).match(at('services.php?action=upcoming'));
@@ -126,14 +135,14 @@ self.addEventListener('fetch', (event) => {
     if (url.searchParams.has('play') && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
         event.respondWith(caches.open(SONGS).then(async (cache) => {
             const cached = await cache.match(request);
-            const refresh = fetch(request).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
+            const refresh = network(request).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
             if (cached) { refresh.catch(() => {}); return cached; }
             return refresh;
         }));
         return;
     }
     if (request.mode === 'navigate') {
-        event.respondWith(fetch(request).catch(async () => {
+        event.respondWith(network(request).catch(async () => {
             if (installed) {
                 await privateQueue;
                 const home = await (await caches.open(PRIVATE)).match(at('./'));
@@ -150,8 +159,8 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.includes('/assets/')) {
         event.respondWith(caches.open(CACHE).then(async (cache) => {
             // Network first so edits show up immediately; the cache is only the offline fallback.
-            const network = fetch(request, { cache: 'no-cache' }).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
-            return network.catch(() => cache.match(request));
+            const response = network(request, { cache: 'no-cache' }).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
+            return response.catch(() => cache.match(request));
         }));
     }
 });
