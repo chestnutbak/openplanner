@@ -1131,8 +1131,7 @@ if ($seoNoindex) {
                 row.append(name, body);
                 aside.append(row);
             };
-            const number = song.id;
-            add(t('songNumber'), String(number).padStart(5, '0'));
+            add(t('songNumber'), song.display_number);
             add(t('releaseDate'), formatMonthYear(song.release_date));
             add(t('originalKey'), song.original_key);
             add(t('artist'), song.artist, true);
@@ -1286,7 +1285,7 @@ if ($seoNoindex) {
             let ctx = pages[0].getContext('2d');
             const text = (value, x, baseline, font, color) => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(value, x, baseline); };
             text(songTitle(song), M, M + 44, `700 52px ${sans}`, '#252B49');
-            text([song.artist, song.original_key ? `Key: ${song.original_key}` : '', `#${String(song.id).padStart(5, '0')}`].filter(Boolean).join('   •   '), M, M + 64 + 24, `400 28px ${sans}`, '#555');
+            text([song.artist, song.original_key ? `Key: ${song.original_key}` : '', `#${song.display_number}`].filter(Boolean).join('   •   '), M, M + 64 + 24, `400 28px ${sans}`, '#555');
             for (const { page, col, y, item } of placed) {
                 ctx = pages[page].getContext('2d');
                 const left = M + col * (colWidth + GAP);
