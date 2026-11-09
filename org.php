@@ -115,7 +115,8 @@ try {
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
-            $positions = $db->prepare('SELECT p.id, p.team_id, p.name, p.slots, p.priority FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name');
+            $leaderRestriction = positionLeaderRestrictionsReady($db) ? 'p.disallow_team_lead' : '0 AS disallow_team_lead';
+            $positions = $db->prepare("SELECT p.id, p.team_id, p.name, p.slots, p.priority, $leaderRestriction FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name");
             $positions->execute([$orgId]);
             $people = $db->prepare('SELECT id, user_id, name, phone, email, notify_pref, active FROM people WHERE org_id = ? ORDER BY name');
             $people->execute([$orgId]);
@@ -147,7 +148,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -197,6 +198,8 @@ try {
                 $byService[(int) $a['service_id']][] = $a;
             }
             $eligible = orgLevelAtLeast($level, 'scheduler') ? eligibleServicePeople($db, $orgId, $services) : [];
+            $schedulingPositions = orgLevelAtLeast($level, 'scheduler') ? array_column(schedulingPositions($db, $orgId), null, 'id') : [];
+            $schedulingAssignments = orgLevelAtLeast($level, 'scheduler') ? schedulingAssignments($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
             $songsByService = [];
             $canViewSongs = canAccessSongs($db, $user, $orgId);
@@ -215,6 +218,20 @@ try {
             }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                if (orgLevelAtLeast($level, 'scheduler')) {
+                    foreach ($service['assignments'] as &$assignment) {
+                        $assignment['leader_conflict'] = false;
+                        if ($assignment['status'] === 'declined') continue;
+                        foreach ($schedulingAssignments as $other) {
+                            if ((int) $other['person_id'] === (int) $assignment['person_id'] && $other['status'] !== 'declined'
+                                && leaderPositionConflict($service, $schedulingPositions[(int) $assignment['position_id']], $other)) {
+                                $assignment['leader_conflict'] = true;
+                                break;
+                            }
+                        }
+                    }
+                    unset($assignment);
+                }
                 if ($canViewSongs) $service['songs'] = $songsByService[(int) $service['id']] ?? [];
                 if (orgLevelAtLeast($level, 'scheduler')) $service['eligible_people_by_position'] = (object) $eligible[(int) $service['id']];
                 if (orgLevelAtLeast($level, 'scheduler')) $service['unavailable_person_ids'] = array_keys($unavailable[(int) $service['id']] ?? []);
@@ -432,6 +449,22 @@ try {
             $db->prepare('UPDATE positions SET slots = ? WHERE id = ?')->execute([max(0, min(20, intParam($input, 'slots'))), intParam($input, 'id')]);
             respond(['ok' => true]);
 
+        case 'position_leader_restriction':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!positionLeaderRestrictionsReady($db)) fail('migration_required', 'Run migration 010_position_leader_restrictions first.', 409);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether this position can also lead.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            $position = positionInOrg($db, intParam($input, 'id'), $orgId);
+            $team = orgRow($db, 'teams', (int) $position['team_id'], $orgId);
+            if ((int) $position['id'] === (int) ($team['leader_position_id'] ?? 0)) {
+                $db->rollBack();
+                fail('invalid', 'The team leader position cannot be restricted.');
+            }
+            $db->prepare('UPDATE positions SET disallow_team_lead = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $position['id']]);
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
             $month = $input['month'] ?? null;
@@ -588,6 +621,10 @@ try {
                     if ((int) $assignment['service_id'] !== (int) $service['id']) continue;
                     $db->rollBack();
                     fail('declined', 'This person declined this service. Remove the declined assignment before scheduling them again.', 409);
+                }
+                if (leaderPositionConflict($service, $position, $assignment)) {
+                    $db->rollBack();
+                    fail('leader_position_conflict', 'This position cannot be combined with team leader at the same service.', 409);
                 }
                 if (assignmentConflicts($service, $position, $assignment) && empty($input['force_conflict'])) {
                     $db->rollBack();

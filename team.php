@@ -198,6 +198,8 @@
     Object.assign(messages.en, { scheduleConflict: 'This person is already scheduled in a position at this service time. Assign another position anyway?', noAvailablePeople: 'None available', schedulingHelp: 'Choose active people who hold this position, are available, and are not already scheduled at this service time. Services without a time reserve the whole date.' });
     Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
     Object.assign(messages.en, { leaderDoubleBooking: 'Allow team leader to serve in another position in this team', leaderHelp: 'Allows the leader position plus one other position in the same team and service. Other time conflicts and unavailable dates still apply.', leaderMigration: 'Run migration 003_team_leaders in Admin → System to enable default team leaders and leader scheduling settings.', teamLeader: 'Team leader' });
+    Object.assign(messages.en, { noTeamLead: 'Cannot also be team leader', noTeamLeadHelp: 'Checked positions cannot be combined with team leader at the same service, even when leader double booking is enabled. Existing assignments are kept and flagged in Master planner.', leaderPositionConflict: 'Position cannot also be team leader', leaderRestrictionMigration: 'Run migration 010_position_leader_restrictions in Admin → System to enable per-position leader restrictions.' });
+    Object.assign(messages.th, { noTeamLead: 'ไม่สามารถเป็นหัวหน้าทีมพร้อมกัน', noTeamLeadHelp: 'ตำแหน่งที่เลือกไม่สามารถเป็นหัวหน้าทีมในการนมัสการเดียวกันได้ แม้เปิดให้หัวหน้าทีมรับใช้อีกตำแหน่ง งานที่จัดไว้แล้วจะยังคงอยู่และแสดงคำเตือนในตารางหลัก', leaderPositionConflict: 'ตำแหน่งนี้ไม่สามารถเป็นหัวหน้าทีมพร้อมกัน', leaderRestrictionMigration: 'รัน migration 010_position_leader_restrictions ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ข้อจำกัดหัวหน้าทีมรายตำแหน่ง' });
     Object.assign(messages.th, { leaderDoubleBooking: 'อนุญาตให้หัวหน้าทีมรับใช้อีกตำแหน่งในทีมนี้', leaderHelp: 'อนุญาตตำแหน่งหัวหน้าทีมพร้อมอีกหนึ่งตำแหน่งในทีมและการนมัสการเดียวกัน ยังตรวจสอบเวลาที่ซ้ำกันและวันที่ไม่ว่าง', leaderMigration: 'รัน migration 003_team_leaders ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ตำแหน่งหัวหน้าทีมเริ่มต้นและการตั้งค่าตาราง', teamLeader: 'หัวหน้าทีม' });
     Object.assign(messages.en, { serviceAvailability: 'Availability by service', available: 'Available', unavailable: 'Unavailable', serviceAvailabilityHelp: 'Selections save automatically. Available does not override an unavailable date range. Existing assignments stay in place; contact your planner if you cannot serve.', serviceAvailabilityMigration: 'Run migration 005_service_availability in Admin → System to select availability per service.', dateUnavailable: 'Unavailable date range applies.', blocked: 'This person is unavailable for this service or date. Assign anyway?' });
     Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
@@ -435,6 +437,7 @@
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
+                    assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
@@ -616,11 +619,20 @@
                         finally { toggle.disabled = false; }
                     }) }), t('leaderDoubleBooking')), h('p', { class: 'muted', text: t('leaderHelp') })) : null,
                 h('p', { class: 'muted', text: t('priorityHelp') }),
+                data.position_leader_restrictions_ready && team.leader_position_id ? h('p', { class: 'muted', text: t('noTeamLeadHelp') }) : null,
                 h('div', { class: 'team-positions-scroll', tabindex: '0', role: 'region', 'aria-label': `${team.name}: ${t('positions')}` },
                     h('table', { class: 'team-positions' },
                         h('colgroup', {}, h('col'), h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
-                        h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row', text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                        h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row' },
+                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                    data.position_leader_restrictions_ready && team.leader_position_id && p.id !== team.leader_position_id
+                        ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!p.disallow_team_lead, 'aria-label': `${p.name}: ${t('noTeamLead')}`, onchange: act(async (event) => {
+                            const toggle = event.currentTarget; toggle.disabled = true;
+                            try { await post('position_leader_restriction', { id: p.id, enabled: toggle.checked }); p.disallow_team_lead = toggle.checked ? 1 : 0; }
+                            catch (error) { toggle.checked = !!p.disallow_team_lead; throw error; }
+                            finally { toggle.disabled = false; }
+                        }) }), t('noTeamLead')) : null),
                     h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
                         const select = e.target;
                         select.disabled = true;
@@ -647,6 +659,7 @@
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready })));
         return h('div', {}, !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
+            !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
             !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null, nodes);
     }
 

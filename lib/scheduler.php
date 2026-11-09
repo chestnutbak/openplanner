@@ -143,7 +143,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 $pid = $candidates[0];
                 $load[$pid]++;
                 $last[$pid] = $date ?? ($last[$pid] ?? '');
-                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id']];
+                $busy[$pid][] = ['service_id' => $sid, 'service_date' => $date, 'service_time' => $service['service_time'], 'position_id' => $positionId, 'team_id' => $position['team_id'], 'disallow_team_lead' => $position['disallow_team_lead'] ?? 0];
                 if ($date) {
                     $month = substr($date, 0, 7);
                     $monthly[$pid][$month][$sid] = true;

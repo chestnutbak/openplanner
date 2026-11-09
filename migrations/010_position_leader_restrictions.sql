@@ -1,0 +1,2 @@
+ALTER TABLE positions
+    ADD COLUMN disallow_team_lead TINYINT UNSIGNED NOT NULL DEFAULT 0;
