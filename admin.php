@@ -74,6 +74,8 @@
                 loading: 'กำลังโหลด…', network: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', failed: 'คำขอล้มเหลว',
             },
         };
+        Object.assign(messages.en, { lvl_viewer: 'Viewer (read-only)' });
+        Object.assign(messages.th, { lvl_viewer: 'ผู้ชม (ดูอย่างเดียว)' });
         let lang = WL.ui;
         let me = null;
         let csrf = '';

@@ -4,7 +4,13 @@ declare(strict_types=1);
 // Organization (tenant) access. Every query for teams, people and schedules must be scoped by an org id
 // that has been through requireOrg(), which checks the signed-in user's level in that organization.
 
-const ORG_LEVELS = ['member' => 1, 'scheduler' => 2, 'admin' => 3, 'owner' => 4];
+const ORG_LEVELS = ['viewer' => 0, 'member' => 1, 'scheduler' => 2, 'admin' => 3, 'owner' => 4];
+
+function organizationViewersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= str_contains((string) $db->query("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'org_members_level_chk'")->fetchColumn(), 'viewer');
+}
 
 function plannerTeamsReady(PDO $db): bool
 {
@@ -223,7 +229,7 @@ function createOrganization(PDO $db, string $name, int $creatorId, array $owner)
 
 function orgLevelAtLeast(string $have, string $need): bool
 {
-    return (ORG_LEVELS[$have] ?? 0) >= (ORG_LEVELS[$need] ?? 99);
+    return (ORG_LEVELS[$have] ?? -1) >= (ORG_LEVELS[$need] ?? 99);
 }
 
 // Organizations the user belongs to, with their level.
@@ -235,7 +241,7 @@ function userOrgs(PDO $db, int $userId): array
 }
 
 // Returns the user's level in the organization or stops with 403. Site admins are not automatically members: tenants stay separate.
-function requireOrg(PDO $db, array $user, int $orgId, string $minLevel = 'member'): string
+function requireOrg(PDO $db, array $user, int $orgId, string $minLevel = 'viewer'): string
 {
     $statement = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
     $statement->execute([$orgId, $user['id']]);

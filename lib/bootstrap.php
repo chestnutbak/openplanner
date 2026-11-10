@@ -89,7 +89,7 @@ function canAccessSongs(PDO $db, array $user, ?int $orgId = null): bool
          JOIN person_positions pp ON pp.person_id = p.id
          JOIN positions po ON po.id = pp.position_id
          JOIN teams t ON t.id = po.team_id AND t.org_id = m.org_id
-         WHERE m.user_id = ? AND t.song_access = 1 $scope"
+         WHERE m.user_id = ? AND m.level <> 'viewer' AND t.song_access = 1 $scope"
     );
     $statement->execute($args);
     return (int) $statement->fetchColumn() > 0;
@@ -98,6 +98,22 @@ function canAccessSongs(PDO $db, array $user, ?int $orgId = null): bool
 function requireSongAccess(array $user, ?int $orgId = null): void
 {
     if (!canAccessSongs(db(), $user, $orgId)) fail('forbidden', 'Song access is limited to song-enabled teams.', 403);
+}
+
+function canAccessPlans(PDO $db, array $user, ?int $orgId = null): bool
+{
+    if (canAccessSongs($db, $user, $orgId)) return true;
+    $statement = $db->prepare("SELECT COUNT(*) FROM org_members WHERE user_id = ? AND level = 'viewer'" . ($orgId === null ? '' : ' AND org_id = ?'));
+    $statement->execute($orgId === null ? [$user['id']] : [$user['id'], $orgId]);
+    return (int) $statement->fetchColumn() > 0;
+}
+
+function canAccessSong(PDO $db, array $user, int $songId): bool
+{
+    if (canAccessSongs($db, $user)) return true;
+    $statement = $db->prepare("SELECT COUNT(*) FROM service_songs ss JOIN services s ON s.id = ss.service_id JOIN org_members m ON m.org_id = s.org_id WHERE ss.song_id = ? AND m.user_id = ? AND m.level = 'viewer'");
+    $statement->execute([$songId, $user['id']]);
+    return (int) $statement->fetchColumn() > 0;
 }
 
 function requirePageSongAccess(?int $orgId = null): void

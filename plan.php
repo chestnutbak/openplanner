@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/lib/bootstrap.php'; requirePageSongAccess(); require_once __DIR__ . '/lib/header.php'; ?>
+<?php require_once __DIR__ . '/lib/bootstrap.php'; $planUser = requirePageUser(); if (!canAccessPlans(db(), $planUser)) { header('Location: team', true, 302); exit; } require_once __DIR__ . '/lib/header.php'; ?>
 <!doctype html>
 <html lang="th">
 <head>
@@ -191,7 +191,7 @@
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
         // Drop the cached songs so edits made after the service show up the next time Play mode opens.
-        if (window.caches) caches.delete('wl-songs-v5').catch(() => {});
+        if (window.caches) caches.delete('wl-songs-v6').catch(() => {});
         playKeys = playVisible = null;
         history.replaceState(null, '', planUrl(service.id));
         showEditor(service);

@@ -59,8 +59,13 @@ function respondCached(array $data, int $maxAge): never
 
 try {
     $db = db();
-    requireSongAccess(requireUser());
+    $user = requireUser();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method === 'GET' && isset($_GET['id'])) {
+        if (!canAccessSong($db, $user, (int) $_GET['id'])) fail('forbidden', 'Song access is limited to song-enabled teams or songs in your organization plans.', 403);
+    } else {
+        requireSongAccess($user);
+    }
     $wantedLangs = normalizeLangList($_GET['langs'] ?? ($_GET['lang'] ?? ''));
     $uiLang = validLang((string) ($_GET['ui'] ?? '')) ? (string) $_GET['ui'] : '';
 

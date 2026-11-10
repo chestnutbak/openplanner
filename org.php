@@ -153,7 +153,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'can_view_songs' => canAccessSongs($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -207,7 +207,7 @@ try {
             $schedulingAssignments = orgLevelAtLeast($level, 'scheduler') ? schedulingAssignments($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
             $songsByService = [];
-            $canViewSongs = canAccessSongs($db, $user, $orgId);
+            $canViewSongs = canAccessPlans($db, $user, $orgId);
             if ($canViewSongs) {
                 $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.song_number, g.source_song_id, g.title, g.artist, g.original_key
                     FROM service_songs ss JOIN services s ON s.id = ss.service_id JOIN songs g ON g.id = ss.song_id
@@ -363,7 +363,7 @@ try {
                 fail('invite_roster', 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.', 409);
             }
             $db->prepare('UPDATE people SET user_id = ? WHERE id = ? AND org_id = ? AND user_id IS NULL')->execute([$user['id'], $invite['person_id'], $invite['org_id']]);
-        } elseif (!$existingPerson) {
+        } elseif (!$existingPerson && $invite['level'] !== 'viewer') {
             $db->prepare('INSERT INTO people (org_id, user_id, name) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $user['display_name'] ?: $user['username']]);
         }
         $membership = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
@@ -378,6 +378,7 @@ try {
 
     $orgId = intParam($input, 'org');
     $level = requireOrg($db, $user, $orgId);
+    if ($level === 'viewer') fail('forbidden', 'Viewers have read-only access to this organization.', 403);
     // Only these actions support member self-service; target-person access is checked separately.
     $selfServiceActions = ['respond', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
     if (!in_array($action, $selfServiceActions, true)) {
@@ -612,6 +613,7 @@ try {
             requireOrg($db, $user, $orgId, 'admin');
             $target = intParam($input, 'user_id');
             $newLevel = (string) ($input['level'] ?? '');
+            if ($newLevel === 'viewer' && !organizationViewersReady($db)) fail('migration_required', 'Run migration 014_organization_viewers first.', 409);
             $current = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
             $current->execute([$orgId, $target]);
             $currentLevel = $current->fetchColumn();
@@ -658,6 +660,7 @@ try {
         case 'invite_create':
             requireOrg($db, $user, $orgId, 'admin');
             $inviteLevel = (string) ($input['level'] ?? 'member');
+            if ($inviteLevel === 'viewer' && !organizationViewersReady($db)) fail('migration_required', 'Run migration 014_organization_viewers first.', 409);
             if ($inviteLevel === 'scheduler') fail('invalid', 'Invite as a member first, then assign the planner role and teams after joining.');
             if (!isset(ORG_LEVELS[$inviteLevel]) || ($inviteLevel === 'owner' && $level !== 'owner')) {
                 fail('invalid', 'Unknown level.');

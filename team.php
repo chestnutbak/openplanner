@@ -146,6 +146,8 @@
     Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
     Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
     Object.assign(messages.en, { accountLinked: 'Account linked', inviteInvalid: 'This invitation is invalid, expired or already used. Ask an organization admin for a new link.', invitePerson: 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', inviteLinked: 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', inviteRoster: 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.' });
+    Object.assign(messages.en, { viewer: 'Viewer (read-only)', viewerHelp: 'Viewers can read services, song plans and Play, including songs used in this organization’s plans. They cannot edit, schedule, respond or change availability. General Viewer invitations do not add a roster person.', viewerMigration: 'Run migration 014_organization_viewers in Admin → System to enable the Viewer role.' });
+    Object.assign(messages.th, { viewer: 'ผู้ชม (ดูอย่างเดียว)', viewerHelp: 'ผู้ชมดูการนมัสการ แผนเพลง และโหมดเล่น รวมถึงเพลงในแผนขององค์กรนี้ได้ แต่แก้ไข จัดตาราง ตอบรับ หรือเปลี่ยนวันว่างไม่ได้ คำเชิญผู้ชมทั่วไปไม่เพิ่มบุคคลในรายชื่อ', viewerMigration: 'รัน migration 014_organization_viewers ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้สิทธิ์ผู้ชม' });
     Object.assign(messages.th, { accountLinked: 'เชื่อมบัญชีแล้ว', inviteInvalid: 'คำเชิญนี้ไม่ถูกต้อง หมดอายุ หรือใช้แล้ว กรุณาขอลิงก์ใหม่จากผู้ดูแลองค์กร', invitePerson: 'ไม่พบบุคคลในคำเชิญนี้แล้ว กรุณาขอคำเชิญใหม่จากผู้ดูแลองค์กร', inviteLinked: 'บุคคลนี้เชื่อมกับบัญชีอื่นแล้ว กรุณาเข้าสู่ระบบด้วยบัญชีที่ถูกต้องหรือติดต่อผู้ดูแลองค์กร', inviteRoster: 'บัญชีของคุณเชื่อมกับบุคคลอื่นในองค์กรนี้แล้ว กรุณาให้ผู้ดูแลองค์กรตรวจสอบรายชื่อก่อนรับคำเชิญ' });
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
@@ -179,7 +181,7 @@
     }
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
     const post = (action, body = {}) => call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
-    const atLeast = (need) => ['member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['member', 'scheduler', 'admin', 'owner'].indexOf(need);
+    const atLeast = (need) => ['viewer', 'member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'scheduler', 'admin', 'owner'].indexOf(need);
     const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
     function teamPositions(team, byPriority = false) {
         return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
@@ -268,11 +270,11 @@
         if (['#services', '#planner'].includes(location.hash) && !landed) { tab = location.hash === '#planner' ? 'planner' : 'services'; landed = true; }
         const hm = location.hash.match(/^#service-(\d+|new)$/);
         if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
-        const list = [['my', t('my')], ['services', t('services')]];
+        const list = [...(data.level === 'viewer' ? [] : [['my', t('my')]]), ['services', t('services')]];
         if (atLeast('scheduler')) list.push(['planner', t('masterPlanner')]);
         if (atLeast('admin')) list.push(['people', t('people')]);
         if (atLeast('admin')) list.push(['teams', t('teams')], ['members', t('members')]);
-        if (!list.some(([k]) => k === tab)) tab = 'my', editId = null, landed = false;
+        if (!list.some(([k]) => k === tab)) tab = list[0][0], editId = null, landed = false;
         // Keep the tab bar in place between renders and only update it when the set of tabs or their labels change.
         const signature = list.map(([k, l]) => k + l).join('|');
         if (tabs.dataset.sig !== signature) {
@@ -692,7 +694,7 @@
     }
 
     async function viewMembers() {
-        const levels = ['member', 'scheduler', 'admin', 'owner'];
+        const levels = [...(data.viewers_ready ? ['viewer'] : []), 'member', 'scheduler', 'admin', 'owner'];
         const nodes = data.members.map((m) => {
             const editable = m.level !== 'owner' || data.level === 'owner';
             const checks = data.teams.map((team) => h('label', {}, h('input', { type: 'checkbox', value: team.id, checked: m.team_ids.includes(team.id), disabled: !data.planner_teams_ready }), team.name));
@@ -711,8 +713,9 @@
                 finally { save.disabled = !editable; }
             } }, h('div', { class: 'row' }, h('span', { class: 'grow name', text: m.display_name || m.username }), role, save), scope, errorBox);
         });
-        const level = h('select', {}, levels.filter((l) => l !== 'scheduler' && (l !== 'owner' || data.level === 'owner')).map((l) => h('option', { value: l, text: t(l) })));
+        const level = h('select', {}, levels.filter((l) => l !== 'scheduler' && (l !== 'owner' || data.level === 'owner')).map((l) => h('option', { value: l, text: t(l), selected: l === 'member' })));
         return h('div', {}, h('div', { class: 'card' }, nodes),
+            h('p', { class: 'muted', text: t(data.viewers_ready ? 'viewerHelp' : 'viewerMigration') }),
             h('p', { class: 'muted', text: t('plannerTeamsHelp') }),
             !data.planner_teams_ready ? h('p', { class: 'message error', text: t('plannerTeamsMigration') }) : null,
             h('p', { class: 'muted', text: t('plannerInviteHelp') }),

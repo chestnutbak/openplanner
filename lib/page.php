@@ -9,7 +9,8 @@ $pageUser = requirePageUser();
 $canAccessSongs = canAccessSongs(db(), $pageUser);
 
 $page = $page ?? 'home';
-if ($page !== 'home' && !$canAccessSongs) { header('Location: team', true, 302); exit; }
+if ($page !== 'home' && !$canAccessSongs
+    && !($page === 'song' && canAccessSong(db(), $pageUser, (int) ($_GET['id'] ?? 0)))) { header('Location: team', true, 302); exit; }
 if (!in_array($page, ['home', 'songs', 'song'], true)) {
     $page = 'home';
 }
