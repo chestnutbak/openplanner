@@ -265,6 +265,9 @@
                 h('p', { class: 'muted', text: t(src ? 'playerHelp' : 'playerUnavailable') }),
                 h('a', { class: 'button', href: media.url, target: '_blank', rel: 'noopener noreferrer', text: t('openProvider', provider) }));
             dialog.addEventListener('close', () => { dialog.remove(); button.focus({ preventScroll: true }); }, { once: true });
+            dialog.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+            });
             root.append(dialog);
             dialog.showModal();
         } }, playbackIcon(media.kind), h('span', { text: label }));
