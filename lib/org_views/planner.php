@@ -36,7 +36,7 @@
                 h('button', { class: 'button', type: 'button', text: t('previousMonth'), disabled: !previous_month, onclick: changeMonth(previous_month) }),
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
                 h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })),
-            field(t('teams'), teamFilter),
+            h('div', { class: 'field' }, teamFilter),
             h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
             h('details', { class: 'section-details planner-help' }, h('summary', { text: t('help') }),
                 h('p', { class: 'muted', text: t('plannerHelp') }), h('p', { class: 'muted', text: t('schedulingHelp') }), h('p', { class: 'muted', text: t('plannerFilterHelp') })));
