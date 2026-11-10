@@ -155,6 +155,15 @@ if ($pageForbidden) http_response_code(403);
         .team-positions thead th { color: var(--link); font-size: 13px; }
         .team-positions tbody th { font-weight: 400; }
         .team-positions select { width: 100%; min-width: 0; }
+        .position-options > .position-options-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; }
+        .position-options.section-details[open] > summary { margin-bottom: 0; }
+        .position-options .field { display: flex; flex: 1 1 150px; align-items: center; gap: 6px; }
+        .position-options .field select { width: auto; flex: 1; min-width: 90px; }
+        .position-options .check { flex-basis: 100%; margin: 0; font-size: 13px; }
+        .position-options .message:empty { display: none; }
+        .position-options .message { flex-basis: 100%; min-height: 0; }
+        .scheduling-dialog .card { margin: 0; padding: 10px; }
+        .scheduling-dialog .availability-editor { padding-top: 10px; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
         @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
     </style>
@@ -211,7 +220,10 @@ if ($pageForbidden) http_response_code(403);
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = pageConfig.page, editId = null;
     let plannerMonth = null;
     let peopleQuery = '', peopleTeam = '';
-    let serviceQuery = '', servicePeriod = '', plannerTeam = '';
+    let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
+    let mySettingsOpen = false;
+    Object.assign(messages.en, { mySchedulingSettings: 'My scheduling settings' });
+    Object.assign(messages.th, { mySchedulingSettings: 'การตั้งค่าตารางของฉัน' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', discardChanges: 'Discard your unsaved changes?', autoSaved: 'Changes save automatically.', copyLink: 'Copy link', copied: 'Link copied.', copyFailed: 'Could not copy. Select the link and copy it manually.', declineHelp: 'Declining tells your planner that you cannot serve. Your note is optional.', searchServices: 'Search title or date', allServices: 'All services', upcomingServices: 'Upcoming', pastServices: 'Past', noServiceMatch: 'No matching services.', openSlots: 'Open slots', pendingResponses: 'Pending responses', conflicts: 'Assignments with conflicts', viewServices: 'View services', rosterHelp: 'Ask an organization admin to add or link your roster entry. You can still view services.', noServicesHelp: 'No services yet. An organization admin can add the first service.', noPositionsHelp: 'Add a team and positions in Settings > Teams to start planning.' });
     Object.assign(messages.th, { unsaved: 'มีการแก้ไขที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', discardChanges: 'ละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', autoSaved: 'บันทึกการเปลี่ยนแปลงอัตโนมัติ', copyLink: 'คัดลอกลิงก์', copied: 'คัดลอกลิงก์แล้ว', copyFailed: 'คัดลอกไม่สำเร็จ กรุณาเลือกลิงก์แล้วคัดลอกด้วยตนเอง', declineHelp: 'การปฏิเสธจะแจ้งผู้วางแผนว่าคุณรับใช้ไม่ได้ ระบุเหตุผลได้หากต้องการ', searchServices: 'ค้นหาชื่อหรือวันที่', allServices: 'ทุกการนมัสการ', upcomingServices: 'กำลังจะมาถึง', pastServices: 'ที่ผ่านมาแล้ว', noServiceMatch: 'ไม่พบการนมัสการที่ตรงกัน', openSlots: 'ตำแหน่งที่ยังว่าง', pendingResponses: 'รอการตอบรับ', conflicts: 'เวรที่มีข้อขัดแย้ง', viewServices: 'ดูการนมัสการ', rosterHelp: 'ขอให้ผู้ดูแลองค์กรเพิ่มหรือเชื่อมโยงชื่อของคุณ คุณยังดูการนมัสการได้', noServicesHelp: 'ยังไม่มีการนมัสการ ผู้ดูแลองค์กรเพิ่มการนมัสการแรกได้', noPositionsHelp: 'เพิ่มทีมและตำแหน่งใน การตั้งค่า > ทีม เพื่อเริ่มวางแผน' });
     Object.assign(messages.en, { accessUnavailable: 'This page requires organization access. Ask an organization admin if you need additional permissions.', memberRoleHelp: 'Members can respond to their own assignments and manage their availability.', adminRoleHelp: 'Admins manage people, teams, services, song plans and organization access.', ownerRoleHelp: 'Owners have admin access and can also manage organization ownership.', plannerFilterHelp: 'The team filter changes the chart and totals only. Auto-schedule still previews all teams you are allowed to plan.' });
@@ -318,19 +330,22 @@ if ($pageForbidden) http_response_code(403);
             return false;
         }
     };
-    const formControls = (form) => [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
+    const trackedControls = new WeakMap();
+    const formControls = (form) => trackedControls.get(form) || [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
-    const isDirty = (form) => form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
+    const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
     const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
     const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
     const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
     function prepareForms(scope) {
         for (const form of scope.querySelectorAll('form')) {
             if (form.dataset.baseline !== undefined) continue;
+            trackedControls.set(form, formControls(form));
             form.dataset.baseline = formSnapshot(form);
             const state = h('p', { class: 'save-state', role: 'status', 'aria-live': 'polite' });
             form.append(state);
-            const update = () => {
+            const update = (event) => {
+                if (formControls(form).includes(event.target)) form.dataset.edited = 'true';
                 state.textContent = isDirty(form) ? t('unsaved') : '';
                 form.querySelector(':scope > .message.error')?.replaceChildren();
             };
@@ -542,6 +557,7 @@ if ($pageForbidden) http_response_code(403);
                     else input.value = draft.values[index];
                 });
                 form.dataset.baseline = draft.baseline;
+                form.dataset.edited = 'true';
                 for (const input of formControls(form).filter((input) => input.type === 'checkbox')) input.dispatchEvent(new Event('change'));
                 form.dispatchEvent(new Event('input'));
             } else if (saveStates.get(form.dataset.formKey)) form.querySelector(':scope > .save-state').textContent = saveStates.get(form.dataset.formKey);
@@ -554,6 +570,7 @@ if ($pageForbidden) http_response_code(403);
         if (scroll) { window.scrollTo(scroll.x, scroll.y); if (scroll.planner !== undefined && root.querySelector('.planner-scroll')) root.querySelector('.planner-scroll').scrollLeft = scroll.planner; }
         displayedView = `${orgId}:${tab}:${editId}`;
         displayedUrl = location.href;
+        if (mySettingsOpen) root.querySelector('.scheduling-dialog')?.showModal();
         const requestedService = +(new URLSearchParams(location.search).get('service') || 0);
         if (!preserve && tab === 'services' && requestedService) {
             const card = root.querySelector(`[data-service-id="${requestedService}"]`);

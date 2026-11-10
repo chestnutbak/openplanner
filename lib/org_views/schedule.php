@@ -8,10 +8,32 @@
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
             a.status === 'pending' ? assignmentResponse(a) : null));
+        let opener;
+        const closeSettings = () => {
+            const forms = [...dialog.querySelectorAll('form')];
+            if (forms.some(isDirty) && !confirm(t('discardChanges'))) return;
+            for (const form of forms.filter(isDirty)) {
+                const values = JSON.parse(form.dataset.baseline);
+                formControls(form).forEach((input, index) => {
+                    if (input.type === 'checkbox' || input.type === 'radio') input.checked = values[index];
+                    else input.value = values[index];
+                });
+                delete form.dataset.edited;
+                form.querySelector(':scope > .save-state').textContent = '';
+            }
+            mySettingsOpen = false; dialog.close(); opener.focus();
+        };
+        const dialog = h('dialog', { class: 'ui-dialog scheduling-dialog', 'aria-labelledby': 'schedulingSettingsTitle',
+            oncancel: (event) => { event.preventDefault(); closeSettings(); },
+            onkeydown: (event) => { if (event.key === 'Escape') { event.preventDefault(); closeSettings(); } } },
+            h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'schedulingSettingsTitle', text: t('mySchedulingSettings') }),
+                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: closeSettings })),
+            h('div', { class: 'stack' }, schedulingSettings('servingLimits', servingLimitsEditor(limits)),
+                schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] }))));
+        opener = h('button', { class: 'button small', type: 'button', text: t('mySchedulingSettings'), onclick: () => { mySettingsOpen = true; dialog.showModal(); } });
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
-            schedulingSettings('servingLimits', servingLimitsEditor(limits)),
-            schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] })));
+            opener, dialog);
     }
     function assignmentResponse(assignment) {
         const errorBox = h('p', { class: 'message error', role: 'alert' });

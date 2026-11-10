@@ -37,8 +37,8 @@
                         catch (error) { input.value = p.slots; throw error; }
                         finally { input.disabled = false; }
                     }) })),
-                    h('td', {}, h('details', { class: 'section-details' }, h('summary', { text: t('positionOptions'), 'aria-label': `${p.name}: ${t('positionOptions')}` }),
-                    h('div', { class: 'stack' },
+                    h('td', {}, h('details', { class: 'section-details position-options' }, h('summary', { text: t('positionOptions'), 'aria-label': `${p.name}: ${t('positionOptions')}` }),
+                    h('div', { class: 'position-options-body' },
                     data.position_leader_restrictions_ready && team.leader_position_id && p.id !== team.leader_position_id
                         ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!(data.position_leader_booking_ready ? p.allow_team_lead : p.disallow_team_lead), 'aria-label': `${p.name}: ${t(data.position_leader_booking_ready ? 'allowTeamLead' : 'noTeamLead')}`, onchange: inlineAction(async (event) => {
                             const toggle = event.currentTarget; toggle.disabled = true;
