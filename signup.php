@@ -108,7 +108,7 @@
     WL.onChange(() => { lang = WL.ui; render(); });
     const captchaBox = document.getElementById('captchaBox');
     async function loadCsrf() {
-        const me = await (await fetch('auth.php?action=me', { credentials: 'same-origin' })).json();
+        const me = await WL.sessionInfo();
         csrf = me.csrf || '';
         if (me.captcha) Captcha.mount(captchaBox, me.captcha);
         return me;

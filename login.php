@@ -185,7 +185,7 @@
             return result;
         }
         async function refresh() {
-            const result = await call('me');
+            const result = await WL.sessionInfo();
             me = result.user; csrf = result.csrf; songPrefs = result.prefs || {}; WL.init(result); lang = WL.ui;
             if (me && pendingInvite()) {
                 location.replace(`team?invite=${encodeURIComponent(pendingInvite())}`);

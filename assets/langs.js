@@ -241,7 +241,7 @@
     function sessionInfo() {
         // Share in-flight reads so a first visit cannot create competing session cookies.
         return sessionRequest ??= fetch('auth.php?action=me', { credentials: 'same-origin' }).then(response => {
-            if (!response.ok) throw new Error(`Session unavailable (HTTP ${response.status()})`);
+            if (!response.ok) throw new Error(`Session unavailable (HTTP ${response.status})`);
             return response.json();
         }).finally(() => { sessionRequest = null; });
     }
