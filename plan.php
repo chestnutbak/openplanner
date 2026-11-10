@@ -111,14 +111,14 @@
             brand: 'OpenPlanner', songs: 'Songs', plans: 'Service plans', newPlan: 'New service plan', empty: 'No service plans yet.', songCount: (n) => `${n} song${n === 1 ? '' : 's'}`,
             name: 'Service name', date: 'Service date', notes: 'Notes', addSongs: 'Add songs', searchSongs: 'Search songs by title or artist…', add: 'Add', save: 'Save', delete: 'Delete', cancel: 'Back to services',
             setlist: 'Set list', noSongs: 'No songs in this plan yet.', up: 'Move up', down: 'Move down', remove: 'Remove', key: 'Key', original: 'Original', saved: 'Saved.',
-            confirmDelete: 'Delete this service plan? Its set list and team assignments will be removed too.', readOnly: 'Only schedulers and admins of this team can change plans.', team: 'Team', noTeam: 'Service plans belong to a team. Join or create a team first.', openTeam: 'Open Team', by: 'by', open: 'Open', noResults: 'No songs found.', fromOsd: 'More from opensongdatabase', importAdd: 'Import and add', osdUnavailable: 'opensongdatabase is not available right now.',
+            confirmDelete: 'Delete this service plan? Its set list and team assignments will be removed too.', readOnly: 'Only song planners and organization admins/owners can change song plans.', team: 'Team', noTeam: 'Service plans belong to a team. Join or create a team first.', openTeam: 'Open Team', by: 'by', open: 'Open', noResults: 'No songs found.', fromOsd: 'More from opensongdatabase', importAdd: 'Import and add', osdUnavailable: 'opensongdatabase is not available right now.',
             requestFailed: 'Request failed.', networkError: 'Could not reach the server.', unnamed: 'Untitled service', workspace: 'Song', prev: 'Previous', next: 'Next', pickSong: 'Select a song from the set list, or add songs to start.', planDetails: 'Service details', play: 'Play mode', exitPlay: 'Exit', songList: 'Songs', ofN: (i, n) => `Song ${i} of ${n}`, playHelp: 'Use the Previous and Next buttons or the arrow keys.', playEmpty: 'This plan has no songs yet.',
         },
         th: {
             brand: 'OpenPlanner', songs: 'เพลง', plans: 'แผนนมัสการ', newPlan: 'สร้างแผนนมัสการใหม่', empty: 'ยังไม่มีแผนนมัสการ', songCount: (n) => `${n} เพลง`,
             name: 'ชื่อการนมัสการ', date: 'วันที่', notes: 'บันทึก', addSongs: 'เพิ่มเพลง', searchSongs: 'ค้นหาเพลงจากชื่อหรือศิลปิน…', add: 'เพิ่ม', save: 'บันทึก', delete: 'ลบ', cancel: 'กลับไปที่การนมัสการ',
             setlist: 'ลำดับเพลง', noSongs: 'ยังไม่มีเพลงในแผนนี้', up: 'เลื่อนขึ้น', down: 'เลื่อนลง', remove: 'เอาออก', key: 'คีย์', original: 'ต้นฉบับ', saved: 'บันทึกแล้ว',
-            confirmDelete: 'ลบแผนนมัสการนี้หรือไม่? รายการเพลงและการมอบหมายทีมจะถูกลบด้วย', readOnly: 'เฉพาะผู้จัดตารางและผู้ดูแลของทีมเท่านั้นที่แก้ไขแผนได้', team: 'ทีม', noTeam: 'แผนนมัสการเป็นของทีม กรุณาเข้าร่วมหรือสร้างทีมก่อน', openTeam: 'เปิดหน้าทีม', by: 'โดย', open: 'เปิด', noResults: 'ไม่พบเพลง', fromOsd: 'เพิ่มเติมจาก opensongdatabase', importAdd: 'นำเข้าและเพิ่ม', osdUnavailable: 'ตอนนี้ไม่สามารถเชื่อมต่อ opensongdatabase ได้',
+            confirmDelete: 'ลบแผนนมัสการนี้หรือไม่? รายการเพลงและการมอบหมายทีมจะถูกลบด้วย', readOnly: 'เฉพาะผู้วางแผนเพลง ผู้ดูแล และเจ้าขององค์กรเท่านั้นที่แก้ไขแผนเพลงได้', team: 'ทีม', noTeam: 'แผนนมัสการเป็นของทีม กรุณาเข้าร่วมหรือสร้างทีมก่อน', openTeam: 'เปิดหน้าทีม', by: 'โดย', open: 'เปิด', noResults: 'ไม่พบเพลง', fromOsd: 'เพิ่มเติมจาก opensongdatabase', importAdd: 'นำเข้าและเพิ่ม', osdUnavailable: 'ตอนนี้ไม่สามารถเชื่อมต่อ opensongdatabase ได้',
             requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', unnamed: 'การนมัสการที่ไม่มีชื่อ', workspace: 'เพลง', prev: 'ก่อนหน้า', next: 'ถัดไป', pickSong: 'เลือกเพลงจากรายการเพลง หรือเพิ่มเพลงเพื่อเริ่มต้น', planDetails: 'รายละเอียดการนมัสการ', play: 'โหมดนมัสการ', exitPlay: 'ออก', songList: 'เพลง', ofN: (i, n) => `เพลงที่ ${i} จาก ${n}`, playHelp: 'ใช้ปุ่มก่อนหน้า/ถัดไป หรือปุ่มลูกศร', playEmpty: 'แผนนี้ยังไม่มีเพลง',
         },
     };
@@ -268,6 +268,7 @@
         plan = { ...source, songs: source.songs.map((s) => ({ ...s })) };
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
         const editable = plan.id ? !!plan.can_edit : canEdit;
+        const manageService = plan.id ? !!plan.can_manage_service : canEdit;
         const message = h('p', { class: 'message', role: 'alert' });
         const setlist = h('div');
         const results = h('div', { class: 'results hidden' });
@@ -358,7 +359,7 @@
             const query = search.value.trim();
             if (!query) { results.classList.add('hidden'); return; }
             const { songs } = await call(`api.php?ui=${lang}&langs=${WL.content.join(",")}&q=${encodeURIComponent(query)}&limit=30`);
-            const remote = editable ? await osdRows(query, new Set(songs.map((song) => song.id))) : [];
+            const remote = manageService ? await osdRows(query, new Set(songs.map((song) => song.id))) : [];
             if (search.value.trim() !== query) return;
             results.replaceChildren(...(songs.length ? songs.slice(0, 15).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: songTitle(song) }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
@@ -372,9 +373,9 @@
             event.preventDefault();
             if (!editable) { message.className = 'message error'; message.textContent = t('readOnly'); return; }
             const data = new FormData(form);
-            const serviceDate = dmyToIso(data.get('date'));
-            if (serviceDate === null) { message.className = 'message error'; message.textContent = 'dd/mm/yyyy'; return; }
-            const payload = { title: data.get('title'), service_date: serviceDate, notes: data.get('notes'), songs: plan.songs.map((s) => ({ song_id: s.song_id, key: s.key || '' })) };
+            const serviceDate = manageService ? dmyToIso(data.get('date')) : plan.service_date;
+            if (manageService && serviceDate === null) { message.className = 'message error'; message.textContent = 'dd/mm/yyyy'; return; }
+            const payload = { ...(manageService ? { title: data.get('title'), service_date: serviceDate, notes: data.get('notes') } : {}), songs: plan.songs.map((s) => ({ song_id: s.song_id, key: s.key || '' })) };
             try {
                 if (plan.id) await send('PUT', { ...payload, id: plan.id });
                 else plan.id = (await send('POST', payload)).id;
@@ -388,16 +389,16 @@
                 h('summary', { text: t('planDetails') }),
                 h('div', { class: 'stack' },
                     h('div', { class: 'form-grid' },
-                        h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !editable })),
-                        h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: isoToDmy(plan.service_date), disabled: !editable }))),
-                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000, disabled: !editable }, plan.notes || '')))),
+                        h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !manageService })),
+                        h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: isoToDmy(plan.service_date), disabled: !manageService }))),
+                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000, disabled: !manageService }, plan.notes || '')))),
             h('h2', { text: t('setlist') }), setlist,
             editable ? h('div', { class: 'field' }, h('label', { text: t('addSongs') }), search, results) : h('p', { class: 'muted', text: t('readOnly') }),
             message,
             h('div', { class: 'row' },
                 plan.id ? h('button', { class: 'button button-primary', type: 'button', text: `▶ ${t('play')}`, onclick: () => showPlay({ ...plan, songs: plan.songs }) }) : null,
                 editable ? h('button', { class: 'button', type: 'submit', text: t('save') }) : null,
-                editable && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
+                manageService && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
                     if (!window.confirm(t('confirmDelete'))) return;
                     try { await send('DELETE', { id: plan.id }); await showList(); } catch (error) { message.className = 'message error'; message.textContent = error.message; }
                 } }) : null,

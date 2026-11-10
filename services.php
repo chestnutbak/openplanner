@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Organization song plans: eligible members and viewers can read; organization admins can edit.
+// Song planners edit set lists; organization admins also manage service details and deletion.
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/songs.php';
 require_once __DIR__ . '/lib/languages.php';
@@ -119,7 +119,8 @@ try {
             }
             $level = requireOrg($db, $user, (int) $service['org_id']);
             if (!canAccessPlans($db, $user, (int) $service['org_id'])) fail('forbidden', 'You do not have permission to view this song plan.', 403);
-            $service['can_edit'] = orgLevelAtLeast($level, 'admin');
+            $service['can_edit'] = canEditSongPlan($level);
+            $service['can_manage_service'] = orgLevelAtLeast($level, 'admin');
             respond(['service' => $service]);
         }
         $orgId = (int) filter_var($_GET['org'] ?? 0, FILTER_VALIDATE_INT);
@@ -159,17 +160,27 @@ try {
     if (!$service) {
         fail('not_found', 'Service not found.', 404);
     }
-    requireOrg($db, $user, (int) $service['org_id'], 'admin');
+    $level = requireOrg($db, $user, (int) $service['org_id']);
+    if (!canEditSongPlan($level)) fail('forbidden', 'You do not have permission to edit this song plan.', 403);
 
     if ($method === 'PUT') {
-        [$title, $date, $notes, $songs] = readServiceInput($input);
+        $manageService = orgLevelAtLeast($level, 'admin');
+        if (!$manageService) {
+            foreach (['title', 'service_date', 'notes'] as $field) {
+                if (array_key_exists($field, $input) && $input[$field] !== $service[$field]) {
+                    fail('forbidden', 'Song planners can change songs and planned keys only.', 403);
+                }
+            }
+        }
+        [$title, $date, $notes, $songs] = readServiceInput($manageService ? $input : array_replace($service, $input));
         $db->beginTransaction();
-        $db->prepare('UPDATE services SET title = ?, service_date = ?, notes = ? WHERE id = ?')->execute([$title, $date, $notes, $id]);
+        if ($manageService) $db->prepare('UPDATE services SET title = ?, service_date = ?, notes = ? WHERE id = ?')->execute([$title, $date, $notes, $id]);
         saveServiceSongs($db, (int) $id, $songs);
         $db->commit();
         respond(['ok' => true]);
     }
 
+    requireOrg($db, $user, (int) $service['org_id'], 'admin');
     $db->prepare('DELETE FROM services WHERE id = ?')->execute([$id]);
     respond(['ok' => true]);
 } catch (Throwable $error) {

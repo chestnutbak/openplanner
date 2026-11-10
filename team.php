@@ -167,6 +167,8 @@
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
     let plannerMonth = null;
 
+    Object.assign(messages.en, { song_plan: 'Song planner', songPlannerHelp: 'Song planners can add, remove and reorder library songs and change planned keys in this organization. They cannot change service details, schedule people, import/edit library songs or manage the organization.', songPlannerMigration: 'Run migration 015_song_planners in Admin → System to enable Song planners.' });
+    Object.assign(messages.th, { song_plan: 'ผู้วางแผนเพลง', songPlannerHelp: 'ผู้วางแผนเพลงเพิ่ม ลบ และเรียงเพลงจากคลัง รวมถึงเปลี่ยนคีย์ในแผนขององค์กรนี้ได้ แต่แก้ไขรายละเอียดการนมัสการ จัดเวรบุคคล นำเข้าหรือแก้ไขเพลงในคลัง หรือจัดการองค์กรไม่ได้', songPlannerMigration: 'รัน migration 015_song_planners ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ผู้วางแผนเพลง' });
     const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
     function h(tag, attrs = {}, ...children) {
         const node = document.createElement(tag);
@@ -194,7 +196,7 @@
     }
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
     const post = (action, body = {}) => call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
-    const atLeast = (need) => ['viewer', 'member', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'scheduler', 'admin', 'owner'].indexOf(need);
+    const atLeast = (need) => ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(need);
     const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
     function teamPositions(team, byPriority = false) {
         return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
@@ -719,7 +721,7 @@
     }
 
     async function viewMembers() {
-        const levels = [...(data.viewers_ready ? ['viewer'] : []), 'member', 'scheduler', 'admin', 'owner'];
+        const levels = [...(data.viewers_ready ? ['viewer'] : []), 'member', ...(data.song_planners_ready ? ['song_plan'] : []), 'scheduler', 'admin', 'owner'];
         const nodes = data.members.map((m) => {
             const editable = m.level !== 'owner' || data.level === 'owner';
             const checks = data.teams.map((team) => h('label', {}, h('input', { type: 'checkbox', value: team.id, checked: m.team_ids.includes(team.id), disabled: !data.planner_teams_ready }), team.name));
@@ -741,6 +743,7 @@
         const level = h('select', {}, levels.filter((l) => l !== 'scheduler' && (l !== 'owner' || data.level === 'owner')).map((l) => h('option', { value: l, text: t(l), selected: l === 'member' })));
         return h('div', {}, h('div', { class: 'card' }, nodes),
             h('p', { class: 'muted', text: t(data.viewers_ready ? 'viewerHelp' : 'viewerMigration') }),
+            h('p', { class: 'muted', text: t(data.song_planners_ready ? 'songPlannerHelp' : 'songPlannerMigration') }),
             h('p', { class: 'muted', text: t('plannerTeamsHelp') }),
             !data.planner_teams_ready ? h('p', { class: 'message error', text: t('plannerTeamsMigration') }) : null,
             h('p', { class: 'muted', text: t('plannerInviteHelp') }),

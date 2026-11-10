@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Organizations (tenants), teams, people and scheduling. GET reads, POST changes (JSON body + X-CSRF-Token).
-// Levels inside an organization: member (own assignments and block-outs), scheduler (people and schedules),
+// Levels: viewer (read-only), member (own assignments), song_plan (set lists), scheduler (people scheduling),
 // admin (teams, positions, members, invites), owner (everything).
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/orgs.php';
@@ -110,6 +110,7 @@ try {
         }
 
         if ($action === 'overview') {
+            $songPlannersReady = songPlannersReady($db);
             $leaderFields = teamLeadersReady($db) ? ', leader_position_id, allow_leader_double_booking' : ', NULL AS leader_position_id, 0 AS allow_leader_double_booking';
             $leaderFields .= teamSongAccessReady($db) ? ', song_access' : ', 0 AS song_access';
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
@@ -153,7 +154,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -614,6 +615,7 @@ try {
             $target = intParam($input, 'user_id');
             $newLevel = (string) ($input['level'] ?? '');
             if ($newLevel === 'viewer' && !organizationViewersReady($db)) fail('migration_required', 'Run migration 014_organization_viewers first.', 409);
+            if ($newLevel === 'song_plan' && !songPlannersReady($db)) fail('migration_required', 'Run migration 015_song_planners first.', 409);
             $current = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
             $current->execute([$orgId, $target]);
             $currentLevel = $current->fetchColumn();
@@ -662,6 +664,7 @@ try {
             requireOrg($db, $user, $orgId, 'admin');
             $inviteLevel = (string) ($input['level'] ?? 'member');
             if ($inviteLevel === 'viewer' && !organizationViewersReady($db)) fail('migration_required', 'Run migration 014_organization_viewers first.', 409);
+            if ($inviteLevel === 'song_plan' && !songPlannersReady($db)) fail('migration_required', 'Run migration 015_song_planners first.', 409);
             if ($inviteLevel === 'scheduler') fail('invalid', 'Invite as a member first, then assign the planner role and teams after joining.');
             if (!isset(ORG_LEVELS[$inviteLevel]) || ($inviteLevel === 'owner' && $level !== 'owner')) {
                 fail('invalid', 'Unknown level.');

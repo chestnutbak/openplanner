@@ -80,7 +80,7 @@ function canAccessSongs(PDO $db, array $user, ?int $orgId = null): bool
     $members = $members->fetchAll();
     if (!$members) return $orgId === null;
     foreach ($members as $member) {
-        if (in_array($member['level'], ['admin', 'owner'], true)) return true;
+        if (in_array($member['level'], ['song_plan', 'admin', 'owner'], true)) return true;
     }
     if (!teamSongAccessReady($db)) return false;
     $statement = $db->prepare(

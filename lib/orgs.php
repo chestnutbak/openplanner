@@ -4,7 +4,18 @@ declare(strict_types=1);
 // Organization (tenant) access. Every query for teams, people and schedules must be scoped by an org id
 // that has been through requireOrg(), which checks the signed-in user's level in that organization.
 
-const ORG_LEVELS = ['viewer' => 0, 'member' => 1, 'scheduler' => 2, 'admin' => 3, 'owner' => 4];
+const ORG_LEVELS = ['viewer' => 0, 'member' => 1, 'song_plan' => 2, 'scheduler' => 3, 'admin' => 4, 'owner' => 5];
+
+function songPlannersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= str_contains((string) $db->query("SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'org_members_level_chk'")->fetchColumn(), 'song_plan');
+}
+
+function canEditSongPlan(string $level): bool
+{
+    return $level === 'song_plan' || orgLevelAtLeast($level, 'admin');
+}
 
 function organizationViewersReady(PDO $db): bool
 {
