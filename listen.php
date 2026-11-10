@@ -159,9 +159,19 @@ session_write_close();
                 event.returnValue = '';
             }
         });
-        app.addEventListener('load', () => {
+        function syncRoute() {
             const current = safePage(app.contentWindow.location.href);
             if (!current) return;
+            document.title = app.contentDocument.title;
+            const url = new URL(location.href);
+            url.searchParams.set('page', current.pathname.slice(base.pathname.length) + current.search + current.hash);
+            history.replaceState(null, '', url);
+            return true;
+        }
+        window.addEventListener('popstate', () => { setTimeout(syncRoute, 0); });
+        app.addEventListener('load', () => {
+            if (!syncRoute()) return;
+            app.contentWindow.addEventListener('pageshow', syncRoute);
             app.contentWindow.addEventListener('wl-auth', async () => {
                 try {
                     const response = await fetch('auth.php?action=session', { cache: 'no-store', credentials: 'same-origin' });
@@ -172,10 +182,6 @@ session_write_close();
                     }
                 } catch (error) { console.error('Listening account check unavailable:', error); }
             });
-            document.title = app.contentDocument.title;
-            const url = new URL(location.href);
-            url.searchParams.set('page', current.pathname.slice(base.pathname.length) + current.search + current.hash);
-            history.replaceState(null, '', url);
         });
         try {
             if (new URL(location.href).searchParams.get('stopped') === '1') {
