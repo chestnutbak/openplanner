@@ -27,6 +27,7 @@
         --crimson: #ff8fa3;
     }
     html[data-theme="dark"] body { color: var(--text); background: var(--white); }
+    html[data-theme="dark"] .upcoming-card { background: var(--soft); }
     html[data-theme="dark"] :is(h1, h2, h3) { color: var(--ink); }
     html[data-theme="dark"] main a { color: var(--link); }
     html[data-theme="dark"] body :is(.muted, .source-meta, .hero p, .song-row-artist, .empty-list, .comment, .inline-comment, .support-note, .search-match) { color: var(--muted); }
