@@ -63,6 +63,7 @@
         .planner-scroll { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
         .planner-table { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; }
         .planner-table th, .planner-table td { min-width: 0; padding: 6px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
+        .planner-table tr > th:first-child { width: 130px; }
         .planner-table th > *, .planner-table td > * { min-width: 0; max-width: 100%; }
         .planner-table select { width: 100%; min-width: 0; max-width: 100%; padding-inline: 0; appearance: none; }
         .planner-table .badge { max-width: 100%; padding-inline: 0; white-space: normal; }
@@ -78,6 +79,7 @@
         @media (max-width: 1199px) {
             .planner-table { table-layout: auto; }
             .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
+            .planner-table tr > th:first-child { min-width: 130px; max-width: 130px; }
             .planner-table select { padding-inline: 8px; appearance: auto; }
             .planner-table .badge { padding-inline: 8px; }
         }
