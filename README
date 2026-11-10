@@ -61,6 +61,7 @@ Invitation links require sign-in. The sign-in page offers invited users account
 creation without creating an organization, and preserves the invitation when
 switching between sign-in and registration. After authentication, the invitation
 is accepted on the Team page. Invalid, expired or already-used links show an error.
+Both organization and person-specific invitations are single-use and valid for seven days; generate a separate link for each invitee. People > Create invitation link is available only for roster entries without a linked account. Person-specific acceptance links the existing roster entry, keeping its positions, schedules and availability. Deleted people, entries linked to another account, or an account already linked to a different roster entry produce an explicit error without consuming the invitation or adding membership. Ask an organization admin to review conflicting roster entries rather than deleting scheduled people just to accept an invitation. Claims are transactional and serialized; existing organization roles are preserved.
 Shared form controls use consistent borders, rounded corners, padding and 44px minimum heights, including dropdowns and number fields. Native checkbox/radio, range, color and hidden calendar controls retain their specialized behavior; dark-mode colors and existing field widths remain intact.
 
 For AI-assisted maintenance, start with [AGENTS.md](AGENTS.md): the project file map, shared behavior, deployment rules and remote-testing workflow.

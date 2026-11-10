@@ -336,11 +336,40 @@ try {
             fail('invite', 'This invitation is invalid or has expired.', 404);
         }
         $db->beginTransaction();
-        $db->prepare('INSERT IGNORE INTO org_members (org_id, user_id, level) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $invite['level']]);
+        lockOrgSchedule($db, (int) $invite['org_id']);
+        // Recheck under lock: only one request can claim an unused invitation.
+        $statement = $db->prepare('SELECT * FROM org_invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW() FOR UPDATE');
+        $statement->execute([$hash]);
+        $invite = $statement->fetch();
+        if (!$invite) {
+            $db->rollBack();
+            fail('invite', 'This invitation is invalid or has expired.', 404);
+        }
+        $existingPerson = personForUser($db, (int) $invite['org_id'], $user['id']);
         if ($invite['person_id']) {
+            $target = $db->prepare('SELECT id, user_id FROM people WHERE id = ? AND org_id = ? FOR UPDATE');
+            $target->execute([$invite['person_id'], $invite['org_id']]);
+            $person = $target->fetch();
+            if (!$person) {
+                $db->rollBack();
+                fail('invite_person', 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', 409);
+            }
+            if ($person['user_id'] !== null && (int) $person['user_id'] !== $user['id']) {
+                $db->rollBack();
+                fail('invite_linked', 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', 409);
+            }
+            if ($existingPerson && (int) $existingPerson['id'] !== (int) $person['id']) {
+                $db->rollBack();
+                fail('invite_roster', 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.', 409);
+            }
             $db->prepare('UPDATE people SET user_id = ? WHERE id = ? AND org_id = ? AND user_id IS NULL')->execute([$user['id'], $invite['person_id'], $invite['org_id']]);
-        } elseif (!personForUser($db, (int) $invite['org_id'], $user['id'])) {
+        } elseif (!$existingPerson) {
             $db->prepare('INSERT INTO people (org_id, user_id, name) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $user['display_name'] ?: $user['username']]);
+        }
+        $membership = $db->prepare('SELECT level FROM org_members WHERE org_id = ? AND user_id = ?');
+        $membership->execute([$invite['org_id'], $user['id']]);
+        if (!$membership->fetchColumn()) {
+            $db->prepare('INSERT INTO org_members (org_id, user_id, level) VALUES (?, ?, ?)')->execute([$invite['org_id'], $user['id'], $invite['level']]);
         }
         $db->prepare('UPDATE org_invites SET used_at = NOW() WHERE id = ?')->execute([$invite['id']]);
         $db->commit();
@@ -635,7 +664,8 @@ try {
             }
             $personId = !empty($input['person_id']) ? intParam($input, 'person_id') : null;
             if ($personId) {
-                orgRow($db, 'people', $personId, $orgId);
+                $person = orgRow($db, 'people', $personId, $orgId);
+                if ($person['user_id'] !== null) fail('invite_linked', 'This person already has a linked account and does not need an invitation.', 409);
             }
             $token = bin2hex(random_bytes(24));
             $db->prepare('INSERT INTO org_invites (org_id, token_hash, level, person_id, created_by, expires_at) VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 7 DAY))')

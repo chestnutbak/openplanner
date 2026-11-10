@@ -145,6 +145,8 @@
     messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
     Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
     Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
+    Object.assign(messages.en, { accountLinked: 'Account linked', inviteInvalid: 'This invitation is invalid, expired or already used. Ask an organization admin for a new link.', invitePerson: 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', inviteLinked: 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', inviteRoster: 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.' });
+    Object.assign(messages.th, { accountLinked: 'เชื่อมบัญชีแล้ว', inviteInvalid: 'คำเชิญนี้ไม่ถูกต้อง หมดอายุ หรือใช้แล้ว กรุณาขอลิงก์ใหม่จากผู้ดูแลองค์กร', invitePerson: 'ไม่พบบุคคลในคำเชิญนี้แล้ว กรุณาขอคำเชิญใหม่จากผู้ดูแลองค์กร', inviteLinked: 'บุคคลนี้เชื่อมกับบัญชีอื่นแล้ว กรุณาเข้าสู่ระบบด้วยบัญชีที่ถูกต้องหรือติดต่อผู้ดูแลองค์กร', inviteRoster: 'บัญชีของคุณเชื่อมกับบุคคลอื่นในองค์กรนี้แล้ว กรุณาให้ผู้ดูแลองค์กรตรวจสอบรายชื่อก่อนรับคำเชิญ' });
     const root = document.getElementById('root');
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
@@ -169,7 +171,10 @@
         try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } }); }
         catch (error) { throw new Error(t('networkError')); }
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) { const e = new Error(result.error || t('requestFailed')); e.status = response.status; e.code = result.code; throw e; }
+        if (!response.ok) {
+            const inviteError = { invite: 'inviteInvalid', invite_person: 'invitePerson', invite_linked: 'inviteLinked', invite_roster: 'inviteRoster' }[result.code];
+            const e = new Error(inviteError ? t(inviteError) : result.error || t('requestFailed')); e.status = response.status; e.code = result.code; throw e;
+        }
         return result;
     }
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
@@ -606,7 +611,7 @@
                     h('p', { class: 'muted', text: t(data.position_skill_levels_ready ? 'skillHelp' : 'skillMigration') }),
                     h('div', { class: 'stack' }, checks.map((control) => control.node)),
                     h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
-                        atLeast('admin') ? h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
+                        atLeast('admin') ? p.user_id ? h('span', { class: 'muted', text: t('accountLinked') }) : h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
                         h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),
                 atLeast('admin') ? schedulingSettings('servingLimits', servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id), p.id) : null,
                 atLeast('admin') ? schedulingSettings('availability', availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[p.id] || [] }), p.id) : null);
