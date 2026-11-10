@@ -7,7 +7,7 @@
     window.addEventListener('appinstalled', () => { deferredPrompt = null; document.dispatchEvent(new Event('wl-pwa')); });
 
     const supported = 'serviceWorker' in navigator;
-    const registration = supported ? navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch((error) => { console.error('Service worker registration failed', error); return null; }) : Promise.resolve(null);
+    const registration = supported ? navigator.serviceWorker.register(base + 'sw.js', { scope: base, updateViaCache: 'none' }).catch((error) => { console.error('Service worker registration failed', error); return null; }) : Promise.resolve(null);
 
     // Firefox refuses to subscribe until the worker is active, so wait for it rather than just for registration.
     const ready = async () => { await registration; return supported ? navigator.serviceWorker.ready : null; };
@@ -70,6 +70,11 @@
     const reportConnection = () => navigator.serviceWorker?.controller?.postMessage({
         type: 'offline-connection', installed: standalone(), online: navigator.onLine,
     });
+    const reportVersion = () => {
+        const version = document.querySelector('script[data-app-version]')?.dataset.appVersion;
+        if (navigator.onLine && version) navigator.serviceWorker?.controller?.postMessage({ type: 'app-version', version });
+    };
+    void registration.then(reportVersion);
     async function prepareOffline() {
         if (!supported || !standalone() || !navigator.onLine || preparingOffline) return preparingOffline;
         preparingOffline = (async () => {
@@ -128,7 +133,7 @@
     });
     window.addEventListener('focus', () => { reportConnection(); void prepareOffline(); });
     window.addEventListener('offline', reportConnection);
-    navigator.serviceWorker?.addEventListener('controllerchange', () => { reportConnection(); void prepareOffline(); });
+    navigator.serviceWorker?.addEventListener('controllerchange', () => { reportConnection(); reportVersion(); void prepareOffline(); });
     reportConnection();
     void prepareOffline();
 

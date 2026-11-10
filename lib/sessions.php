@@ -66,8 +66,10 @@ final class DatabaseSessionHandler extends SessionHandler implements SessionUpda
     public function destroy(string $id): bool
     {
         $this->lock($id);
-        $statement = $this->db->prepare('DELETE FROM app_sessions WHERE id = ?');
-        $statement->execute([hash('sha256', $id)]);
+        // A tombstone prevents an old native session file from restoring a revoked ID.
+        $statement = $this->db->prepare("INSERT INTO app_sessions (id, data, expires_at) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE data = '', expires_at = VALUES(expires_at)");
+        $statement->execute([hash('sha256', $id), time() + $this->lifetime]);
+        parent::read($id);
         return parent::destroy($id);
     }
 
