@@ -8,7 +8,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="robots" content="noindex">
     <title>OpenPlanner</title>
@@ -191,7 +191,7 @@
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
         // Drop the cached songs so edits made after the service show up the next time Play mode opens.
-        if (window.caches) caches.delete('wl-songs-v4').catch(() => {});
+        if (window.caches) caches.delete('wl-songs-v5').catch(() => {});
         playKeys = playVisible = null;
         history.replaceState(null, '', planUrl(service.id));
         showEditor(service);
