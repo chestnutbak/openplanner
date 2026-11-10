@@ -339,6 +339,7 @@ if ($pageForbidden) http_response_code(403);
         }
     }
     let allowUnload = false;
+    window.addEventListener('pageshow', () => { allowUnload = false; });
     window.addEventListener('beforeunload', (event) => { if (!allowUnload && hasDirty()) { event.preventDefault(); event.returnValue = ''; } });
     document.addEventListener('click', (event) => {
         const link = event.target.closest('a[href]');
