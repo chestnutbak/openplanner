@@ -13,6 +13,7 @@
             const forms = [...dialog.querySelectorAll('form')];
             if (forms.some(isDirty) && !confirm(t('discardChanges'))) return;
             for (const form of forms.filter(isDirty)) {
+                form.querySelector('[data-action="cancel-blockout"]')?.click();
                 const values = JSON.parse(form.dataset.baseline);
                 formControls(form).forEach((input, index) => {
                     if (input.type === 'checkbox' || input.type === 'radio') input.checked = values[index];

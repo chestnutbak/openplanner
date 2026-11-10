@@ -64,7 +64,7 @@
         };
         let editingId = null;
         const save = h('button', { class: 'button button-primary', type: 'submit', text: t('add') });
-        const cancel = h('button', { class: 'button', type: 'button', text: t('cancel'), hidden: true, onclick: () => {
+        const cancel = h('button', { class: 'button', type: 'button', 'data-action': 'cancel-blockout', text: t('cancel'), hidden: true, onclick: () => {
             editingId = null; start.value = ''; end.value = ''; save.textContent = t('add'); cancel.hidden = true; errorBox.textContent = '';
         } });
         const form = h('form', { class: 'stack', 'data-form-key': `blockouts-${personId ?? 'self'}`, onsubmit: async (event) => {
