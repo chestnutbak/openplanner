@@ -194,7 +194,7 @@ session_write_close();
             message.textContent = thai ? 'ไม่สามารถเปิดเครื่องเล่น กรุณาใช้ลิงก์บริการภายนอก' : 'Player unavailable. Use the external provider link.';
             message.hidden = false;
         }
-        const target = safePage(new URL(location.href).searchParams.get('page') || initial.page);
+        const target = safePage(new URL(location.href).searchParams.get('page') ?? initial.page);
         app.src = (target || new URL(initial.page, base)).href;
     })();
     </script>
