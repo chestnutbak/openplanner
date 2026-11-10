@@ -229,7 +229,7 @@ if ($seoNoindex) {
         .source-meta strong { color: var(--ink); }
         .toolbar-actions { display: flex; gap: 7px; }
         .song-toolbar-actions { margin-left: auto; justify-content: flex-end; flex-wrap: wrap; }
-        .button.song-play-toggle { border-color: var(--navy); background: var(--soft); color: var(--navy); }
+        .button.song-play-toggle { border-color: var(--navy); background: var(--navy); color: white; }
         .button.song-play-toggle:hover { color: white; background: var(--navy); }
         .single-play-bar { display: none; }
         body.single-song-playing .topbar, body.single-song-playing .footer-bar,
@@ -438,7 +438,7 @@ if ($seoNoindex) {
 <?php endif; ?>
             <div class="toolbar-actions song-toolbar-actions">
 <?php if (!$embed): ?>
-                <button type="button" class="button song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><span aria-hidden="true">▷</span> <span data-i18n="songPlay">Play mode</span></button>
+                <button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><svg width="20" height="20" viewBox="0 0 24 24" fill="white" aria-hidden="true" focusable="false"><path d="M7 3v18l15-9Z"/></svg> <span data-i18n="songPlay">Play mode</span></button>
 <?php endif; ?>
                 <button class="button hidden" id="suggestSong" data-i18n-attr="title:suggestTitle"><span aria-hidden="true">✎</span> <span data-i18n="suggest">Suggest edit</span></button>
                 <div class="toolbar-actions hidden" id="toolbarActions">

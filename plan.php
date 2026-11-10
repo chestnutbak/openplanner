@@ -95,6 +95,14 @@
         .planned-key { flex: none; font-weight: 600; color: var(--ink); }
         .listen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
         .listen .button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+        .provider-icon, .play-mode-icon { flex: none; width: 22px; height: 22px; display: block; }
+        .media-dialog { width: min(680px, calc(100% - 26px)); max-height: 90dvh; padding: 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); }
+        .media-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+        .media-dialog h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+        .media-dialog .media-frame { display: block; width: 100%; border: 0; border-radius: 6px; margin: 14px 0; }
+        .media-frame.youtube { aspect-ratio: 16 / 9; min-height: 200px; }
+        .media-frame.spotify { height: 352px; }
+        .media-dialog .muted { font-size: 13px; }
         .plan-settings summary { margin-bottom: 10px; color: var(--link); font-weight: 600; cursor: pointer; }
         .pl-item { flex-wrap: wrap; gap: 6px; padding: 10px 6px; border-radius: 5px; }
         .pl-item.active { background: var(--soft); box-shadow: inset 3px 0 0 var(--crimson); }
@@ -170,6 +178,8 @@
     Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).' });
     Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)' });
+    Object.assign(messages.en, { listenHere: 'Listen in app', openProvider: (name) => `Open in ${name}`, playerHelp: 'Playback is provided by this service and may require sign-in, allow only a preview, or be unavailable for this recording. Use the external link if needed. Closing this window stops playback.', playerUnavailable: 'This link cannot be embedded. Open it in the provider to listen.' });
+    Object.assign(messages.th, { listenHere: 'ฟังในแอป', openProvider: (name) => `เปิดใน ${name}`, playerHelp: 'เล่นผ่านบริการภายนอก อาจต้องเข้าสู่ระบบ เล่นได้เฉพาะตัวอย่าง หรือไม่รองรับเพลงนี้ หากเล่นไม่ได้ให้เปิดลิงก์ภายนอก ปิดหน้าต่างนี้เพื่อหยุดเล่น', playerUnavailable: 'ลิงก์นี้ไม่รองรับการเล่นในแอป กรุณาเปิดในบริการเพื่อฟัง' });
     let lang = WL.ui;
     const auth = { user: null, csrf: '' };
     const root = document.getElementById('root');
@@ -195,6 +205,70 @@
         }
         for (const child of children.flat()) if (child != null) node.append(child);
         return node;
+    }
+    function playbackIcon(kind) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', kind === 'play' ? 'play-mode-icon' : 'provider-icon');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        const shape = (tag, attrs) => {
+            const node = document.createElementNS(svg.namespaceURI, tag);
+            for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+            svg.append(node);
+        };
+        if (kind === 'youtube') {
+            shape('path', { fill: '#f00', d: 'M23 7s-.2-1.6-.9-2.3C21.2 3.8 20.2 3.8 19.8 3.7 16.6 3.5 12 3.5 12 3.5s-4.6 0-7.8.2c-.4.1-1.4.1-2.3 1C1.2 5.4 1 7 1 7S.8 8.9.8 10.8v2.4C.8 15.1 1 17 1 17s.2 1.6.9 2.3c.9.9 2 .9 2.5 1 1.8.2 7.6.2 7.6.2s4.6 0 7.8-.2c.4-.1 1.4-.1 2.3-1 .7-.7.9-2.3.9-2.3s.2-1.9.2-3.8v-2.4C23.2 8.9 23 7 23 7Z' });
+            shape('path', { fill: '#fff', d: 'm9.5 8 6.5 4-6.5 4Z' });
+        } else if (kind === 'spotify') {
+            shape('circle', { cx: '12', cy: '12', r: '11', fill: '#1ed760' });
+            for (const d of ['M5.5 8.7c4-1.2 8.8-.9 13 1.3', 'M6.5 12.2c3.4-1 7.4-.7 10.7 1.1', 'M7.3 15.5c2.8-.7 5.8-.5 8.7.9']) {
+                shape('path', { d, fill: 'none', stroke: '#121212', 'stroke-width': '1.7', 'stroke-linecap': 'round' });
+            }
+        } else {
+            shape('path', { fill: '#fff', d: 'M7 3v18l15-9Z' });
+        }
+        return svg;
+    }
+
+    function playbackSource(media) {
+        let url;
+        try { url = new URL(media.url); } catch { return null; }
+        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return null;
+        if (media.kind === 'youtube') {
+            const host = url.hostname.toLowerCase();
+            let id;
+            if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+            else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)) {
+                id = url.pathname === '/watch' ? url.searchParams.get('v') : /^\/(?:shorts|live|embed)\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+            }
+            return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? `https://www.youtube-nocookie.com/embed/${id}?playsinline=1` : null;
+        }
+        if (media.kind === 'spotify' && url.hostname === 'open.spotify.com') {
+            const match = /^\/(?:intl-[a-z]{2}\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]{22})\/?$/.exec(url.pathname);
+            if (match) return `https://open.spotify.com/embed/${match[1]}/${match[2]}`;
+        }
+        return null;
+    }
+
+    function listenButton(song, media) {
+        const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
+        const label = `${provider}${song.media.some((other) => other.kind === media.kind && other !== media) ? ` (${media.lang.toUpperCase()})` : ''}`;
+        const button = h('button', { class: 'button small', type: 'button', title: `${t('listenHere')} · ${WL.name(media.lang)}`, 'aria-label': `${t('listenHere')}: ${label} · ${songTitle(song)}`, onclick: (event) => {
+            event.stopPropagation();
+            const src = playbackSource(media);
+            const dialog = h('dialog', { class: 'media-dialog', 'aria-labelledby': 'mediaPlayerTitle' },
+                h('div', { class: 'row between' },
+                    h('h2', { id: 'mediaPlayerTitle', text: `${provider} · ${songTitle(song)}` }),
+                    h('button', { class: 'button', type: 'button', text: t('close'), onclick: () => dialog.close() })),
+                src ? h('iframe', { class: `media-frame ${media.kind}`, src, title: `${provider}: ${songTitle(song)}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }) : null,
+                h('p', { class: 'muted', text: t(src ? 'playerHelp' : 'playerUnavailable') }),
+                h('a', { class: 'button', href: media.url, target: '_blank', rel: 'noopener noreferrer', text: t('openProvider', provider) }));
+            dialog.addEventListener('close', () => { dialog.remove(); button.focus({ preventScroll: true }); }, { once: true });
+            root.append(dialog);
+            dialog.showModal();
+        } }, playbackIcon(media.kind), h('span', { text: label }));
+        return button;
     }
     async function call(path, options = {}) {
         let response;
@@ -409,7 +483,7 @@
                 h('div', { class: 'grow' },
                     h('button', { class: 'name', type: 'button', 'data-action': 'select', 'aria-pressed': String(song === currentSong), text: songTitle(song), onclick: () => select(song, true, true) }),
                     h('span', { class: 'muted', text: song.artist || '' }),
-                    song.media?.length ? h('div', { class: 'listen' }, song.media.map((m) => h('a', { class: 'button small', href: m.url, target: '_blank', rel: 'noopener noreferrer', title: WL.name(m.lang), text: `${m.kind === 'spotify' ? '🎧 Spotify' : '▶ YouTube'}${song.media.some((o) => o.kind === m.kind && o !== m) ? ` (${m.lang.toUpperCase()})` : ''}`, onclick: (event) => event.stopPropagation() }))) : null),
+                    song.media?.length ? h('div', { class: 'listen' }, song.media.map((media) => listenButton(song, media))) : null),
                 editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; refreshSaveState(); if (song === currentSong) loadFrame(); } },
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
                     keys.map((k) => h('option', { value: k, text: k, selected: song.key === k })))
@@ -530,7 +604,7 @@
 
         const saveButton = editable ? h('button', { class: 'button button-primary', type: 'submit', text: t('save') }) : null;
         const saveStatus = h('span', { class: 'save-status', role: 'status', 'aria-live': 'polite' });
-        const playButton = plan.id ? h('button', { class: 'button button-primary', type: 'button', text: `▶ ${t('play')}`, onclick: () => showPlay(plan) }) : null;
+        const playButton = plan.id ? h('button', { class: 'button button-primary', type: 'button', onclick: () => showPlay(plan) }, playbackIcon('play'), h('span', { text: t('play') })) : null;
         const planActions = h('div', { class: 'row plan-actions' }, playButton, saveButton, editable ? saveStatus : null, message);
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
