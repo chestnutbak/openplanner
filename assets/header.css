@@ -3,6 +3,10 @@
 .hidden { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+@media (display-mode: standalone) {
+    /* Keep the native status-area backdrop from sampling a white root canvas. */
+    html { background-color: var(--navy, #252b49); }
+}
 .skip-link { position: fixed; top: 8px; left: 8px; z-index: 1000; padding: 12px 18px; border-radius: 5px; background: white; color: #252b49; transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--crimson, #a91b30) !important; outline-offset: 3px; }

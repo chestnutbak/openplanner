@@ -73,7 +73,7 @@ Thai song titles, lyrics and section labels use the looped Sarabun font for read
 
 The moon/sun button toggles an optional dark theme across the site, including individual-song Play and service-plan Play. On narrower screens it is in the account/language menu; Play has its own always-available button. Light mode remains the default. The choice is stored only in this browser (`wl_theme` local storage), stays in sync across open tabs and embedded plan charts, and does not change account preferences. If browser storage is blocked, the current page can still change theme but cannot remember it. Printed charts/PDF exports retain their normal light appearance.
 
-On iOS/iPadOS, installed apps request an opaque black status bar rather than a translucent overlay, keeping scrolling content out of the system status area. Fully close and reopen the installed app online after updating; iOS may retain launch-time appearance until the app restarts.
+On iOS/iPadOS, installed apps request an opaque black status bar rather than a translucent overlay. Standalone windows also paint the root canvas in the primary brand color so the native status-area backdrop does not blend against a white canvas; page content keeps its normal light/dark background. The operating system controls the final status-area treatment. Fully close and reopen the installed app online after updating; iOS may retain launch-time appearance until the app restarts.
 
 ## Public support and bug reports
 
