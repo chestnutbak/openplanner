@@ -242,7 +242,7 @@ if ($seoNoindex) {
         .single-play-settings { flex: 1 0 100%; }
         .transpose-bar.play-chart-controls { position: sticky; top: 0; z-index: 9; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px 8px; margin-bottom: 12px; background: var(--soft); }
         .single-play-settings .play-chart-controls { position: static; margin: 0; }
-        .play-chart-controls .chart-layout-control { display: flex; flex: 1 1 130px; min-width: 0; justify-content: space-between; gap: 6px; }
+        .play-chart-controls .chart-layout-control { display: flex; flex: 1 1 130px; flex-wrap: nowrap; min-width: 0; justify-content: space-between; gap: 6px; }
         .play-chart-controls .chart-layout-control > span { flex: 1; min-width: 0; }
         .play-chart-controls .chart-layout-control select { flex: 0 1 90px; width: 90px; min-width: 0; font-size: 16px; }
         .play-control-icon { display: block; width: 22px; height: 22px; }
