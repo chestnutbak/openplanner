@@ -118,7 +118,7 @@
 (() => {
     const messages = {
         en: {
-            songs: 'Songs', plans: 'Service plans', team: 'Team', my: 'My schedule', services: 'Services', people: 'People', teams: 'Teams', members: 'Access', organizationSettings: 'Organization settings',
+            songs: 'Songs', plans: 'Service plans', team: 'Team', my: 'My schedule', services: 'Services', people: 'People', teams: 'Teams', members: 'Access', settings: 'Settings', openSettingsConfirm: 'Open Settings and discard any unsaved changes?',
             org: 'Organization', newOrg: 'New organization', orgName: 'Organization name', create: 'Create', noOrg: 'You are not in an organization yet. Open an invitation link from your church, or register a new church with a separate account.', landTitle: 'Plan your church’s worship team', landIntro: 'Team helps your church organize everyone who serves, and share the song library with them.', landF1: 'Teams and positions, such as vocals, band, sound and slides', landF2: 'Schedule people for each service, with accept or decline replies', landF3: 'Automatic scheduling that shares the work fairly and respects unavailable dates', landF4: 'Notifications to the installed app, with reminders before each service', landF5: 'Invite volunteers and give leaders the access they need', landCta: 'Register your church', landCtaInvite: 'Create an account to join', landSignIn: 'Sign in', landHave: 'Already have an account?', landInvite: 'You have been invited to join a team. Sign in, or create an account, to accept.', createInAdmin: 'Create an organization in Admin',
             accept: 'Accept', decline: 'Decline', declineNote: 'Reason (optional)', nothing: 'Nothing scheduled.', confirmDeleteService: 'Delete this service, its song plan and all its team assignments?', blockouts: 'Dates I am unavailable', from: 'From', to: 'To', reason: 'Reason', add: 'Add', remove: 'Remove', save: 'Save', saved: 'Saved.',
             noPerson: 'You are not on this organization’s roster.', title: 'Title', date: 'Date', time: 'Time', newService: 'New service', playMode: 'Play mode', editSchedule: 'Edit schedule', nobodyScheduled: 'Nobody is scheduled yet.', noServices: 'No services yet.', backToServices: 'Back to services', serviceDetails: 'Service details', whoServes: 'Who is serving', addPerson: 'Add someone', pickPosition: 'Choose a position…', pickPerson: 'Choose a person…', pickBoth: 'Choose a position and a person.', assignBtn: 'Add to schedule', assign: 'Assign…', unassign: 'Remove',
@@ -130,7 +130,7 @@
             requestFailed: 'Request failed.', networkError: 'Could not reach the server.', linkCode: 'Link LINE / Messenger', linkHelp: 'Send this code to the organization’s LINE or Messenger account to receive notifications:',
         },
         th: {
-            songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', my: 'ตารางของฉัน', services: 'การนมัสการ', people: 'บุคคล', teams: 'ทีม', members: 'สิทธิ์', organizationSettings: 'การตั้งค่าองค์กร',
+            songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', my: 'ตารางของฉัน', services: 'การนมัสการ', people: 'บุคคล', teams: 'ทีม', members: 'สิทธิ์', settings: 'การตั้งค่า', openSettingsConfirm: 'เปิดการตั้งค่าและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?',
             org: 'องค์กร', newOrg: 'องค์กรใหม่', orgName: 'ชื่อองค์กร', create: 'สร้าง', noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เปิดลิงก์เชิญจากคริสตจักรของคุณ หรือลงทะเบียนคริสตจักรใหม่ด้วยบัญชีอื่น', landTitle: 'จัดทีมนมัสการของคริสตจักรคุณ', landIntro: 'ทีมช่วยให้คริสตจักรจัดระเบียบผู้ที่รับใช้ทั้งหมด และใช้คลังเพลงร่วมกัน', landF1: 'ทีมและตำแหน่ง เช่น นักร้อง วงดนตรี เสียง และสไลด์', landF2: 'จัดคนเข้าเวรแต่ละนมัสการ พร้อมตอบรับหรือปฏิเสธ', landF3: 'จัดตารางอัตโนมัติอย่างเป็นธรรม โดยเคารพวันที่ไม่สะดวก', landF4: 'แจ้งเตือนไปยังแอปที่ติดตั้ง พร้อมเตือนก่อนนมัสการ', landF5: 'เชิญอาสาสมัคร และให้สิทธิ์ที่จำเป็นแก่ผู้นำ', landCta: 'ลงทะเบียนคริสตจักรของคุณ', landCtaInvite: 'สร้างบัญชีเพื่อเข้าร่วม', landSignIn: 'เข้าสู่ระบบ', landHave: 'มีบัญชีอยู่แล้ว?', landInvite: 'คุณได้รับเชิญเข้าร่วมทีม เข้าสู่ระบบหรือสร้างบัญชีเพื่อตอบรับ', createInAdmin: 'สร้างองค์กรในหน้าผู้ดูแล',
             accept: 'ตอบรับ', decline: 'ปฏิเสธ', declineNote: 'เหตุผล (ไม่บังคับ)', nothing: 'ยังไม่มีตาราง', confirmDeleteService: 'ลบการนมัสการนี้ รวมถึงแผนเพลงและการมอบหมายทีมทั้งหมดหรือไม่?', blockouts: 'วันที่ฉันไม่ว่าง', from: 'ตั้งแต่', to: 'ถึง', reason: 'เหตุผล', add: 'เพิ่ม', remove: 'เอาออก', save: 'บันทึก', saved: 'บันทึกแล้ว',
             noPerson: 'คุณไม่ได้อยู่ในรายชื่อขององค์กรนี้', title: 'ชื่อ', date: 'วันที่', time: 'เวลา', newService: 'การนมัสการใหม่', playMode: 'โหมดนมัสการ', editSchedule: 'แก้ไขตาราง', nobodyScheduled: 'ยังไม่มีใครถูกจัดตาราง', noServices: 'ยังไม่มีการนมัสการ', backToServices: 'กลับไปที่รายการ', serviceDetails: 'รายละเอียด', whoServes: 'ผู้ที่รับใช้', addPerson: 'เพิ่มบุคลากร', pickPosition: 'เลือกตำแหน่ง…', pickPerson: 'เลือกบุคคล…', pickBoth: 'กรุณาเลือกตำแหน่งและบุคคล', assignBtn: 'เพิ่มในตาราง', assign: 'มอบหมาย…', unassign: 'เอาออก',
@@ -275,7 +275,6 @@
         const list = [...(data.level === 'viewer' ? [] : [['my', t('my')]]), ['services', t('services')]];
         if (atLeast('scheduler')) list.push(['planner', t('masterPlanner')]);
         const settingsTabs = [['people', t('people')], ['teams', t('teams')], ['members', t('members')]];
-        if (atLeast('admin')) list.push(['settings', t('organizationSettings')]);
         const inSettings = atLeast('admin') && settingsTabs.some(([key]) => key === tab);
         if (!inSettings && !list.some(([k]) => k === tab)) tab = list[0][0], editId = null, landed = false;
         const primaryTab = inSettings ? 'settings' : tab;
@@ -283,7 +282,7 @@
         const signature = list.map(([k, l]) => k + l).join('|');
         if (tabs.dataset.sig !== signature) {
             tabs.dataset.sig = signature;
-            tabs.replaceChildren(...list.map(([key, label]) => h('button', { role: 'tab', 'data-key': key, text: label, onclick: act(async () => { tab = key === 'settings' ? 'people' : key; editId = null; if (location.hash) history.pushState(null, '', location.pathname + location.search); msg.textContent = ''; await render(); }) })));
+            tabs.replaceChildren(...list.map(([key, label]) => h('button', { role: 'tab', 'data-key': key, text: label, onclick: act(async () => { tab = key; editId = null; if (location.hash) history.pushState(null, '', location.pathname + location.search); msg.textContent = ''; await render(); }) })));
         }
         for (const button of tabs.children) button.setAttribute('aria-selected', String(button.dataset.key === primaryTab));
         const picker = h('select', { id: 'organizationPicker', 'aria-label': t('switchOrg'), onchange: act(async (e) => {
@@ -298,8 +297,16 @@
         if (version !== renderVersion) return;
         root.classList.toggle('master-planner', tab === 'planner');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
-        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: list.find(([k]) => k === primaryTab)[1] })), orgs.length > 1 ? field(t('switchOrg'), picker) : null),
-            inSettings ? h('nav', { class: 'settings-tabs', role: 'tablist', 'aria-label': t('organizationSettings') },
+        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: inSettings ? t('settings') : list.find(([k]) => k === primaryTab)[1] })),
+            h('div', { class: 'row' }, orgs.length > 1 ? field(t('switchOrg'), picker) : null,
+                atLeast('admin') ? h('button', { class: 'button', text: t('settings'), 'aria-pressed': String(inSettings), onclick: act(async () => {
+                    if (inSettings) return;
+                    if (editId !== null && !confirm(t('openSettingsConfirm'))) return;
+                    tab = 'people'; editId = null;
+                    if (location.hash) history.pushState(null, '', location.pathname + location.search);
+                    msg.textContent = ''; await render();
+                }) }) : null)),
+            inSettings ? h('nav', { class: 'settings-tabs', role: 'tablist', 'aria-label': t('settings') },
                 settingsTabs.map(([key, label]) => h('button', { class: 'button', role: 'tab', 'aria-selected': String(tab === key), text: label, onclick: act(async () => { tab = key; msg.textContent = ''; await render(); }) }))) : null,
             inSettings ? h('h2', { text: t(tab) }) : null,
             data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
