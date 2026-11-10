@@ -1,7 +1,7 @@
 // Protected pages return to sign-in when the server confirms that their session is gone.
 (() => {
     const fetchOriginal = window.fetch.bind(window);
-    const version = document.currentScript?.dataset.appVersion;
+    const version = document.currentScript?.dataset.appVersion || document.querySelector('meta[name="app-version"]')?.content;
     let checking = null;
     let redirecting = false;
     let updating = false;
