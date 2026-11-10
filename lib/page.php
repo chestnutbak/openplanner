@@ -394,7 +394,7 @@ if ($seoNoindex) {
         </section>
 <?php if ($canAccessSongs): ?>
         <details class="recent-section">
-            <summary><h2 data-i18n="recentHeading">Recently added</h2></summary>
+            <summary><h2 data-i18n="recentHeading">Recently added songs</h2></summary>
             <div class="section-head"><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
             <div class="song-list" id="songList"><?= $seoDirectory ?></div>
         </details>
@@ -542,7 +542,7 @@ if ($seoNoindex) {
                 confirmDelete: (title) => `Delete “${title}”?`, requestFailed: 'Request failed.', networkError: 'Could not reach the server.',
                 signIn: 'Sign in', account: 'Account',
                 allSongs: 'Songs', plans: 'Service plans', homeHeading: 'Find a worship song', homeSub: 'Search by title or artist, then open the chart and pick your key.',
-                recentHeading: 'Recently added', browseAll: 'Browse all songs →', indexHeading: 'Songs', backToIndex: '← All songs', songNotFound: 'This song could not be found.',
+                recentHeading: 'Recently added songs', browseAll: 'Browse all songs →', indexHeading: 'Songs', backToIndex: '← All songs', songNotFound: 'This song could not be found.',
                 infoHeading: 'Song information', listen: 'Listen', downloads: 'Downloads', songNumber: 'Song number', releaseDate: 'Release date', originalKey: 'Original key', artist: 'Artist', writers: 'Writers', translator: 'Translator', commaSeparated: 'Separate names with commas',
             },
             th: {
