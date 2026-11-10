@@ -59,6 +59,22 @@
         .results { margin-top: 8px; border: 1px solid var(--line); border-radius: 5px; }
         .results .plan-row { padding: 8px 12px; }
         .results .plan-row:last-child { border-bottom: 0; }
+        .setlist-toolbar { margin: 14px 0 4px; }
+        .setlist-toolbar h2 { margin: 0; }
+        .setlist-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .plan-actions { margin: 12px 0 18px; }
+        .plan-actions .button { min-height: 44px; }
+        .setlist-editing .plan-row { background: #fafafb; }
+        .add-songs-dialog { width: min(680px, calc(100% - 26px)); max-height: 90vh; padding: 0; border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 24px 80px rgb(37 43 73 / 28%); }
+        .add-songs-dialog::backdrop { background: rgb(37 43 73 / 50%); }
+        .dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; color: white; background: var(--brand-gradient); }
+        .dialog-head h2 { margin: 0; color: white; font-size: 18px; }
+        .dialog-body { display: grid; gap: 10px; padding: 18px; }
+        .dialog-body input { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; }
+        .dialog-results { max-height: min(55vh, 500px); overflow-y: auto; }
+        .dialog-results .plan-row { flex-wrap: wrap; }
+        .dialog-results .plan-row .grow { min-width: 180px; }
+        .dialog-message { margin: 0; }
         .hidden { display: none !important; }
         main.wide { max-width: 1380px; padding-top: 24px; }
         .plan-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -111,6 +127,7 @@
             brand: 'OpenPlanner', songs: 'Songs', plans: 'Service plans', newPlan: 'New service plan', empty: 'No service plans yet.', songCount: (n) => `${n} song${n === 1 ? '' : 's'}`,
             name: 'Service name', date: 'Service date', notes: 'Notes', addSongs: 'Add songs', searchSongs: 'Search songs by title or artist…', add: 'Add', save: 'Save', delete: 'Delete', cancel: 'Back to services',
             setlist: 'Set list', noSongs: 'No songs in this plan yet.', up: 'Move up', down: 'Move down', remove: 'Remove', key: 'Key', original: 'Original', saved: 'Saved.',
+            editSetlist: 'Edit set list', doneEditing: 'Done editing', close: 'Close', added: 'Added to set list.',
             confirmDelete: 'Delete this service plan? Its set list and team assignments will be removed too.', readOnly: 'Only song planners and organization admins/owners can change song plans.', team: 'Team', noTeam: 'Service plans belong to a team. Join or create a team first.', openTeam: 'Open Team', by: 'by', open: 'Open', noResults: 'No songs found.', fromOsd: 'More from opensongdatabase', importAdd: 'Import and add', osdUnavailable: 'opensongdatabase is not available right now.',
             requestFailed: 'Request failed.', networkError: 'Could not reach the server.', unnamed: 'Untitled service', workspace: 'Song', prev: 'Previous', next: 'Next', pickSong: 'Select a song from the set list, or add songs to start.', planDetails: 'Service details', play: 'Play mode', exitPlay: 'Exit', songList: 'Songs', ofN: (i, n) => `Song ${i} of ${n}`, playHelp: 'Use the Previous and Next buttons or the arrow keys.', playEmpty: 'This plan has no songs yet.',
         },
@@ -118,6 +135,7 @@
             brand: 'OpenPlanner', songs: 'เพลง', plans: 'แผนนมัสการ', newPlan: 'สร้างแผนนมัสการใหม่', empty: 'ยังไม่มีแผนนมัสการ', songCount: (n) => `${n} เพลง`,
             name: 'ชื่อการนมัสการ', date: 'วันที่', notes: 'บันทึก', addSongs: 'เพิ่มเพลง', searchSongs: 'ค้นหาเพลงจากชื่อหรือศิลปิน…', add: 'เพิ่ม', save: 'บันทึก', delete: 'ลบ', cancel: 'กลับไปที่การนมัสการ',
             setlist: 'ลำดับเพลง', noSongs: 'ยังไม่มีเพลงในแผนนี้', up: 'เลื่อนขึ้น', down: 'เลื่อนลง', remove: 'เอาออก', key: 'คีย์', original: 'ต้นฉบับ', saved: 'บันทึกแล้ว',
+            editSetlist: 'แก้ไขลำดับเพลง', doneEditing: 'เสร็จสิ้น', close: 'ปิด', added: 'เพิ่มในลำดับเพลงแล้ว',
             confirmDelete: 'ลบแผนนมัสการนี้หรือไม่? รายการเพลงและการมอบหมายทีมจะถูกลบด้วย', readOnly: 'เฉพาะผู้วางแผนเพลง ผู้ดูแล และเจ้าขององค์กรเท่านั้นที่แก้ไขแผนเพลงได้', team: 'ทีม', noTeam: 'แผนนมัสการเป็นของทีม กรุณาเข้าร่วมหรือสร้างทีมก่อน', openTeam: 'เปิดหน้าทีม', by: 'โดย', open: 'เปิด', noResults: 'ไม่พบเพลง', fromOsd: 'เพิ่มเติมจาก opensongdatabase', importAdd: 'นำเข้าและเพิ่ม', osdUnavailable: 'ตอนนี้ไม่สามารถเชื่อมต่อ opensongdatabase ได้',
             requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', unnamed: 'การนมัสการที่ไม่มีชื่อ', workspace: 'เพลง', prev: 'ก่อนหน้า', next: 'ถัดไป', pickSong: 'เลือกเพลงจากรายการเพลง หรือเพิ่มเพลงเพื่อเริ่มต้น', planDetails: 'รายละเอียดการนมัสการ', play: 'โหมดนมัสการ', exitPlay: 'ออก', songList: 'เพลง', ofN: (i, n) => `เพลงที่ ${i} จาก ${n}`, playHelp: 'ใช้ปุ่มก่อนหน้า/ถัดไป หรือปุ่มลูกศร', playEmpty: 'แผนนี้ยังไม่มีเพลง',
         },
@@ -191,7 +209,7 @@
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
         // Drop the cached songs so edits made after the service show up the next time Play mode opens.
-        if (window.caches) caches.delete('wl-songs-v6').catch(() => {});
+        if (window.caches) caches.delete('wl-songs-v7').catch(() => {});
         playKeys = playVisible = null;
         history.replaceState(null, '', planUrl(service.id));
         showEditor(service);
@@ -271,9 +289,23 @@
         const manageService = plan.id ? !!plan.can_manage_service : canEdit;
         const message = h('p', { class: 'message', role: 'alert' });
         const setlist = h('div');
-        const results = h('div', { class: 'results hidden' });
-        const search = h('input', { type: 'search', placeholder: t('searchSongs'), autocomplete: 'off' });
+        let setlistEditing = false;
+        const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
+        const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
+        const dialogMessage = h('p', { class: 'message dialog-message', role: 'status', 'aria-live': 'polite' });
+        const addDialog = h('dialog', { class: 'add-songs-dialog', 'aria-labelledby': 'addSongsDialogTitle' },
+            h('div', { class: 'dialog-head' },
+                h('h2', { id: 'addSongsDialogTitle', text: t('addSongs') }),
+                h('button', { class: 'button small', type: 'button', text: `× ${t('close')}`, 'aria-label': t('close'), onclick: () => addDialog.close() })),
+            h('div', { class: 'dialog-body' }, search, results, dialogMessage));
+        addDialog.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                addDialog.close();
+            }
+        });
         let timer;
+        let searchGeneration = 0;
         let currentSong = plan.songs[0] || null;
         const frame = h('iframe', { class: 'song-frame', title: t('workspace') });
         const placeholder = h('p', { class: 'muted workspace-empty', text: t('pickSong') });
@@ -300,6 +332,7 @@
         }
 
         function renderSetlist() {
+            setlist.classList.toggle('setlist-editing', setlistEditing);
             setlist.replaceChildren(...(plan.songs.length ? plan.songs.map((song, index) => h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('select, button')) select(song, true); } },
                 h('span', { class: 'num', text: String(index + 1) }),
                 h('div', { class: 'grow' },
@@ -309,13 +342,31 @@
                 h('select', { disabled: !editable, title: t('key'), 'aria-label': t('key'), onchange: (event) => { song.key = event.target.value; if (song === currentSong) loadFrame(); } },
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
                     keys.map((k) => h('option', { value: k, text: k, selected: song.key === k }))),
-                editable ? h('button', { class: 'button small', type: 'button', title: t('up'), text: '↑', disabled: index === 0, onclick: () => { plan.songs.splice(index - 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
-                editable ? h('button', { class: 'button small', type: 'button', title: t('down'), text: '↓', disabled: index === plan.songs.length - 1, onclick: () => { plan.songs.splice(index + 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
-                editable ? h('button', { class: 'button small button-danger', type: 'button', title: t('remove'), text: '×', onclick: () => { plan.songs.splice(index, 1); if (song === currentSong) { currentSong = plan.songs[0] || null; loadFrame(); } renderSetlist(); } }) : null,
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', title: t('up'), 'aria-label': t('up'), text: '↑', disabled: index === 0, onclick: () => { plan.songs.splice(index - 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', title: t('down'), 'aria-label': t('down'), text: '↓', disabled: index === plan.songs.length - 1, onclick: () => { plan.songs.splice(index + 1, 0, plan.songs.splice(index, 1)[0]); renderSetlist(); } }) : null,
+                editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', title: t('remove'), 'aria-label': t('remove'), text: '×', onclick: () => { plan.songs.splice(index, 1); if (song === currentSong) { currentSong = plan.songs[0] || null; loadFrame(); } renderSetlist(); } }) : null,
             )) : [h('p', { class: 'muted', text: t('noSongs') })]));
         }
 
         const addToPlan = (song) => { plan.songs.push({ song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
+        const editSetlistButton = editable ? h('button', { class: 'button small', type: 'button', 'aria-pressed': 'false', text: t('editSetlist'), onclick: () => {
+            setlistEditing = !setlistEditing;
+            editSetlistButton.setAttribute('aria-pressed', String(setlistEditing));
+            editSetlistButton.textContent = t(setlistEditing ? 'doneEditing' : 'editSetlist');
+            renderSetlist();
+        } }) : null;
+        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', text: `+ ${t('addSongs')}`, onclick: () => {
+            searchGeneration++;
+            clearTimeout(timer);
+            search.value = '';
+            results.replaceChildren();
+            results.classList.add('hidden');
+            dialogMessage.className = 'message dialog-message';
+            dialogMessage.textContent = '';
+            addDialog.showModal();
+            search.focus();
+        } }) : null;
+        addDialog.addEventListener('close', () => addSongsButton?.focus({ preventScroll: true }));
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         function osdPreview(song) {
@@ -349,26 +400,59 @@
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` }), osdPreview(song)),
                 h('button', { class: 'button small', type: 'button', text: `+ ${t('importAdd')}`, onclick: async (event) => {
                     event.target.disabled = true;
-                    try { addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }) })).song); }
-                    catch (error) { message.className = 'message error'; message.textContent = error.message; }
+                    try {
+                        addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }) })).song);
+                        dialogMessage.className = 'message ok dialog-message';
+                        dialogMessage.textContent = t('added');
+                    } catch (error) {
+                        dialogMessage.className = 'message error dialog-message';
+                        dialogMessage.textContent = error.message;
+                    }
                     event.target.disabled = false;
                 } })))];
         }
 
-        async function runSearch() {
+        async function runSearch(generation) {
+            if (generation !== searchGeneration) return;
             const query = search.value.trim();
-            if (!query) { results.classList.add('hidden'); return; }
+            if (!query) {
+                results.classList.add('hidden');
+                results.replaceChildren();
+                dialogMessage.textContent = '';
+                return;
+            }
+            dialogMessage.className = 'message dialog-message';
+            dialogMessage.textContent = '';
+            results.classList.add('hidden');
             const { songs } = await call(`api.php?ui=${lang}&langs=${WL.content.join(",")}&q=${encodeURIComponent(query)}&limit=30`);
             const remote = manageService ? await osdRows(query, new Set(songs.map((song) => song.id))) : [];
-            if (search.value.trim() !== query) return;
+            if (generation !== searchGeneration || search.value.trim() !== query) return;
             results.replaceChildren(...(songs.length ? songs.slice(0, 15).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: songTitle(song) }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
-                h('button', { class: 'button small', type: 'button', text: `+ ${t('add')}`, onclick: () => addToPlan(song) }),
+                h('button', { class: 'button small', type: 'button', text: `+ ${t('add')}`, onclick: () => {
+                    addToPlan(song);
+                    dialogMessage.className = 'message ok dialog-message';
+                    dialogMessage.textContent = t('added');
+                } }),
             )) : remote.length ? [] : [h('p', { class: 'muted', style: 'padding:10px 12px;margin:0', text: t('noResults') })]), ...remote);
             results.classList.remove('hidden');
         }
-        search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => runSearch().catch((error) => { message.className = 'message error'; message.textContent = error.message; }), 200); });
+        search.addEventListener('input', () => {
+            const generation = ++searchGeneration;
+            clearTimeout(timer);
+            timer = setTimeout(() => runSearch(generation).catch((error) => {
+                if (generation !== searchGeneration) return;
+                dialogMessage.className = 'message error dialog-message';
+                dialogMessage.textContent = error.message;
+            }), 200);
+        });
 
+        const planActions = h('div', { class: 'row plan-actions' },
+            plan.id ? h('button', { class: 'button button-primary', type: 'button', text: `▶ ${t('play')}`, onclick: () => showPlay({ ...plan, songs: plan.songs }) }) : null,
+            editable ? h('button', { class: 'button button-primary', type: 'submit', text: t('save') }) : null);
+        const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
+            h('h2', { text: t('setlist') }),
+            h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault();
             if (!editable) { message.className = 'message error'; message.textContent = t('readOnly'); return; }
@@ -385,6 +469,7 @@
                 if (ok) { ok.className = 'message ok'; ok.textContent = t('saved'); }
             } catch (error) { message.className = 'message error'; message.textContent = error.message; }
         } },
+            planActions,
             h('details', { class: 'plan-settings', open: !plan.id },
                 h('summary', { text: t('planDetails') }),
                 h('div', { class: 'stack' },
@@ -392,12 +477,10 @@
                         h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !manageService })),
                         h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: isoToDmy(plan.service_date), disabled: !manageService }))),
                     h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000, disabled: !manageService }, plan.notes || '')))),
-            h('h2', { text: t('setlist') }), setlist,
-            editable ? h('div', { class: 'field' }, h('label', { text: t('addSongs') }), search, results) : h('p', { class: 'muted', text: t('readOnly') }),
+            setlistToolbar, setlist,
+            !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
             message,
             h('div', { class: 'row' },
-                plan.id ? h('button', { class: 'button button-primary', type: 'button', text: `▶ ${t('play')}`, onclick: () => showPlay({ ...plan, songs: plan.songs }) }) : null,
-                editable ? h('button', { class: 'button', type: 'submit', text: t('save') }) : null,
                 manageService && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
                     if (!window.confirm(t('confirmDelete'))) return;
                     try { await send('DELETE', { id: plan.id }); await showList(); } catch (error) { message.className = 'message error'; message.textContent = error.message; }
@@ -410,7 +493,7 @@
         } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
         root.replaceChildren(h('div', { class: 'plan-layout' },
             h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, h('h1', { text: plan.id ? plan.title : t('newPlan') }), form),
-            workspace));
+            workspace), addDialog);
         renderSetlist();
         loadFrame();
     }

@@ -58,6 +58,10 @@
         .table-wrap { overflow-x: auto; }
         .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .hidden { display: none !important; }
+        details > summary { display: list-item; padding: 10px 0; color: var(--link); cursor: pointer; font-weight: 600; }
+        details > form, details > .stack { margin-top: 14px; }
+        .security-group > .card { margin: 0; padding: 0; border: 0; }
+        .security-group > .card + .card { padding-top: 12px; border-top: 1px solid var(--line); }
         @media (max-width: 560px) { .form-grid, .codes { grid-template-columns: 1fr; } }
     </style>
 </head>
@@ -122,6 +126,8 @@
                 server: 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้', already_enabled: 'เปิดใช้ 2FA อยู่แล้ว', not_found: 'ไม่พบข้อมูล', bad_request: 'คำขอไม่ถูกต้อง', method: 'ไม่รองรับ',
             },
         };
+        Object.assign(messages.en, { preferences: 'Preferences', security: 'Security', appInstallation: 'App installation', interfaceLanguage: 'Interface language', appearance: 'Appearance' });
+        Object.assign(messages.th, { preferences: 'การตั้งค่า', security: 'ความปลอดภัย', appInstallation: 'ติดตั้งแอป', interfaceLanguage: 'ภาษาเมนู', appearance: 'รูปแบบหน้าจอ' });
         let lang = WL.ui;
         const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
         const root = document.getElementById('root');
@@ -269,7 +275,7 @@
         }
         function twofaCard() {
             const box = h('p', { class: 'message', role: 'alert' });
-            const card = h('div', { class: 'card stack' }, h('h2', {}, t('twofa') + ' ', h('span', { class: `badge${me.totp_enabled ? '' : ' off'}`, text: me.totp_enabled ? t('on') : t('off') })));
+            const card = h('details', { class: 'card', open: !!view.setup }, h('summary', {}, t('twofa') + ' ', h('span', { class: `badge${me.totp_enabled ? '' : ' off'}`, text: me.totp_enabled ? t('on') : t('off') })));
             if (view.setup) {
                 card.append(h('p', { text: t('scanQr') }), qrSvg(view.setup.uri), h('code', { class: 'secret', text: view.setup.secret }),
                     h('form', { class: 'stack', onsubmit: submitHandler(box, async (data) => {
@@ -303,7 +309,7 @@
         }
         function passwordCard() {
             const box = h('p', { class: 'message', role: 'alert' });
-            return h('div', { class: 'card' }, h('h2', { text: t('changePassword') }), h('form', { class: 'stack', onsubmit: submitHandler(box, async (data, form) => {
+            return h('details', { class: 'card' }, h('summary', { text: t('changePassword') }), h('form', { class: 'stack', onsubmit: submitHandler(box, async (data, form) => {
                 await call('password', { current_password: data.get('current'), new_password: data.get('next') });
                 form.reset(); showMessage(box, t('saved'), 'ok');
             }) }, field('current', 'currentPassword', { type: 'password', autocomplete: 'current-password', required: true }),
@@ -333,8 +339,6 @@
                 card.append(h('div', { class: 'field' }, h('label', { for: 'notifyPref', text: nt('pref') }), pref));
                 const P = window.WLPwa;
                 if (P) {
-                    if (P.standalone()) card.append(h('p', { class: 'muted', text: nt('installed') }));
-                    else card.append(h('p', { class: 'muted', text: nt('installHelp') }), h('button', { class: 'button', type: 'button', text: nt('installBtn'), onclick: guard(async () => { await P.requestInstall(); }) }));
                     if (!P.pushSupported()) { if (!P.needsIosHint()) card.append(h('p', { class: 'muted', text: nt('unsupported') })); }
                     else if (P.pushDenied()) card.append(h('p', { class: 'muted', text: nt('denied') }));
                     else if (await P.isSubscribed()) {
@@ -347,6 +351,23 @@
                 }
                 card.append(box);
             })().catch((error) => card.append(h('p', { class: 'message error', text: error.message })));
+            return card;
+        }
+        function installationCard() {
+            const box = h('p', { class: 'message', role: 'status' });
+            const P = window.WLPwa;
+            const card = h('section', { class: 'card stack' }, h('h2', { text: t('appInstallation') }));
+            if (P?.standalone() || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) card.append(h('p', { class: 'muted', text: nt('installed') }));
+            else {
+                card.append(h('p', { class: 'muted', text: nt('installHelp') }), h('button', { class: 'button', type: 'button', text: nt('installBtn'), onclick: async () => {
+                    try {
+                        if (!window.WLPwa) throw new Error(t('network'));
+                        await window.WLPwa.requestInstall();
+                    }
+                    catch (error) { showMessage(box, error.message); }
+                } }));
+            }
+            card.append(box);
             return card;
         }
         function songDisplayCard() {
@@ -363,7 +384,10 @@
                     showMessage(box, error.message);
                 } finally { toggle.disabled = false; }
             });
-            return h('div', { class: 'card stack' }, h('h2', { text: t('songDisplay') }),
+            return h('section', { class: 'card stack' }, h('h2', { text: t('preferences') }),
+                h('div', { class: 'field' }, h('span', { text: t('interfaceLanguage') }), h('span', { id: 'accountUiLanguage' })),
+                h('div', { class: 'field' }, h('span', { text: t('appearance') }), h('button', { type: 'button', class: 'theme-toggle', 'data-wl-theme': '', 'aria-label': t('appearance'), 'aria-pressed': 'false' })),
+                h('h3', { text: t('songDisplay') }),
                 h('label', { class: 'row', for: 'enableNashville' }, toggle, t('enableNashville')),
                 h('p', { class: 'muted', text: t('nashvilleHelp') }),
                 !songPrefs.nashville_available ? h('p', { class: 'muted', text: t('nashvilleMigration') }) : null, box);
@@ -372,7 +396,8 @@
             const header = h('div', { class: 'card row', style: 'justify-content:space-between' },
                 h('div', {}, h('div', { class: 'muted', text: t('signedInAs') }), h('strong', { text: me.display_name || me.username }), ' ', h('span', { class: 'badge', text: t(`role_${me.role}`) })),
                 h('button', { class: 'button', type: 'button', text: t('signOut'), onclick: async () => { await call('logout', {}); view = { step: 'login' }; await refresh(); render(); } }));
-            return h('div', {}, h('h1', { text: t('account') }), header, songDisplayCard(), notificationsCard(), twofaCard(), passwordCard());
+            return h('div', {}, h('h1', { text: t('account') }), header, songDisplayCard(), notificationsCard(),
+                h('section', { class: 'card stack security-group' }, h('h2', { text: t('security') }), passwordCard(), twofaCard()), installationCard());
         }
         function render() {
             applyStatic();
@@ -383,6 +408,10 @@
             else if (me) node = renderAccount();
             else node = renderLogin();
             root.replaceChildren(node);
+            const accountLanguage = document.getElementById('accountUiLanguage');
+            if (accountLanguage) WL.mountUiPicker(accountLanguage, { inline: true });
+            window.WLTheme?.refresh();
+            if (view.setup) document.getElementById('code')?.focus();
         }
 
         WL.mountUiPicker(document.getElementById('uiLangPicker'));

@@ -236,6 +236,9 @@
             h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'teamDialogTitle', text: title }),
                 h('button', { class: 'button small', type: 'button', text: t('close'), onclick: () => dialog.close() })), content);
         dialog.addEventListener('close', () => { dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus(); });
+        dialog.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+        });
         root.append(dialog);
         dialog.showModal();
         return dialog;

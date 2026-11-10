@@ -1,4 +1,4 @@
-// Shared header behaviour: translated labels, sign-in state, which links are visible and the mobile account dropdown.
+// Shared header behaviour: translated labels, sign-in state, visible links and the account disclosure.
 (() => {
     const labels = {
         en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', suggestions: 'Suggestions', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
@@ -44,7 +44,8 @@
         
         document.getElementById('adminLink')?.classList.toggle('hidden', !user || user.role !== 'admin');
         document.getElementById('songsLink')?.classList.toggle('hidden', !canAccessSongs);
-        document.getElementById('contentLangPicker')?.classList.toggle('hidden', !canAccessSongs);
+        const contentPicker = document.getElementById('contentLangPicker');
+        contentPicker?.classList.toggle('hidden', !canAccessSongs || contentPicker.dataset.context !== 'songs');
         const admin = document.getElementById('adminLink');
         if (admin && user?.role === 'admin') {
             admin.href = alertCount ? 'admin#system' : 'admin';
@@ -66,11 +67,16 @@
     }
 
     function setOpen(open) {
+        if (tools) tools.hidden = !open;
         tools?.classList.toggle('open', open);
+        if (!open) document.dispatchEvent(new Event('wl-close'));
         button?.setAttribute('aria-expanded', String(open));
     }
     button?.addEventListener('click', (event) => { event.stopPropagation(); setOpen(!tools.classList.contains('open')); });
     document.addEventListener('click', (event) => { if (tools?.classList.contains('open') && !tools.contains(event.target)) setOpen(false); });
+    document.addEventListener('focusin', (event) => {
+        if (tools?.classList.contains('open') && !tools.contains(event.target) && !button?.contains(event.target)) setOpen(false);
+    });
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && tools?.classList.contains('open')) { setOpen(false); button?.focus(); }
         const tab = event.target.closest?.('[role="tab"]');

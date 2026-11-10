@@ -264,6 +264,11 @@ The interface keeps frequent tasks visible and groups less frequent controls:
 - **Settings > People:** search by name or filter by team. Expand a person for **Details**, **Positions & skills**, **Availability** and **Monthly serving limits**.
 - **Settings > Teams:** expand a team to see positions and people needed. Each position's **Position settings** contains priority, leader-booking options and removal. Team deletion is under **More actions**.
 - **Settings > Access:** role badges summarize membership; **Edit access** opens a focused editor. **Create invitation link** opens a dialog with a selectable generated link. Role explanations are under **About access levels**.
+- **Header and Account:** theme, interface language and account tools share one account menu on every screen size. Song-language controls stay on song/library/plan screens. Account groups preferences, notifications, app installation and security; password/2FA forms expand on demand.
+- **Site administration:** user search and role/status filters narrow the list. Add users in a dialog and expand a user's actions only when needed. System tools are grouped by purpose.
+- **Home:** the upcoming service is the main focus; **Recently added** is expandable.
+- **Song plans:** Save/Play stay prominent; **Add songs** opens search in a dialog. Use set-list edit mode for reorder/removal; planned keys remain directly selectable.
+- **Charts:** key, Chords and Play stay visible; **Display** holds secondary display options and **Song information** contains metadata. Nashville remains available only to opted-in accounts and continues to modify the Chords display.
 
 These are presentation changes only: existing server permissions, selected-month scheduling, availability checks and member self-service rules still apply. Dialogs support Escape/Close and restore focus to the opener.
 

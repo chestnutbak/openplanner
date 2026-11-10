@@ -147,9 +147,10 @@ if ($seoNoindex) {
         .button-danger { color: var(--crimson); }
         .icon-button { width: 38px; padding: 0; font-size: 18px; }
         .page { max-width: 980px; margin: 0 auto; padding: 24px 24px 56px; }
-        .upcoming h1 { margin: 0 0 16px; color: var(--ink); font-family: var(--heading-font); font-size: 28px; }
-        .upcoming-card { padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
-        .upcoming-card h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--heading-font); font-size: 22px; }
+        .upcoming { margin-bottom: 42px; }
+        .upcoming h1 { margin: 0 0 16px; color: var(--ink); font-family: var(--heading-font); font-size: 30px; }
+        .upcoming-card { padding: 28px; border: 2px solid var(--navy); border-radius: 8px; background: linear-gradient(135deg, #f8f8fa, var(--white) 55%); box-shadow: 0 5px 18px rgb(37 43 73 / 10%); }
+        .upcoming-card h2 { margin: 0 0 6px; color: var(--ink); font-family: var(--heading-font); font-size: 26px; }
         .upcoming-card h3 { margin: 20px 0 8px; color: var(--ink); font-size: 16px; }
         .upcoming-card p { margin: 6px 0; }
         .upcoming-card .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -158,6 +159,13 @@ if ($seoNoindex) {
         .upcoming-song { display: flex; justify-content: space-between; gap: 16px; }
         .upcoming-key { flex: none; font-weight: 700; color: var(--crimson); }
         .upcoming-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+        .recent-section { margin-top: 28px; border-top: 1px solid var(--line); }
+        .recent-section > summary { display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; color: var(--link); cursor: pointer; list-style: none; }
+        .recent-section > summary::-webkit-details-marker { display: none; }
+        .recent-section > summary::after { content: "+"; color: var(--muted); font-size: 24px; }
+        .recent-section[open] > summary::after { content: "−"; }
+        .recent-section > summary h2 { margin: 0; color: var(--ink); font-family: var(--heading-font); font-size: 20px; }
+        .recent-section .section-head { margin: 0 0 10px; }
         .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 10px; }
         .section-head h2 { margin: 0; color: var(--ink); font-family: var(--heading-font); font-size: 20px; font-weight: 700; }
         .section-head a, .back-link { color: var(--link); font-weight: 600; text-decoration: none; }
@@ -224,9 +232,20 @@ if ($seoNoindex) {
         .song-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start; }
         .song-main { min-width: 0; }
         .song-sidebar { position: sticky; top: 16px; display: grid; gap: 18px; min-width: 0; }
-        .song-info, .song-controls { padding: 18px 20px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
+        .song-info { border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
         .song-panel-heading { margin: 0 0 14px; color: var(--ink); font: 600 18px/1.4 var(--heading-font); }
-        .song-controls .transpose-bar { padding: 0; border: 0; background: transparent; flex-direction: column; align-items: stretch; }
+        .song-primary-controls { flex-wrap: wrap; gap: 10px 18px; }
+        .song-primary-controls .chart-layout-control { display: grid; flex: 1 1 190px; grid-template-columns: minmax(0, 1fr) 100px; gap: 12px; }
+        #songView .song-primary-controls select { width: 100%; }
+        .chart-display-controls { padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
+        .chart-display-controls > summary { color: var(--link); font-weight: 600; cursor: pointer; }
+        .display-control-list { display: grid; gap: 12px; padding-top: 12px; }
+        .display-control-list .chart-layout-control { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; }
+        #songView .display-control-list select { width: 100%; }
+        .song-info { padding: 0; }
+        .song-info > summary { margin: 0; padding: 16px 18px; color: var(--ink); font: 600 18px/1.4 var(--heading-font); cursor: pointer; }
+        .song-info[open] > summary { padding-bottom: 10px; }
+        .song-info-content { padding: 0 18px 16px; }
         body.single-song-playing .song-sidebar { display: none; }
         .info-row { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
         .info-row:first-child { padding-top: 0; }
@@ -269,9 +288,7 @@ if ($seoNoindex) {
         }
         .lyrics-columns .line, .lyrics-columns .lyric-section { break-inside: avoid; }
         .chart-layout-control { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px; }
-        .song-controls .chart-layout-control { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 12px; }
-        #songView .song-controls .chart-layout-control select { width: 100%; }
-        .song-controls .chord-switch input { margin-left: 0; }
+        .song-primary-controls .chord-switch input { margin-left: 0; }
         .chord-switch { min-height: 44px; cursor: pointer; }
         .chord-switch input { appearance: none; flex: none; width: 44px; height: 26px; margin: 0 0 0 6px; padding: 3px; border: 1px solid #626262; border-radius: 999px; background: #e2e4e9; cursor: pointer; }
         .chord-switch input::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: #626262; }
@@ -362,8 +379,11 @@ if ($seoNoindex) {
             <div class="upcoming-card" id="upcomingService" aria-live="polite">Loading service…</div>
         </section>
 <?php if ($canAccessSongs): ?>
-        <div class="section-head"><h2 data-i18n="recentHeading">Recently added</h2><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
-        <div class="song-list" id="songList"><?= $seoDirectory ?></div>
+        <details class="recent-section">
+            <summary><h2 data-i18n="recentHeading">Recently added</h2></summary>
+            <div class="section-head"><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
+            <div class="song-list" id="songList"><?= $seoDirectory ?></div>
+        </details>
 <?php endif; ?>
 <?php elseif ($page === 'songs'): ?>
         <div class="section-head"><h2 data-i18n="indexHeading">Songs</h2><span class="source-meta" id="visibleCount"></span></div>
@@ -575,6 +595,12 @@ if ($seoNoindex) {
         Object.assign(messages.th, { textSize: 'ขนาดตัวอักษร' });
         Object.assign(messages.en, { controlsHeading: 'Song controls' });
         Object.assign(messages.th, { controlsHeading: 'ตัวควบคุมเพลง' });
+        Object.assign(messages.en, { displayHeading: 'Display' });
+        Object.assign(messages.th, { displayHeading: 'การแสดงผล' });
+        Object.assign(messages.en, { songStatus: 'Status' });
+        Object.assign(messages.th, { songStatus: 'สถานะ' });
+        Object.assign(messages.en, { nashvilleNumbers: 'Nashville Numbers' });
+        Object.assign(messages.th, { nashvilleNumbers: 'ตัวเลขแนชวิลล์' });
         Object.assign(messages.en, { chordsLabel: 'Chords' });
         Object.assign(messages.th, { chordsLabel: 'คอร์ด' });
         Object.assign(messages.en, { match_title: 'Title match', match_alternative: 'Alternative title', match_artist: 'Artist match', match_credits: 'Credit match', match_lyrics: 'Lyric match', match_similar: 'Similar title', match_exact: 'Search match' });
@@ -956,6 +982,7 @@ if ($seoNoindex) {
         let songPlaying = false;
         let songPlayScroll = 0;
         let playColumnMode = 'auto';
+        let displayControlsOpen = false;
         function setSongPlaying(playing) {
             if (playing && !selectedSong) return;
             if (playing) songPlayScroll = window.scrollY;
@@ -997,7 +1024,7 @@ if ($seoNoindex) {
                 if (songMissing) ui.songView.append(Object.assign(document.createElement('div'), { className: 'empty-list', textContent: t('songNotFound') }));
                 return;
             }
-            ui.sourceMeta.textContent = [`#${selectedSong.display_number}`, selectedSong.local_edited_at ? t('locallyEdited') : ''].filter(Boolean).join(' · ');
+            ui.sourceMeta.textContent = '';
             ui.songView.className = 'reader';
             const heading = document.createElement('div');
             heading.className = 'song-heading';
@@ -1016,8 +1043,8 @@ if ($seoNoindex) {
             key.textContent = shownKey();
             heading.append(identity, key);
 
-            const controls = document.createElement('div');
-            controls.className = 'transpose-bar';
+            const primaryControls = document.createElement('div');
+            primaryControls.className = 'transpose-bar song-primary-controls';
             const label = document.createElement('label');
             label.htmlFor = 'targetKey';
             label.textContent = t('displayKey');
@@ -1050,17 +1077,19 @@ if ($seoNoindex) {
                 document.getElementById('chordSwitch')?.focus({ preventScroll: true });
             });
             toggle.append(chordLabel, chordSwitch);
-            controls.append(keyControl, toggle);
             const playControls = songPlaying || <?= $embed && isset($_GET['play']) ? 'true' : 'false' ?>;
             if (<?= $embed ? 'true' : 'false' ?>) {
                 // Set list songs use the key chosen in the plan.
-                controls.replaceChildren(toggle);
+                primaryControls.append(toggle);
+            } else {
+                primaryControls.append(keyControl, toggle);
             }
+            let numberControl = null;
             if (nashvilleEnabled) {
-                const numberControl = document.createElement('label');
+                numberControl = document.createElement('label');
                 numberControl.className = 'chart-layout-control chord-switch';
                 const numberLabel = document.createElement('span');
-                numberLabel.textContent = 'Nashville Numbers';
+                numberLabel.textContent = t('nashvilleNumbers');
                 const numberSwitch = document.createElement('input');
                 numberSwitch.type = 'checkbox';
                 numberSwitch.id = 'nashvilleSwitch';
@@ -1074,8 +1103,16 @@ if ($seoNoindex) {
                     document.getElementById('nashvilleSwitch')?.focus({ preventScroll: true });
                 });
                 numberControl.append(numberLabel, numberSwitch);
-                controls.append(numberControl);
             }
+            const displayControls = document.createElement('details');
+            displayControls.className = 'chart-display-controls';
+            displayControls.open = displayControlsOpen;
+            displayControls.addEventListener('toggle', () => { displayControlsOpen = displayControls.open; });
+            const displaySummary = document.createElement('summary');
+            displaySummary.textContent = t('displayHeading');
+            const displayList = document.createElement('div');
+            displayList.className = 'display-control-list';
+            if (numberControl) displayList.append(numberControl);
             const columnControl = document.createElement('label');
             columnControl.className = 'chart-layout-control';
             const columnLabel = document.createElement('span');
@@ -1088,7 +1125,7 @@ if ($seoNoindex) {
             columnSelect.value = WLChartLayout.getMode();
             columnSelect.addEventListener('change', () => WLChartLayout.setMode(columnSelect.value));
             columnControl.append(columnLabel, columnSelect);
-            if (playControls) controls.append(columnControl);
+            if (playControls) displayList.append(columnControl);
             const zoomControl = document.createElement('label');
             zoomControl.className = 'chart-layout-control';
             const zoomLabel = document.createElement('span');
@@ -1105,12 +1142,14 @@ if ($seoNoindex) {
                 WLChartLayout.refresh();
             });
             zoomControl.append(zoomLabel, zoomSelect);
-            if (playControls) controls.append(zoomControl);
+            if (playControls) displayList.append(zoomControl);
             ui.songView.style.setProperty('--chart-zoom', String(playControls ? textZoom / 100 : 1));
+            displayControls.append(displaySummary, displayList);
             const main = document.createElement('div');
             main.className = 'song-main';
             main.append(heading);
-            if (songPlaying || <?= $embed ? 'true' : 'false' ?>) main.append(controls);
+            main.append(primaryControls);
+            if (playControls || nashvilleEnabled) main.append(displayControls);
             const lyrics = renderLyrics(selectedSong.lyrics, selectedSong.lyric_line_groups);
             main.append(lyrics);
             const layout = document.createElement('div');
@@ -1119,14 +1158,7 @@ if ($seoNoindex) {
             if (!songPlaying && !<?= $embed ? 'true' : 'false' ?>) {
                 const sidebar = document.createElement('div');
                 sidebar.className = 'song-sidebar';
-                const panel = document.createElement('section');
-                panel.className = 'song-controls';
-                const panelHeading = document.createElement('h2');
-                panelHeading.className = 'song-panel-heading';
-                panelHeading.textContent = t('controlsHeading');
-                panel.append(panelHeading, controls);
-                if (auth.user) panel.append(renderSongTools());
-                sidebar.append(panel, renderInfo(selectedSong));
+                sidebar.append(renderInfo(selectedSong));
                 layout.append(sidebar);
             }
             ui.songView.append(layout);
@@ -1141,13 +1173,15 @@ if ($seoNoindex) {
         }
 
         function renderInfo(song) {
-            const aside = document.createElement('aside');
+            const aside = document.createElement('details');
             aside.className = 'song-info';
             aside.setAttribute('aria-label', t('infoHeading'));
-            const heading = document.createElement('h2');
+            const heading = document.createElement('summary');
             heading.className = 'song-panel-heading';
             heading.textContent = t('infoHeading');
-            aside.append(heading);
+            const content = document.createElement('div');
+            content.className = 'song-info-content';
+            aside.append(heading, content);
             const add = (label, value, linked) => {
                 const items = linked ? String(value || '').split(/\s*[,،;]\s*/).filter(Boolean) : [];
                 if (linked ? !items.length : !value) return;
@@ -1167,9 +1201,10 @@ if ($seoNoindex) {
                     body.textContent = value;
                 }
                 row.append(name, body);
-                aside.append(row);
+                content.append(row);
             };
             add(t('songNumber'), song.display_number);
+            if (song.local_edited_at) add(t('songStatus'), t('locallyEdited'));
             add(t('releaseDate'), formatMonthYear(song.release_date));
             add(t('originalKey'), song.original_key);
             add(t('artist'), song.artist, true);
@@ -1199,7 +1234,7 @@ if ($seoNoindex) {
                     body.append(link);
                 }
                 row.append(name, body);
-                aside.append(row);
+                content.append(row);
             }
             const files = Object.keys(downloadFormats);
             {
@@ -1218,7 +1253,7 @@ if ($seoNoindex) {
                     body.append(link);
                 }
                 row.append(name, body);
-                aside.append(row);
+                content.append(row);
             }
             return aside;
         }

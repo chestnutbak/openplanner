@@ -48,6 +48,17 @@
         .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .hidden { display: none !important; }
         .tabs { margin: 0 0 20px; }
+        .user-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        .user-filters .field:first-child { flex: 1 1 240px; }
+        .row-actions summary { display: list-item; padding: 10px 0; color: var(--link); cursor: pointer; white-space: nowrap; }
+        .row-actions .stack { min-width: 180px; margin: 8px 0; }
+        .row-actions button { width: 100%; }
+        dialog { width: min(580px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 24px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--white); }
+        dialog::backdrop { background: rgb(0 0 0 / 45%); }
+        dialog .button { min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 5px; color: var(--link); background: var(--white); }
+        dialog .button-primary { color: white; background: var(--navy); border-color: var(--navy); }
+        .system-group > h2 { margin-top: 0; }
+        .system-group summary { display: list-item; padding: 12px 0; color: var(--link); font-weight: 600; cursor: pointer; }
         @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } input[type=search], input[type=text] { min-height: 40px; } }
     </style>
     <link rel="stylesheet" href="assets/admin-buttons.css">
@@ -76,6 +87,8 @@
         };
         Object.assign(messages.en, { lvl_viewer: 'Viewer (read-only)', lvl_song_plan: 'Song planner' });
         Object.assign(messages.th, { lvl_viewer: 'ผู้ชม (ดูอย่างเดียว)', lvl_song_plan: 'ผู้วางแผนเพลง' });
+        Object.assign(messages.en, { allRoles: 'All roles', allStatuses: 'All statuses', cancel: 'Cancel', noUsers: 'No matching users.', appearanceLanguages: 'Appearance and languages', operationsMaintenance: 'Operations and maintenance' });
+        Object.assign(messages.th, { allRoles: 'ทุกสิทธิ์', allStatuses: 'ทุกสถานะ', cancel: 'ยกเลิก', noUsers: 'ไม่พบผู้ใช้ที่ตรงกัน', appearanceLanguages: 'รูปแบบหน้าจอและภาษา', operationsMaintenance: 'การทำงานและบำรุงรักษาระบบ' });
         let lang = WL.ui;
         let me = null;
         let csrf = '';
@@ -171,11 +184,24 @@
         function usersView() {
             const box = h('p', { class: 'message', role: 'alert' });
             const body = h('tbody');
-            const search = h('input', { type: 'search', placeholder: t('searchUsers'), 'aria-label': t('searchUsers'), oninput: () => draw() });
-            const count = h('p', { class: 'muted' });
-            const list = h('div', { class: 'card stack' }, search, count, h('div', { class: 'table-wrap' }, h('table', {},
+            const search = h('input', { id: 'userSearch', type: 'search', placeholder: t('searchUsers'), oninput: () => draw() });
+            const roleFilter = h('select', { id: 'userRoleFilter', onchange: () => draw() },
+                h('option', { value: '', text: t('allRoles') }),
+                ['admin', 'editor', 'user'].map((role) => h('option', { value: role, text: t(`role_${role}`) })));
+            const statusFilter = h('select', { id: 'userStatusFilter', onchange: () => draw() },
+                h('option', { value: '', text: t('allStatuses') }), h('option', { value: 'active', text: t('active') }), h('option', { value: 'disabled', text: t('disabled') }));
+            const filterField = (control, label) => h('div', { class: 'field' }, h('label', { for: control.id, text: t(label) }), control);
+            const count = h('p', { class: 'muted', role: 'status' });
+            const addButton = h('button', { type: 'button', class: 'button button-primary', text: t('addUser'), onclick: () => dialog.showModal() });
+            const list = h('div', { class: 'card stack' }, h('div', { class: 'user-filters' },
+                filterField(search, 'searchUsers'), filterField(roleFilter, 'role'), filterField(statusFilter, 'status'), addButton), count, h('div', { class: 'table-wrap' }, h('table', {},
                 h('thead', {}, h('tr', {}, ['username', 'role', 'orgs', 'status', 'lastLogin', 'actions'].map((k) => h('th', { text: t(k) })))), body)), box);
-            const update = async (payload) => { try { await call('user_update', payload); await load(); } catch (error) { showMessage(box, error.message); } };
+            const update = async (payload) => {
+                try {
+                    await call('user_update', payload); await load();
+                    (body.querySelector(`[data-user-id="${payload.id}"] summary`) || search).focus();
+                } catch (error) { showMessage(box, error.message); }
+            };
             let all = [];
             const matches = (u, q) => [u.username, u.display_name, t(`role_${u.role}`), u.active ? t('active') : t('disabled'), ...u.orgs.map((o) => o.name)].join(' ').toLowerCase().includes(q);
             async function load() {
@@ -184,9 +210,10 @@
             }
             function draw() {
                 const q = search.value.trim().toLowerCase();
-                const users = q ? all.filter((u) => matches(u, q)) : all;
-                count.textContent = q ? t('usersShown').replace('{n}', users.length).replace('{total}', all.length) : '';
-                body.replaceChildren(...users.map((u) => {
+                const users = all.filter((u) => (!q || matches(u, q)) && (!roleFilter.value || u.role === roleFilter.value)
+                    && (!statusFilter.value || (u.active ? 'active' : 'disabled') === statusFilter.value));
+                count.textContent = t('usersShown').replace('{n}', users.length).replace('{total}', all.length);
+                body.replaceChildren(...(users.length ? users.map((u) => {
                     const self = u.id === me.id;
                     const act = (label, fn, danger) => h('button', { class: `button small${danger ? ' button-danger' : ''}`, type: 'button', text: label, onclick: fn });
                     return h('tr', {},
@@ -195,31 +222,41 @@
                         h('td', { class: 'muted', text: u.orgs.length ? u.orgs.map((o) => `${o.name} (${t(`lvl_${o.level}`)})`).join(', ') : t('noOrgMember') }),
                         h('td', {}, h('span', { class: `badge${u.active ? '' : ' off'}`, text: u.active ? t('active') : t('disabled') }), u.totp_enabled ? h('span', { class: 'badge', style: 'margin-left:6px', text: '2FA' }) : null),
                         h('td', { class: 'muted', text: fmtStamp(u.last_login_at) || t('never') }),
-                        h('td', {}, h('div', { class: 'row' },
+                        h('td', {}, h('details', { class: 'row-actions', name: 'user-actions', 'data-user-id': u.id, onkeydown: (event) => {
+                            if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); }
+                        } }, h('summary', { text: t('actions'), 'aria-label': `${t('actions')}: ${u.username}` }), h('div', { class: 'stack' },
                             act(u.active ? t('disable') : t('enable'), () => update({ id: u.id, active: !u.active }), u.active),
-                            h('select', { 'aria-label': t('role'), onchange: (event) => update({ id: u.id, role: event.target.value }) },
+                            h('select', { 'aria-label': `${t('role')}: ${u.username}`, onchange: (event) => update({ id: u.id, role: event.target.value }) },
                                 ['admin', 'editor', 'user'].map((r) => h('option', { value: r, text: t(`role_${r}`), selected: r === u.role }))),
                             act(t('setPassword'), () => { const p = window.prompt(`${t('promptPassword')} ${u.username}`); if (p) update({ id: u.id, password: p }); }),
                             u.totp_enabled ? act(t('reset2fa'), () => { if (window.confirm(`${t('confirmReset')} ${u.username}?`)) update({ id: u.id, reset_2fa: true }); }, true) : null,
-                            !u.active && !self ? act(t('delete'), async () => { if (!window.confirm(`${t('confirmDeleteUser')} ${u.username}`)) return; try { await call('user_delete', { id: u.id }); await load(); } catch (error) { showMessage(box, error.message); } }, true) : null)));
-                }));
+                            !u.active && !self ? act(t('delete'), async () => { if (!window.confirm(`${t('confirmDeleteUser')} ${u.username}`)) return; try { await call('user_delete', { id: u.id }); await load(); search.focus(); } catch (error) { showMessage(box, error.message); } }, true) : null))));
+                }) : [h('tr', {}, h('td', { colspan: 6, class: 'muted', text: t('noUsers') }))]));
             }
             load().catch((error) => showMessage(box, error.message));
             const addBox = h('p', { class: 'message', role: 'alert' });
-            const add = h('form', { class: 'card stack', onsubmit: async (event) => {
+            const add = h('form', { class: 'stack', onsubmit: async (event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const data = new FormData(form);
+                const submit = form.querySelector('button[type="submit"]');
+                submit.disabled = true;
                 try {
                     await call('user_create', { username: data.get('nu'), display_name: data.get('nd'), password: data.get('np'), role: data.get('nr') });
-                    form.reset(); showMessage(addBox, t('created'), 'ok'); await load();
+                    dialog.close(); showMessage(box, t('created'), 'ok');
+                    await load().catch((error) => showMessage(box, error.message));
                 } catch (error) { showMessage(addBox, error.message); }
-            } }, h('h3', { text: t('addUser') }), h('div', { class: 'form-grid' },
+                finally { submit.disabled = false; }
+            } }, h('h2', { id: 'addUserTitle', text: t('addUser') }), h('div', { class: 'form-grid' },
                 field('nu', 'username', { required: true, autocapitalize: 'none', autocomplete: 'off' }), field('nd', 'displayName', { autocomplete: 'off' }),
                 field('np', 'password', { type: 'password', required: true, minlength: 10, autocomplete: 'new-password' }),
                 h('div', { class: 'field' }, h('label', { for: 'nr', text: t('role') }), h('select', { id: 'nr', name: 'nr' }, ['user', 'editor', 'admin'].map((r) => h('option', { value: r, text: t(`role_${r}`) }))))),
                 h('p', { class: 'muted', text: t('roleHelp') }), addBox, h('button', { class: 'button button-primary', type: 'submit', text: t('create') }));
-            return h('div', {}, list, add);
+            add.append(h('button', { class: 'button', type: 'button', text: t('cancel'), onclick: () => dialog.close() }));
+            const dialog = h('dialog', { 'aria-labelledby': 'addUserTitle', onkeydown: (event) => {
+                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dialog.close(); }
+            }, onclose: () => { add.reset(); addBox.textContent = ''; addButton.focus(); } }, add);
+            return h('div', {}, list, dialog);
         }
 
         function orgsView() {
@@ -262,7 +299,15 @@
 
 
         function systemView() {
-            return h('div', {}, brandingCard(), phoneticsCard(), alertsCard(), migrationsCard());
+            const group = (title, ...cards) => {
+                for (const card of cards) {
+                    for (const heading of card.querySelectorAll('h2')) heading.replaceWith(h('h3', { text: heading.textContent }));
+                }
+                return h('section', { class: 'system-group' }, h('h2', { text: t(title) }), cards);
+            };
+            return h('div', {},
+                group('appearanceLanguages', brandingCard(), phoneticsCard()),
+                group('operationsMaintenance', alertsCard(), h('details', { class: 'card' }, h('summary', { text: t('migrations') }), migrationsCard())));
         }
 
         function phoneticsCard() {
