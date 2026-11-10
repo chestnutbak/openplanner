@@ -173,13 +173,20 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
     return $statement->fetchAll();
 }
 
+function schedulablePeople(PDO $db, int $orgId): array
+{
+    $statement = $db->prepare("SELECT p.id, p.name FROM people p
+        LEFT JOIN org_members m ON m.org_id = p.org_id AND m.user_id = p.user_id
+        WHERE p.org_id = ? AND p.active = 1 AND (m.level IS NULL OR m.level <> 'viewer')");
+    $statement->execute([$orgId]);
+    return $statement->fetchAll();
+}
+
 function eligibleServicePeople(PDO $db, int $orgId, array $services): array
 {
     $unavailable = serviceUnavailability($db, $orgId);
     $positions = schedulingPositions($db, $orgId);
-    $people = $db->prepare('SELECT id FROM people WHERE org_id = ? AND active = 1');
-    $people->execute([$orgId]);
-    $people = array_map('intval', $people->fetchAll(PDO::FETCH_COLUMN));
+    $people = array_map('intval', array_column(schedulablePeople($db, $orgId), 'id'));
     $busy = [];
     foreach (schedulingAssignments($db, $orgId, $services) as $assignment) {
         $busy[(int) $assignment['person_id']][] = $assignment;

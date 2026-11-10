@@ -26,9 +26,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
     $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0
         && ($teamIds === null || in_array((int) $p['team_id'], $teamIds, true))));
 
-    $people = $db->prepare('SELECT id, name FROM people WHERE org_id = ? AND active = 1');
-    $people->execute([$orgId]);
-    $people = array_column($people->fetchAll(), 'name', 'id');
+    $people = array_column(schedulablePeople($db, $orgId), 'name', 'id');
 
     $limits = servingLimitsReady($db) ? servingLimits($db, $orgId) : ['total' => [], 'teams' => []];
     $unavailable = serviceUnavailability($db, $orgId);

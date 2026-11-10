@@ -641,6 +641,7 @@ try {
                 $teamIds = array_unique($teamIds);
             }
             $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
             if ($newLevel === 'remove') {
                 $db->prepare('DELETE FROM org_members WHERE org_id = ? AND user_id = ?')->execute([$orgId, $target]);
             } elseif (isset(ORG_LEVELS[$newLevel])) {
@@ -687,6 +688,10 @@ try {
             if (!(int) $person['active']) {
                 $db->rollBack();
                 fail('inactive', 'This person is not active on the roster.', 409);
+            }
+            if (!in_array((int) $person['id'], array_map('intval', array_column(schedulablePeople($db, $orgId), 'id')), true)) {
+                $db->rollBack();
+                fail('viewer', 'View-only accounts cannot be scheduled.', 409);
             }
             foreach (schedulingAssignments($db, $orgId, [$service]) as $assignment) {
                 if ((int) $assignment['person_id'] !== (int) $person['id']) continue;
