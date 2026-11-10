@@ -245,7 +245,7 @@
                 captchaBox,
                 box, h('button', { class: 'button button-primary', type: 'submit', text: t('signIn') }));
             return h('div', {}, h('h1', { text: t('signIn') }), h('div', { class: 'card' }, form),
-                h('p', { class: 'muted' }, t(invite ? 'invitePrompt' : 'plannerPrompt') + ' ', h('a', { href: signup, text: t(invite ? 'inviteSignup' : 'plannerSignup') })));
+                (invite || <?= publicRegistrationEnabled() ? 'true' : 'false' ?>) ? h('p', { class: 'muted' }, t(invite ? 'invitePrompt' : 'plannerPrompt') + ' ', h('a', { href: signup, text: t(invite ? 'inviteSignup' : 'plannerSignup') })) : null);
         }
         function renderTotp() {
             const box = h('p', { class: 'message', role: 'alert' });

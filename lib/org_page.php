@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+if (is_string($_GET['invite'] ?? null) && $_GET['invite'] !== '' && !currentUser()) {
+    header('Cache-Control: no-store');
+    header('Location: signup?invite=' . rawurlencode($_GET['invite']), true, 302);
+    exit;
+}
 $pageUser = requirePageUser();
 require_once __DIR__ . '/header.php';
 $orgPages = [
@@ -176,7 +181,7 @@ if ($pageForbidden) http_response_code(403);
     <?php renderFooter(false); return; endif; ?>
     <main id="root"></main>
 <?php renderFooter(false); ?>
-<script type="application/json" id="orgPageConfig"><?= json_encode(['page' => $orgPage, 'file' => $orgPages[$orgPage]['file'], 'level' => $orgPages[$orgPage]['level']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
+<script type="application/json" id="orgPageConfig"><?= json_encode(['page' => $orgPage, 'file' => $orgPages[$orgPage]['file'], 'level' => $orgPages[$orgPage]['level'], 'publicRegistration' => publicRegistrationEnabled()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
 <script src="assets/langs.js"></script>
 <script src="assets/datepick.js"></script>
 <script>
@@ -446,6 +451,10 @@ if ($pageForbidden) http_response_code(403);
 
     Object.assign(messages.en, { noOrg: 'You are not in an organization yet. Join using an invitation link, or create an organization with this account.', createHelp: 'Use this account in multiple organizations. You own organizations you create; each organization has its own members, roles and schedules.', switchOrg: 'Switch organization', discardOrg: 'Switch organization and discard any unsaved changes?', createdOrg: 'Organization created.' });
     Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
+    if (!pageConfig.publicRegistration) {
+        messages.en.noOrg = 'You are not in an organization yet. Ask your church for an invitation link.';
+        messages.th.noOrg = 'คุณยังไม่ได้อยู่ในองค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
+    }
     Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
@@ -516,7 +525,7 @@ if ($pageForbidden) http_response_code(403);
         document.title = `${t(tab)} – ${document.getElementById('siteBranding')?.dataset.name || 'OpenPlanner'}`;
         if (!orgs.length) {
             root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),
-                createOrgForm(), msg);
+                ...(pageConfig.publicRegistration ? [createOrgForm()] : []), msg);
             prepareForms(root);
             return;
         }
@@ -607,6 +616,11 @@ foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $v
 
     function renderLanding() {
         const invite = new URLSearchParams(location.search).get('invite');
+        if (invite) { location.replace(`signup?invite=${encodeURIComponent(invite)}`); return; }
+        if (!pageConfig.publicRegistration) {
+            location.replace(`login?return_to=${encodeURIComponent(location.pathname + location.search)}`);
+            return;
+        }
         document.title = ` – OpenPlanner`;
         const signup = invite ? `signup?invite=${encodeURIComponent(invite)}` : 'signup';
         root.replaceChildren(...[h('h1', { text: t('landTitle') }), h('p', { class: 'muted', text: t('landIntro') }),

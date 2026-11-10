@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/antispam.php';
 require __DIR__ . '/lib/totp.php';
 require __DIR__ . '/lib/migrations.php';
 require_once __DIR__ . '/lib/languages.php';
+require_once __DIR__ . '/lib/orgs.php';
 
 const ISSUER = 'OpenPlanner';
 
@@ -268,8 +269,17 @@ try {
             respond(['ok' => true, 'log' => $lines, 'pending' => pendingMigrations(db(), __DIR__ . '/migrations')]);
 
         case 'signup':
-            // Public self-service registration; it can only ever create a plain user (no song editing).
             $db = db();
+            $inviteToken = $input['invite'] ?? '';
+            if (!is_string($inviteToken)) fail('invite', 'This invitation is invalid or has expired.', 404);
+            if ($inviteToken !== '') {
+                if (!activeOrgInvite($db, $inviteToken)) fail('invite', 'This invitation is invalid or has expired.', 404);
+                if (trim((string) ($input['org_name'] ?? '')) !== '') {
+                    fail('invalid', 'Invited accounts cannot create a new organization during signup.');
+                }
+            } elseif (!publicRegistrationEnabled()) {
+                fail('registration_closed', 'Registration is by invitation only. Ask your church for an invitation link.', 403);
+            }
             $db->exec('DELETE FROM login_attempts WHERE created_at < (NOW() - INTERVAL 1 DAY)');
             $recent = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE scope = 'signup' AND ip = ? AND created_at >= ?");
             $recent->execute([clientIp(), date('Y-m-d H:i:s', time() - 3600)]);
@@ -298,6 +308,10 @@ try {
             }
             $orgName = mb_substr(trim((string) ($input['org_name'] ?? '')), 0, 150);
             $db->beginTransaction();
+            if ($inviteToken !== '' && !activeOrgInvite($db, $inviteToken, true)) {
+                $db->rollBack();
+                fail('invite', 'This invitation is invalid or has expired.', 404);
+            }
             // Until migration 018 has run the database only accepts the old plain-user role name.
             $plainRole = in_array('user', siteRoles($db), true) ? 'user' : 'planner';
             $db->prepare('INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, ?)')
@@ -305,7 +319,6 @@ try {
             // Church signup: the new account owns a new organization. Without org_name it is a plain account (e.g. someone accepting an invitation).
             if ($orgName !== '') {
                 $userId = (int) $db->lastInsertId();
-                require_once __DIR__ . '/lib/orgs.php';
                 createOrganization($db, $orgName, $userId, ['id' => $userId, 'display_name' => $display, 'username' => $username]);
             }
             $db->commit();

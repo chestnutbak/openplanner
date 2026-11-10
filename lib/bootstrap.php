@@ -22,6 +22,11 @@ function config(): array
     return $config ??= require __DIR__ . '/../config.php';
 }
 
+function publicRegistrationEnabled(): bool
+{
+    return (config()['public_registration'] ?? false) === true;
+}
+
 function db(): PDO
 {
     static $pdo;

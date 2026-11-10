@@ -6,6 +6,14 @@ declare(strict_types=1);
 
 const ORG_LEVELS = ['viewer' => 0, 'member' => 1, 'song_plan' => 2, 'scheduler' => 3, 'admin' => 4, 'owner' => 5];
 
+function activeOrgInvite(PDO $db, string $token, bool $lock = false): ?array
+{
+    if ($token === '') return null;
+    $statement = $db->prepare('SELECT * FROM org_invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()' . ($lock ? ' FOR UPDATE' : ''));
+    $statement->execute([hash('sha256', $token)]);
+    return $statement->fetch() ?: null;
+}
+
 function songPlannersReady(PDO $db): bool
 {
     static $ready;

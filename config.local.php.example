@@ -5,6 +5,9 @@ return [
     'database' => 'songbook',
     'username' => 'root',
     'password' => '',
+    // Public account/church signup and self-service organization creation are disabled by default.
+    // Invitation signup and site-admin account/organization creation remain available.
+    // 'public_registration' => true,
     // Optional absolute public URL (no trailing slash), used for canonical links and the sitemap.
     // 'site_url' => 'https://your-site.example',
     // Defaults to false on stg/staging/dev/test hosts and localhost; true elsewhere.

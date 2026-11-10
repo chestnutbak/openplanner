@@ -276,6 +276,9 @@ try {
     if ($action === 'org_create' || $action === 'org_create_self') {
         $self = $action === 'org_create_self';
         if (!$self) requireAdmin();
+        if ($self && !publicRegistrationEnabled()) {
+            fail('registration_closed', 'Public church registration is disabled. Contact a site administrator.', 403);
+        }
         $name = $input['name'] ?? '';
         if (!is_string($name) || !mb_check_encoding($name, 'UTF-8') || trim($name) === '' || mb_strlen($name) > 150 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
             fail('invalid', 'Enter an organization name of 1-150 characters.');
@@ -330,19 +333,15 @@ try {
     }
 
     if ($action === 'invite_accept') {
-        $hash = hash('sha256', (string) ($input['token'] ?? ''));
-        $statement = $db->prepare('SELECT * FROM org_invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()');
-        $statement->execute([$hash]);
-        $invite = $statement->fetch();
+        $token = (string) ($input['token'] ?? '');
+        $invite = activeOrgInvite($db, $token);
         if (!$invite) {
             fail('invite', 'This invitation is invalid or has expired.', 404);
         }
         $db->beginTransaction();
         lockOrgSchedule($db, (int) $invite['org_id']);
         // Recheck under lock: only one request can claim an unused invitation.
-        $statement = $db->prepare('SELECT * FROM org_invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW() FOR UPDATE');
-        $statement->execute([$hash]);
-        $invite = $statement->fetch();
+        $invite = activeOrgInvite($db, $token, true);
         if (!$invite) {
             $db->rollBack();
             fail('invite', 'This invitation is invalid or has expired.', 404);
@@ -678,7 +677,7 @@ try {
             $token = bin2hex(random_bytes(24));
             $db->prepare('INSERT INTO org_invites (org_id, token_hash, level, person_id, created_by, expires_at) VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 7 DAY))')
                 ->execute([$orgId, hash('sha256', $token), $inviteLevel, $personId, $user['id']]);
-            respond(['url' => baseUrl() . '/team?invite=' . $token], 201);
+            respond(['url' => baseUrl() . '/signup?invite=' . $token], 201);
 
         case 'assign':
             requireOrg($db, $user, $orgId, 'scheduler');

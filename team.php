@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
+if (is_string($_GET['invite'] ?? null) && $_GET['invite'] !== '' && !currentUser()) {
+    header('Cache-Control: no-store');
+    header('Location: signup?invite=' . rawurlencode($_GET['invite']), true, 302);
+    exit;
+}
 requirePageUser();
 ?>
 <!doctype html>

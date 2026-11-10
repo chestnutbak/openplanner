@@ -606,6 +606,10 @@ if ($seoNoindex) {
         Object.assign(messages.th, { localEditHelp: 'บันทึกการแก้ไขเฉพาะใน Planner นี้และใช้ร่วมกันทุกองค์กร ไม่เปลี่ยนฐานข้อมูลต้นทาง หลังแก้ไขจะป้องกันการนำเข้าทับเพื่อรักษาข้อมูลของคุณ', locallyEdited: 'แก้ไขเฉพาะใน Planner นี้', editorMedia: 'ลิงก์ฟังเพลง', offlineCacheError: 'บันทึกเพลงแล้ว แต่ล้างสำเนาออฟไลน์ไม่ได้ เปิดโหมดเล่นขณะออนไลน์อีกครั้งเพื่ออัปเดต' });
         Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', noOrganizationUpcoming: 'You are not part of an organization yet. Join an existing organization with an invitation, or create one to get started.', noDatedUpcoming: 'There are no upcoming dated services in your organizations.', joinCreateOrganization: 'Join or create an organization', viewServices: 'View services', backToService: (title) => `← Back to ${title}`, yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'My schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
         Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', noOrganizationUpcoming: 'คุณยังไม่ได้เป็นสมาชิกขององค์กร เข้าร่วมองค์กรด้วยคำเชิญหรือสร้างองค์กรเพื่อเริ่มต้น', noDatedUpcoming: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', joinCreateOrganization: 'เข้าร่วมหรือสร้างองค์กร', viewServices: 'ดูการนมัสการ', backToService: (title) => `← กลับไปยัง${title}`, yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'ตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
+        <?php if (!publicRegistrationEnabled()): ?>
+        messages.en.noOrganizationUpcoming = 'You are not part of an organization yet. Ask your church for an invitation link.';
+        messages.th.noOrganizationUpcoming = 'คุณยังไม่ได้เป็นสมาชิกขององค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
+        <?php endif; ?>
         Object.assign(messages.en, { songPlay: 'Play mode', exitSongPlay: 'Exit Play mode' });
         Object.assign(messages.th, { songPlay: 'โหมดนมัสการ', exitSongPlay: 'ออกจากโหมดนมัสการ' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
@@ -1521,9 +1525,11 @@ if ($seoNoindex) {
             if (upcomingService === null) {
                 if (!HOME_ORGANIZATIONS.length) {
                     card.append(element('p', t('noOrganizationUpcoming')));
+                    <?php if (publicRegistrationEnabled()): ?>
                     const link = element('a', t('joinCreateOrganization'), 'button button-primary');
                     link.href = 'schedule.php';
                     card.append(link);
+                    <?php endif; ?>
                     return;
                 }
                 card.append(element('p', t('noDatedUpcoming')));

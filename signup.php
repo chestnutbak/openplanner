@@ -1,4 +1,18 @@
-<?php require_once __DIR__ . '/lib/security.php'; require_once __DIR__ . '/lib/header.php'; ?>
+<?php
+require_once __DIR__ . '/lib/header.php';
+header('Cache-Control: no-store');
+$inviteToken = is_string($_GET['invite'] ?? null) ? $_GET['invite'] : '';
+if (currentUser()) {
+    header('Location: ' . ($inviteToken !== '' ? 'team?invite=' . rawurlencode($inviteToken) : './'), true, 302);
+    exit;
+}
+if ($inviteToken === '' && !publicRegistrationEnabled()) {
+    header('Location: login', true, 302);
+    exit;
+}
+$invalidInvite = $inviteToken !== '' && !activeOrgInvite(db(), $inviteToken);
+if ($invalidInvite) http_response_code(404);
+?>
 <!doctype html>
 <html lang="th">
 <head>
@@ -44,10 +58,15 @@
 <body>
     <?php renderHeader('account'); ?>
     <main>
-        <h1 data-i18n="title">Register your church</h1>
-        <p class="muted" data-i18n="intro">Create your organization to schedule teams and volunteers, and build service plans from the song library. You become its owner and can invite others.</p>
+        <?php if ($invalidInvite): ?>
+        <h1>Invitation unavailable / ไม่พบคำเชิญ</h1>
+        <p class="message" role="alert">This invitation is invalid, expired or already used. Ask your church for a new invitation link.<br>คำเชิญนี้ไม่ถูกต้อง หมดอายุ หรือถูกใช้แล้ว กรุณาขอลิงก์เชิญใหม่จากคริสตจักรของคุณ</p>
+        <p><a href="login">Sign in / เข้าสู่ระบบ</a></p>
+        <?php else: ?>
+        <h1 data-i18n="title"><?= $inviteToken !== '' ? 'Create your account' : 'Register your church' ?></h1>
+        <p class="muted" data-i18n="intro"><?= $inviteToken !== '' ? 'Create an account, then you will join the team you were invited to.' : 'Create your organization to schedule teams and volunteers, and build service plans from the song library. You become its owner and can invite others.' ?></p>
         <form class="card stack" id="form">
-            <div class="field" id="orgField"><label for="org_name" data-i18n="orgName">Church / organization name</label><input id="org_name" name="org_name" required maxlength="150" autocomplete="organization"></div>
+            <div class="field<?= $inviteToken !== '' ? ' hidden' : '' ?>" id="orgField"><label for="org_name" data-i18n="orgName">Church / organization name</label><input id="org_name" name="org_name" required maxlength="150" autocomplete="organization"<?= $inviteToken !== '' ? ' disabled' : '' ?>></div>
             <div class="field"><label for="display_name" data-i18n="displayName">Your name</label><input id="display_name" name="display_name" maxlength="100" autocomplete="name"></div>
             <div class="field"><label for="username" data-i18n="username">Username</label><input id="username" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._\-]{3,40}" autocomplete="username" autocapitalize="none"><span class="muted" data-i18n="usernameHelp"></span></div>
             <div class="field"><label for="password" data-i18n="password">Password</label><input id="password" name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"><span class="muted" data-i18n="passwordHelp"></span></div>
@@ -57,9 +76,11 @@
             <button class="button" type="submit" data-i18n="create">Create account</button>
         </form>
         <p class="muted"><span data-i18n="have">Already have an account?</span> <a href="login" data-i18n="signIn">Sign in</a></p>
+        <?php endif; ?>
     </main>
     <?php renderFooter(); ?>
 <script src="assets/langs.js"></script>
+<?php if (!$invalidInvite): ?>
 <script src="assets/captcha.js"></script>
 <script>
 (() => {
@@ -89,7 +110,7 @@
     let csrf = '';
     const message = document.getElementById('message');
 
-    const invite = new URLSearchParams(location.search).get('invite') || '';
+    const invite = <?= json_encode($inviteToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>;
     const teamUrl = invite ? `team?invite=${encodeURIComponent(invite)}` : 'team';
     function render() {
         document.documentElement.lang = lang;
@@ -125,7 +146,7 @@
                 response = await fetch('auth.php?action=signup', {
                     method: 'POST', credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-                    body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), captcha: Captcha.token(captchaBox) }),
+                    body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), invite, captcha: Captcha.token(captchaBox) }),
                 });
             } catch (error) { throw new Error(t('network')); }
             const result = await response.json().catch(() => ({}));
@@ -145,6 +166,7 @@
     loadCsrf().then((me) => { if (me.user) location.href = teamUrl; }).catch(() => { message.textContent = t('network'); });
 })();
 </script>
+<?php endif; ?>
 <script src="assets/pwa.js" defer></script>
 </body>
 </html>
