@@ -12,6 +12,17 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--crimson, #a91b30) !important; outline-offset: 3px; }
 .topbar :is(a, button):focus-visible, .footer-bar a:focus-visible { outline-color: white !important; }
 body .muted, body .source-meta { color: #626262; }
+body .button {
+    box-sizing: border-box;
+    max-width: 100%;
+    gap: 8px;
+    border-radius: 6px;
+    font-family: var(--heading-font, "Roboto", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif);
+    line-height: 1.4;
+    text-align: center;
+}
+body .button, body .button:is(:link, :visited, :hover, :active, :focus-visible) { text-decoration: none; }
+body .button:disabled { opacity: .55; cursor: not-allowed; }
 body :is(main, dialog) :is(button, .button, summary) { min-height: 44px !important; }
 body dialog .icon-button { min-width: 44px; }
 @media (max-width: 760px) {
