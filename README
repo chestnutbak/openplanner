@@ -257,6 +257,16 @@ Viewer accounts are excluded from manual assignment choices and auto-scheduling 
 
 Apply migration `015_song_planners.php` to enable **Song planner**, between Member and Planner in Team > Settings > Access (also available for invitations). Song planners can browse the local library and add/remove/reorder songs or change planned keys in existing song plans for their organization. They cannot change service names/dates/notes, create/delete services, schedule other people, import/edit library songs or manage organization settings. They retain Member self-service and can still be scheduled. Existing Planner permissions and team scopes remain unchanged; organization admins/owners retain full song-plan management.
 
+The interface keeps frequent tasks visible and groups less frequent controls:
+
+- **Services:** compact date/title summaries show your positions and song counts; expand **Assignments & songs** for the full team lists and set list. Song-plan links stay visible.
+- **Master planner:** month navigation and Auto-schedule share one toolbar. Auto-schedule opens a preview/confirmation dialog; explanatory text is under **Help**. Conflicts stay visible in the chart.
+- **Settings > People:** search by name or filter by team. Expand a person for **Details**, **Positions & skills**, **Availability** and **Monthly serving limits**.
+- **Settings > Teams:** expand a team to see positions and people needed. Each position's **Position settings** contains priority, leader-booking options and removal. Team deletion is under **More actions**.
+- **Settings > Access:** role badges summarize membership; **Edit access** opens a focused editor. **Create invitation link** opens a dialog with a selectable generated link. Role explanations are under **About access levels**.
+
+These are presentation changes only: existing server permissions, selected-month scheduling, availability checks and member self-service rules still apply. Dialogs support Escape/Close and restore focus to the opener.
+
 Notifications are queued and delivered by cron: `* * * * * php /path/to/notify_worker.php`.
 
 ### LINE and Messenger

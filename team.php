@@ -46,6 +46,21 @@
         .message { min-height: 22px; margin: 0; font-size: 14px; }
         .message.error { color: var(--crimson); }
         .message.ok { color: #1f7a3d; }
+        summary { cursor: pointer; }
+        .section-details > summary { padding: 8px 0; font-weight: 600; color: var(--link); }
+        .section-details[open] > summary { margin-bottom: 12px; }
+        .compact-summary .muted { display: block; margin-top: 4px; font-weight: 400; }
+        .filterbar { margin-bottom: 14px; align-items: end; }
+        .filterbar .field { flex: 1; min-width: min(100%, 180px); }
+        .empty-results[hidden], .card[hidden], .stack[hidden] { display: none; }
+        .ui-dialog { width: min(560px, calc(100% - 24px)); max-height: 85vh; padding: 20px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: white; }
+        .ui-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+        .ui-dialog h2 { margin: 0; }
+        .ui-dialog .dialog-heading { margin-bottom: 18px; }
+        .ui-dialog .field input, .ui-dialog .field select { min-width: 0; }
+        .planner-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+        .planner-toolbar > strong { margin-right: auto; }
+        .planner-help { margin: 0; }
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
         .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
         .badge.declined { color: var(--crimson); background: #fbe5e8; }
@@ -75,7 +90,8 @@
         .planner-table .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
         .planner-table p { margin: 4px 0; }
         .planner-table .message:empty { display: none; }
-        .planner-table .item .badge { margin-top: 2px; }
+        .planner-table .item .badge { margin-top: 2px; background: transparent; font-weight: 400; }
+        .planner-table .item .badge.declined { font-weight: 600; }
         @media (max-width: 1199px) {
             .planner-table { table-layout: auto; }
             .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
@@ -94,9 +110,9 @@
         .service-team-list, .service-song-list { margin: 0; padding-left: 22px; }
         .service-team-list li, .service-song-list li { padding: 5px 0; }
         .service-team-list .badge { margin-left: 8px; }
-        .service-card { padding: 20px; gap: 18px; }
+        .service-card { padding: 16px; gap: 10px; }
         .service-card-header { align-items: baseline; gap: 8px 20px; }
-        .service-card-header h2 { margin: 0; font-size: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+        .service-card-header h2 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
         .service-card-header .muted { flex-shrink: 0; }
         .service-card .service-section { gap: 8px; }
         .service-card .service-section h3 { margin: 0; font-size: 16px; line-height: 1.4; }
@@ -107,11 +123,11 @@
         .service-availability-grid .field label { overflow-wrap: anywhere; }
         .service-availability-grid .message:empty { display: none; }
         .team-positions-scroll { overflow-x: auto; }
-        .team-positions { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
+        .team-positions { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; }
         .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
-        .team-positions col:nth-child(1) { width: 50%; }
-        .team-positions col:nth-child(2) { width: 20%; }
-        .team-positions col:nth-child(3), .team-positions col:nth-child(4) { width: 15%; }
+        .team-positions col:nth-child(1) { width: 40%; }
+        .team-positions col:nth-child(2) { width: 25%; }
+        .team-positions col:nth-child(3) { width: 35%; }
         .team-positions thead th { color: var(--link); font-size: 13px; }
         .team-positions tbody th { font-weight: 400; }
         .team-positions select { width: 100%; min-width: 0; }
@@ -166,9 +182,12 @@
     const tabs = document.getElementById('tabs');
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = 'my', editId = null, landed = false;
     let plannerMonth = null;
+    let peopleQuery = '', peopleTeam = '';
 
     Object.assign(messages.en, { song_plan: 'Song planner', songPlannerHelp: 'Song planners can add, remove and reorder library songs and change planned keys in this organization. They cannot change service details, schedule people, import/edit library songs or manage the organization.', songPlannerMigration: 'Run migration 015_song_planners in Admin → System to enable Song planners.' });
     Object.assign(messages.th, { song_plan: 'ผู้วางแผนเพลง', songPlannerHelp: 'ผู้วางแผนเพลงเพิ่ม ลบ และเรียงเพลงจากคลัง รวมถึงเปลี่ยนคีย์ในแผนขององค์กรนี้ได้ แต่แก้ไขรายละเอียดการนมัสการ จัดเวรบุคคล นำเข้าหรือแก้ไขเพลงในคลัง หรือจัดการองค์กรไม่ได้', songPlannerMigration: 'รัน migration 015_song_planners ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ผู้วางแผนเพลง' });
+    Object.assign(messages.en, { help: 'Help', close: 'Close', details: 'Details', positionsSkills: 'Positions & skills', serviceDetails: 'Assignments & songs', songCount: 'songs', yourPositions: 'Your positions', noOwnPosition: 'You are not scheduled', searchPeople: 'Search people', allTeams: 'All teams', noPeopleMatch: 'No matching people.', positionsCount: 'positions', positionOptions: 'Position settings', moreActions: 'More actions', editAccess: 'Edit access', aboutAccess: 'About access levels', invitationReady: 'Invitation link ready. Copy it below.', accessHelp: 'Members manage their own responses and availability. Admins manage the roster, services and organization. Owners also manage ownership.' });
+    Object.assign(messages.th, { help: 'วิธีใช้', close: 'ปิด', details: 'รายละเอียด', positionsSkills: 'ตำแหน่งและทักษะ', serviceDetails: 'ผู้รับใช้และเพลง', songCount: 'เพลง', yourPositions: 'ตำแหน่งของคุณ', noOwnPosition: 'คุณยังไม่ได้รับมอบหมาย', searchPeople: 'ค้นหาบุคคล', allTeams: 'ทุกทีม', noPeopleMatch: 'ไม่พบบุคคลที่ตรงกัน', positionsCount: 'ตำแหน่ง', positionOptions: 'ตั้งค่าตำแหน่ง', moreActions: 'การดำเนินการอื่น', editAccess: 'แก้ไขสิทธิ์', aboutAccess: 'เกี่ยวกับระดับสิทธิ์', invitationReady: 'สร้างลิงก์เชิญแล้ว คัดลอกได้ด้านล่าง', accessHelp: 'สมาชิกจัดการการตอบรับและวันว่างของตน ผู้ดูแลจัดการรายชื่อ การนมัสการ และองค์กร เจ้าของจัดการสิทธิ์เจ้าของได้ด้วย' });
     const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
     function h(tag, attrs = {}, ...children) {
         const node = document.createElement(tag);
@@ -211,6 +230,16 @@
     const msg = h('p', { class: 'message', role: 'status' });
     const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
     const act = (fn) => async (event) => { try { await fn(event); } catch (error) { say(error.message); } };
+    function showDialog(title, content) {
+        const previousFocus = document.activeElement;
+        const dialog = h('dialog', { class: 'ui-dialog', 'aria-labelledby': 'teamDialogTitle' },
+            h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'teamDialogTitle', text: title }),
+                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: () => dialog.close() })), content);
+        dialog.addEventListener('close', () => { dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus(); });
+        root.append(dialog);
+        dialog.showModal();
+        return dialog;
+    }
 
     Object.assign(messages.en, { noOrg: 'You are not in an organization yet. Join using an invitation link, or create an organization with this account.', createHelp: 'Use this account in multiple organizations. You own organizations you create; each organization has its own members, roles and schedules.', switchOrg: 'Switch organization', discardOrg: 'Switch organization and discard any unsaved changes?', createdOrg: 'Organization created.' });
     Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
@@ -270,6 +299,7 @@
     }
     async function render() {
         const version = ++renderVersion;
+        const openTeams = [...root.querySelectorAll('details[data-team-id][open]')].map((node) => node.dataset.teamId);
         if (!auth.user) { tabs.replaceChildren(); renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
         document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
@@ -324,6 +354,10 @@
             inSettings ? h('h2', { text: t(tab) }) : null,
             data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
             body, msg].filter((node) => node !== null));
+        for (const id of openTeams) {
+            const team = root.querySelector(`details[data-team-id="${id}"]`);
+            if (team) team.open = true;
+        }
     }
 
     const statusBadge = (s) => h('span', { class: 'badge ' + s, text: t(s) });
@@ -445,6 +479,14 @@
 
     function autoScheduler(month) {
         const out = h('div', { class: 'stack' });
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        const perform = (commit) => async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true; errorBox.textContent = '';
+            try { await run(commit); }
+            catch (error) { errorBox.textContent = error.message; }
+            finally { button.disabled = false; }
+        };
         const run = async (commit) => {
             const r = await post('autoschedule', { commit, month });
             out.replaceChildren();
@@ -452,25 +494,27 @@
             if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
             out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
             if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.position} ×${u.missing})`).join('; ') }));
-            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: act(() => run(true)) }));
+            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: perform(true) }));
         };
-        return h('details', { class: 'card' }, h('summary', { text: t('autoSchedule') }), h('div', { class: 'stack', style: 'margin-top:10px' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: act(() => run(false)) }), out));
+        return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), onclick: perform(false) }), errorBox, out);
     }
 
     async function viewPlanner() {
         const { services, month, previous_month, next_month } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         const changeMonth = (value) => act(async () => { plannerMonth = value; await render(); });
-        const navigation = h('div', { class: 'row between' },
+        const navigation = h('div', { class: 'planner-toolbar' },
             h('strong', { text: monthLabel }),
             h('div', { class: 'row' },
                 h('button', { class: 'button', type: 'button', text: t('previousMonth'), disabled: !previous_month, onclick: changeMonth(previous_month) }),
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
-                h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })));
+                h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })),
+            h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
+            h('details', { class: 'section-details planner-help' }, h('summary', { text: t('help') }),
+                h('p', { class: 'muted', text: t('plannerHelp') }), h('p', { class: 'muted', text: t('schedulingHelp') })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
-        const scheduler = atLeast('scheduler') ? autoScheduler(month) : null;
-        if (!services.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noServices') }));
-        if (!data.positions.length) return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('noPositions') }));
+        if (!services.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noServices') }));
+        if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositions') }));
         const rows = data.teams.flatMap((team) => teamPositions(team, true).map((position) => h('tr', {},
             h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
             services.map((service) => {
@@ -487,8 +531,7 @@
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
             h('tbody', {}, rows));
-        return h('div', { class: 'stack' }, navigation, scheduler, h('p', { class: 'muted', text: t('plannerHelp') }),
-            atLeast('scheduler') ? h('p', { class: 'muted', text: t('schedulingHelp') }) : null,
+        return h('div', { class: 'stack' }, navigation,
             h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }
 
@@ -497,27 +540,34 @@
         const { services } = await get('schedule', '&scope=month');
         const nodes = services.map((s) => {
             const card = h('div', { class: 'card stack service-card' }, h('div', { class: 'row between service-card-header' }, h('h2', { text: s.title }), h('span', { class: 'muted', text: fmtDate(s.service_date, s.service_time) || t('undated') })));
-            if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
+            const ownAssignments = s.assignments.filter((a) => data.people.some((person) => person.id === a.person_id && person.user_id === auth.user.id));
+            card.append(h('div', { class: 'row' },
+                ownAssignments.length ? ownAssignments.map((a) => h('span', {}, h('span', { text: `${t('yourPositions')}: ${a.position} ` }), statusBadge(a.status))) : h('span', { class: 'muted', text: t('noOwnPosition') }),
+                data.can_view_songs ? h('span', { class: 'muted', text: `${s.songs.length} ${t('songCount')}` }) : null));
+            const details = h('details', { class: 'section-details' }, h('summary', { text: t('serviceDetails') }));
+            const expanded = h('div', { class: 'stack' });
+            details.append(expanded);
+            if (!s.assignments.length) expanded.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
             for (const team of data.teams) {
                 const positionIds = new Set(teamPositions(team).map((position) => position.id));
                 const assignments = s.assignments.filter((assignment) => positionIds.has(assignment.position_id));
                 if (!assignments.length) continue;
-                card.append(h('section', { class: 'stack service-section' }, h('h3', { text: team.name }),
+                expanded.append(h('section', { class: 'stack service-section' }, h('h3', { text: team.name }),
                     h('ul', { class: 'service-team-list' }, assignments.map((a) => h('li', {},
                         h('span', { text: `${a.position}: ${a.person}` }), statusBadge(a.status),
                         a.decline_note ? h('div', { class: 'muted', text: a.decline_note }) : null)))));
             }
             if (data.can_view_songs) {
-                card.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('planSongs') }),
+                expanded.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('planSongs') }),
                     s.songs.length ? h('ol', { class: 'service-song-list' }, s.songs.map((song) => h('li', {},
                         h('div', { class: 'row between' },
                             h('a', { href: `song?id=${song.song_id}`, text: `#${song.display_number} ${[lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title}` }),
                             h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key}` })),
                         song.artist ? h('div', { class: 'muted', text: song.artist }) : null))) : h('p', { class: 'muted', text: t('noServiceSongs') })));
             }
-            card.append(h('div', { class: 'row service-card-actions' },
-                atLeast('scheduler') ? h('button', { class: 'button button-primary', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null,
-                data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null));
+            card.append(details, h('div', { class: 'row service-card-actions' },
+                data.can_view_songs ? h('a', { class: 'button button-primary', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null,
+                atLeast('scheduler') ? h('button', { class: 'button', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null));
             return card;
         });
         if (!nodes.length) nodes.push(h('p', { class: 'muted', text: t('noServices') }));
@@ -612,6 +662,7 @@
     }
 
     async function viewPeople() {
+        if (peopleTeam && !data.teams.some((team) => String(team.id) === peopleTeam)) peopleTeam = '';
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
         const serviceAvailability = atLeast('admin') ? await get('service_availability', '&all=1') : null;
@@ -629,25 +680,46 @@
                 const checkbox = h('input', { type: 'checkbox', value: pos.id, checked: selected, onchange: () => { level.disabled = !checkbox.checked; levelField.hidden = !checkbox.checked; } });
                 return { id: pos.id, checkbox, level, node: h('div', { class: 'stack' }, h('label', { class: 'check' }, checkbox, label), data.position_skill_levels_ready ? levelField : null) };
             });
-            return h('details', { class: 'card', 'data-person-id': p.id }, h('summary', {}, h('span', { class: 'name', text: p.name })),
+            const teams = data.teams.filter((team) => data.positions.some((pos) => pos.team_id === team.id && p.position_ids.includes(pos.id))).map((team) => team.name);
+            return h('details', { class: 'card', 'data-person-id': p.id }, h('summary', { class: 'compact-summary' }, h('span', { class: 'name', text: p.name }),
+                h('span', { class: 'muted', text: [...teams, p.user_id ? t('accountLinked') : t('invite')].join(' · ') })),
                 h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
                     const selected = checks.filter((control) => control.checkbox.checked);
                     await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: selected.map((control) => control.id),
                         ...(data.position_skill_levels_ready ? { position_levels: Object.fromEntries(selected.map((control) => [control.id, +control.level.value])) } : {}) });
                     render();
-                }) }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email),
-                    h('p', { class: 'muted', text: t(data.position_skill_levels_ready ? 'skillHelp' : 'skillMigration') }),
-                    h('div', { class: 'stack' }, checks.map((control) => control.node)),
+                }) }, h('details', { class: 'section-details', open: true }, h('summary', { text: t('details') }), h('div', { class: 'stack' }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email))),
+                    h('details', { class: 'section-details' }, h('summary', { text: t('positionsSkills') }),
+                        h('p', { class: 'muted', text: t(data.position_skill_levels_ready ? 'skillHelp' : 'skillMigration') }),
+                        h('div', { class: 'stack' }, checks.map((control) => control.node))),
                     h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') }),
                         atLeast('admin') ? p.user_id ? h('span', { class: 'muted', text: t('accountLinked') }) : h('button', { type: 'button', class: 'button', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: 'member', person_id: p.id }); prompt(t('copy'), r.url); }) }) : null,
-                        h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) }))),
+                        h('details', { class: 'section-details' }, h('summary', { text: t('moreActions') }),
+                            h('button', { type: 'button', class: 'button button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('person_delete', { id: p.id }); render(); } }) })))),
                 atLeast('admin') ? schedulingSettings('servingLimits', servingLimitsEditor({ ready: limits.ready, total: limits.total?.[p.id], teams: limits.teams?.[p.id] || {} }, p.id), p.id) : null,
                 atLeast('admin') ? schedulingSettings('availability', availabilityEditor(blockouts.filter((block) => block.person_id === p.id), p.id, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[p.id] || [] }), p.id) : null);
         });
+        const search = h('input', { type: 'search', value: peopleQuery, 'aria-label': t('searchPeople'), oninput: () => { peopleQuery = search.value; filter(); } });
+        const teamFilter = h('select', { 'aria-label': t('teams'), onchange: () => { peopleTeam = teamFilter.value; filter(); } },
+            h('option', { value: '', text: t('allTeams') }),
+            data.teams.map((team) => h('option', { value: team.id, text: team.name, selected: String(team.id) === peopleTeam })));
+        const empty = h('p', { class: 'muted empty-results', text: t('noPeopleMatch'), role: 'status' });
+        function filter() {
+            let visible = 0;
+            nodes.forEach((node, index) => {
+                const person = data.people[index];
+                const matchesTeam = !peopleTeam || data.positions.some((pos) => pos.team_id === +peopleTeam && person.position_ids.includes(pos.id));
+                node.hidden = !person.name.toLocaleLowerCase(lang).includes(peopleQuery.trim().toLocaleLowerCase(lang)) || !matchesTeam;
+                if (!node.hidden) visible++;
+            });
+            empty.hidden = visible > 0;
+        }
+        filter();
         const name = h('input', { maxlength: 120, required: true });
-        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); render(); }) }, h('h2', { text: t('addPerson') }), field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
-        return h('div', {}, nodes);
+        const add = h('details', { class: 'card section-details' }, h('summary', { text: t('addPerson') }),
+            h('form', { class: 'stack', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); render(); }) }, field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
+        return h('div', {}, h('div', { class: 'row filterbar' }, field(t('searchPeople'), search), field(t('teams'), teamFilter)), nodes, empty, add);
     }
 
     async function viewTeams() {
@@ -657,8 +729,9 @@
         const nodes = data.teams.map((team) => {
             const pos = h('input', { id: `new-position-${team.id}`, maxlength: 100, placeholder: t('position1'), required: true });
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
-            return h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', { text: team.name }),
-                h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })),
+            return h('details', { class: 'card section-details', 'data-team-id': team.id },
+                h('summary', { class: 'compact-summary' }, h('span', { class: 'name', text: team.name }),
+                    h('span', { class: 'muted', text: `${teamPositions(team).length} ${t('positionsCount')}` })),
                 data.team_song_access_ready ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.song_access, onchange: act(async (event) => {
                     const toggle = event.currentTarget; toggle.disabled = true;
                     try { await post('team_song_access', { id: team.id, enabled: toggle.checked }); team.song_access = toggle.checked ? 1 : 0; }
@@ -673,14 +746,23 @@
                         catch (error) { toggle.checked = !!team.allow_leader_double_booking; throw error; }
                         finally { toggle.disabled = false; }
                     }) }), t('leaderDoubleBooking')), h('p', { class: 'muted', text: t('leaderHelp') })) : null,
-                h('p', { class: 'muted', text: t('priorityHelp') }),
-                data.position_leader_restrictions_ready && team.leader_position_id ? h('p', { class: 'muted', text: t(data.position_leader_booking_ready ? 'allowTeamLeadHelp' : 'noTeamLeadHelp') }) : null,
+                h('details', { class: 'section-details' }, h('summary', { text: t('help') }),
+                    h('p', { class: 'muted', text: t('priorityHelp') }),
+                    data.position_leader_restrictions_ready && team.leader_position_id ? h('p', { class: 'muted', text: t(data.position_leader_booking_ready ? 'allowTeamLeadHelp' : 'noTeamLeadHelp') }) : null),
                 h('div', { class: 'team-positions-scroll', tabindex: '0', role: 'region', 'aria-label': `${team.name}: ${t('positions')}` },
                     h('table', { class: 'team-positions' },
-                        h('colgroup', {}, h('col'), h('col'), h('col'), h('col')),
-                        h('thead', {}, h('tr', {}, ['positionHeader', 'priority', 'peopleNeeded', 'actions'].map((key) => h('th', { scope: 'col', text: t(key) })))),
+                        h('colgroup', {}, h('col'), h('col'), h('col')),
+                        h('thead', {}, h('tr', {}, ['positionHeader', 'peopleNeeded', 'settings'].map((key) => h('th', { scope: 'col', text: t(key) })))),
                         h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row' },
-                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name })),
+                    h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: act(async (e) => {
+                        const input = e.target; input.disabled = true;
+                        try { await post('position_slots', { id: p.id, slots: +input.value }); p.slots = +input.value; }
+                        catch (error) { input.value = p.slots; throw error; }
+                        finally { input.disabled = false; }
+                    }) })),
+                    h('td', {}, h('details', { class: 'section-details' }, h('summary', { text: t('positionOptions'), 'aria-label': `${p.name}: ${t('positionOptions')}` }),
+                    h('div', { class: 'stack' },
                     data.position_leader_restrictions_ready && team.leader_position_id && p.id !== team.leader_position_id
                         ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!(data.position_leader_booking_ready ? p.allow_team_lead : p.disallow_team_lead), 'aria-label': `${p.name}: ${t(data.position_leader_booking_ready ? 'allowTeamLead' : 'noTeamLead')}`, onchange: act(async (event) => {
                             const toggle = event.currentTarget; toggle.disabled = true;
@@ -688,16 +770,18 @@
                             try { await post(data.position_leader_booking_ready ? 'position_leader_booking' : 'position_leader_restriction', { id: p.id, enabled: toggle.checked }); p[key] = toggle.checked ? 1 : 0; }
                             catch (error) { toggle.checked = !!p[key]; throw error; }
                             finally { toggle.disabled = false; }
-                        }) }), t(data.position_leader_booking_ready ? 'allowTeamLead' : 'noTeamLead')) : null),
-                    h('td', {}, h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
+                        }) }), t(data.position_leader_booking_ready ? 'allowTeamLead' : 'noTeamLead')) : null,
+                    field(t('priority'), h('select', { 'aria-label': `${p.name}: ${t('priority')}`, onchange: act(async (e) => {
                         const select = e.target;
                         select.disabled = true;
                         try { await post('position_priority', { id: p.id, priority: +select.value }); p.priority = +select.value; }
                         catch (error) { select.value = String(p.priority); throw error; }
                         finally { select.disabled = false; }
                     }) }, priorities.map(([value, label]) => h('option', { value, text: t(label), selected: +p.priority === value })))),
-                    h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: act(async (e) => { await post('position_slots', { id: p.id, slots: +e.target.value }); }) })),
-                    h('td', {}, h('button', { class: 'button small', text: t('remove'), 'aria-label': `${t('remove')}: ${p.name}`, onclick: act(async () => { await post('position_delete', { id: p.id }); render(); }) }))))))),
+                    h('button', { class: 'button small button-danger', text: t('remove'), 'aria-label': `${t('remove')}: ${p.name}`, onclick: act(async () => {
+                        if (!confirm(t('confirm'))) return;
+                        await post('position_delete', { id: p.id }); render();
+                    }) }))))))))),
                 h('form', { class: 'row', style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
                     if (addPosition.disabled) return;
@@ -706,14 +790,20 @@
                     try {
                         await post('position_save', { team_id: team.id, name: pos.value });
                         await render();
-                        if (orgId === savedOrg && tab === 'teams') root.querySelector(`#new-position-${team.id}`)?.focus();
+                        if (orgId === savedOrg && tab === 'teams') {
+                            const card = root.querySelector(`details[data-team-id="${team.id}"]`);
+                            if (card) card.open = true;
+                            root.querySelector(`#new-position-${team.id}`)?.focus();
+                        }
                     } finally { addPosition.disabled = false; pos.disabled = false; }
-                }) }, h('div', { class: 'grow' }, pos), addPosition));
+                }) }, h('div', { class: 'grow' }, pos), addPosition),
+                h('details', { class: 'section-details' }, h('summary', { text: t('moreActions') }),
+                    h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })));
         });
         const name = h('input', { maxlength: 100, required: true });
-        nodes.push(h('form', { class: 'card stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
+        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
-            field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready })));
+            field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready }))));
         return h('div', {}, !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
             !data.position_leader_booking_ready ? h('p', { class: 'message error', text: t('leaderBookingMigration') }) : null,
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
@@ -730,24 +820,54 @@
                 levels.filter((l) => l !== 'owner' || data.level === 'owner' || m.level === 'owner').map((l) => h('option', { value: l, text: t(l), selected: l === m.level })),
                 h('option', { value: 'remove', text: t('remove') }));
             const errorBox = h('p', { class: 'message error', role: 'alert' });
-            const save = h('button', { class: 'button small', text: t('save'), disabled: !editable });
-            return h('form', { class: 'stack item', onsubmit: async (event) => {
+            const save = h('button', { class: 'button button-primary', text: t('save'), disabled: !editable });
+            let dialog;
+            const form = h('form', { class: 'stack', onsubmit: async (event) => {
                 event.preventDefault(); save.disabled = true; errorBox.textContent = '';
                 try {
+                    if (role.value === 'remove' && !confirm(t('confirm'))) return;
                     await post('member_set', { user_id: m.id, level: role.value, team_ids: checks.filter((check) => check.firstChild.checked).map((check) => +check.firstChild.value) });
+                    dialog.close();
                     await render(); say(t('saved'), true);
                 } catch (error) { errorBox.textContent = error.message; }
                 finally { save.disabled = !editable; }
-            } }, h('div', { class: 'row' }, h('span', { class: 'grow name', text: m.display_name || m.username }), role, save), scope, errorBox);
+            } }, field(t('level'), role), scope, save, errorBox);
+            return h('div', { class: 'row between item' }, h('div', { class: 'grow' },
+                h('span', { class: 'name', text: m.display_name || m.username }), h('div', { class: 'muted', text: m.username })),
+                h('span', { class: 'badge', text: t(m.level) }),
+                h('button', { class: 'button small', text: t('editAccess'), disabled: !editable, 'aria-label': `${m.display_name || m.username}: ${t('editAccess')}`, onclick: () => {
+                    role.value = m.level; scope.hidden = m.level !== 'scheduler'; errorBox.textContent = '';
+                    checks.forEach((check) => { check.firstChild.checked = m.team_ids.includes(+check.firstChild.value); });
+                    dialog = showDialog(`${t('editAccess')}: ${m.display_name || m.username}`, form);
+                } }));
         });
         const level = h('select', {}, levels.filter((l) => l !== 'scheduler' && (l !== 'owner' || data.level === 'owner')).map((l) => h('option', { value: l, text: t(l), selected: l === 'member' })));
-        return h('div', {}, h('div', { class: 'card' }, nodes),
+        const inviteError = h('p', { class: 'message error', role: 'alert' });
+        const link = h('input', { readonly: true, 'aria-label': t('copy'), onclick: (event) => event.target.select() });
+        const result = h('div', { class: 'stack', hidden: true }, h('p', { text: t('invitationReady') }), field(t('copy'), link));
+        const inviteForm = h('form', { class: 'stack', onsubmit: async (event) => {
+            event.preventDefault();
+            const button = event.submitter;
+            button.disabled = true; inviteError.textContent = ''; result.hidden = true;
+            try {
+                const r = await post('invite_create', { level: level.value });
+                link.value = r.url; result.hidden = false; link.focus(); link.select();
+            } catch (error) { inviteError.textContent = error.message; }
+            finally { button.disabled = false; }
+        } }, field(t('level'), level), h('p', { class: 'muted', text: t('plannerInviteHelp') }),
+            h('button', { class: 'button button-primary', text: t('invite') }), inviteError, result);
+        return h('div', {},
+            h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'button button-primary', text: t('invite'), onclick: () => {
+                inviteError.textContent = ''; result.hidden = true; level.value = 'member'; showDialog(t('invite'), inviteForm);
+            } })),
+            h('div', { class: 'card' }, nodes),
+            h('details', { class: 'section-details' }, h('summary', { text: t('aboutAccess') }),
+            h('p', { class: 'muted', text: t('accessHelp') }),
             h('p', { class: 'muted', text: t(data.viewers_ready ? 'viewerHelp' : 'viewerMigration') }),
             h('p', { class: 'muted', text: t(data.song_planners_ready ? 'songPlannerHelp' : 'songPlannerMigration') }),
             h('p', { class: 'muted', text: t('plannerTeamsHelp') }),
             !data.planner_teams_ready ? h('p', { class: 'message error', text: t('plannerTeamsMigration') }) : null,
-            h('p', { class: 'muted', text: t('plannerInviteHelp') }),
-            h('div', { class: 'card stack' }, field(t('level'), level), h('button', { class: 'button button-primary', text: t('invite'), onclick: act(async () => { const r = await post('invite_create', { level: level.value }); prompt(t('copy'), r.url); }) })));
+            h('p', { class: 'muted', text: t('plannerInviteHelp') })));
     }
 
     async function loadOrgs(select) {
