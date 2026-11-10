@@ -238,7 +238,18 @@ if ($seoNoindex) {
         body.single-song-playing .song-tools { display: none !important; }
         body.single-song-playing .song-layout { grid-template-columns: minmax(0, 1fr); }
         body.single-song-playing .page { width: 100%; max-width: 1280px; padding-top: 12px; }
-        body.single-song-playing .single-play-bar { display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 10; padding: 4px 0; background: white; }
+        body.single-song-playing .single-play-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; position: sticky; top: 0; z-index: 10; padding: max(4px, env(safe-area-inset-top)) 0 4px; background: var(--white); }
+        .single-play-settings { flex: 1 0 100%; }
+        .transpose-bar.play-chart-controls { position: sticky; top: 0; z-index: 9; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px 8px; margin-bottom: 12px; background: var(--soft); }
+        .single-play-settings .play-chart-controls { position: static; margin: 0; }
+        .play-chart-controls .chart-layout-control { display: flex; flex: 1 1 130px; min-width: 0; justify-content: space-between; gap: 6px; }
+        .play-chart-controls .chart-layout-control > span { flex: 1; min-width: 0; }
+        .play-chart-controls .chart-layout-control select { flex: 0 1 90px; width: 90px; min-width: 0; font-size: 16px; }
+        .play-control-icon { display: block; width: 22px; height: 22px; }
+        @media (max-width: 560px) {
+            .single-play-bar .play-action-label { display: none; }
+        }
+        @media print { .single-play-bar, .play-chart-controls { display: none !important; } }
         body.single-song-playing .song-artist { display: block; }
         body.single-song-playing .lyrics { font-size: calc(20px * var(--chart-zoom, 1)); }
         body.single-song-playing .chord { font-size: calc(16px * var(--chart-zoom, 1)); }
@@ -436,7 +447,7 @@ if ($seoNoindex) {
         </div>
         <div class="source-meta" id="sourceMeta"></div>
 <?php if (!$embed): ?>
-        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n="exitSongPlay">Exit Play mode</button></div>
+        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><span aria-hidden="true">×</span><span class="play-action-label" data-i18n="exitSongPlay">Exit Play mode</span></button><div class="single-play-settings"></div></div>
 <?php endif; ?>
         <div id="songView" class="reader" aria-live="polite"><?php
             if ($seoSong) {
@@ -1034,6 +1045,8 @@ if ($seoNoindex) {
 
         function renderSong() {
             if (!ui.songView) return;
+            const focusedControl = document.activeElement?.closest('.play-chart-controls') ? document.activeElement.id : '';
+            document.querySelector('.single-play-settings')?.replaceChildren();
             document.getElementById('songPlay')?.classList.toggle('hidden', !selectedSong);
             if (!selectedSong && songPlaying) setSongPlaying(false);
             ui.toolbarActions.classList.toggle('hidden', !selectedSong || !canEdit());
@@ -1142,6 +1155,7 @@ if ($seoNoindex) {
             columnLabel.textContent = t('chartColumns');
             const columnSelect = document.createElement('select');
             columnSelect.id = 'chartColumns';
+            columnSelect.setAttribute('aria-label', t('chartColumns'));
             for (const [value, key] of [['auto', 'columnsAuto'], ['1', 'columnsOne'], ['2', 'columnsTwo']]) {
                 columnSelect.append(new Option(t(key), value));
             }
@@ -1155,6 +1169,7 @@ if ($seoNoindex) {
             zoomLabel.textContent = t('textSize');
             const zoomSelect = document.createElement('select');
             zoomSelect.id = 'textZoom';
+            zoomSelect.setAttribute('aria-label', t('textSize'));
             for (const value of [75, 100, 125, 150, 175, 200]) {
                 zoomSelect.append(new Option(`${value}%`, String(value)));
             }
@@ -1170,9 +1185,35 @@ if ($seoNoindex) {
             displayControls.append(displaySummary, displayList);
             const main = document.createElement('div');
             main.className = 'song-main';
-            main.append(heading);
-            main.append(primaryControls);
-            if (playControls || nashvilleEnabled) main.append(displayControls);
+            if (playControls) {
+                primaryControls.className = 'transpose-bar play-chart-controls';
+                primaryControls.setAttribute('role', 'group');
+                primaryControls.setAttribute('aria-label', t('displayHeading'));
+                for (const [node, path] of [
+                    [columnLabel, 'M3 3h7v18H3zM14 3h7v18h-7z'],
+                    [zoomLabel, 'M3 5h12M9 5v16M5 21h8M16 13h6M19 10v6'],
+                ]) {
+                    node.title = node.textContent;
+                    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    icon.setAttribute('viewBox', '0 0 24 24');
+                    icon.setAttribute('class', 'play-control-icon');
+                    icon.setAttribute('fill', 'none');
+                    icon.setAttribute('stroke', 'currentColor');
+                    icon.setAttribute('stroke-width', '1.8');
+                    icon.setAttribute('aria-hidden', 'true');
+                    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    shape.setAttribute('d', path);
+                    icon.append(shape);
+                    node.replaceChildren(icon);
+                }
+                primaryControls.append(...displayList.children);
+                if (songPlaying) document.querySelector('.single-play-settings').append(primaryControls);
+                else main.append(primaryControls);
+                main.append(heading);
+            } else {
+                main.append(heading, primaryControls);
+                if (nashvilleEnabled) main.append(displayControls);
+            }
             const lyrics = renderLyrics(selectedSong.lyrics, selectedSong.lyric_line_groups);
             main.append(lyrics);
             const layout = document.createElement('div');
@@ -1186,6 +1227,7 @@ if ($seoNoindex) {
             }
             ui.songView.append(layout);
             WLChartLayout.observe(lyrics);
+            if (focusedControl) document.getElementById(focusedControl)?.focus({ preventScroll: true });
         }
 
         function searchLink(text) {

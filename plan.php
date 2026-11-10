@@ -106,6 +106,11 @@
         .play-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: #fff; background: var(--navy); }
         .play-bar .play-title { flex: 1; min-width: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-family: var(--heading-font); font-weight: 600; }
         .play-bar .play-title small { display: block; font-weight: 400; opacity: .75; }
+        @media (max-width: 760px) {
+            .play-bar .play-action-label { display: none; }
+            .play-bar .button { min-width: 44px; padding: 0 10px; }
+            .play-bar { gap: 6px; }
+        }
         .play-bar .button { min-height: 44px; border-color: rgb(255 255 255 / 50%); color: #fff; background: transparent; }
         .play-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
         .play-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--soft); }
@@ -253,7 +258,7 @@
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
         // Drop the cached songs so edits made after the service show up the next time Play mode opens.
-        if (window.caches) caches.delete('wl-songs-v8').catch(() => {});
+        if (window.caches) caches.delete('wl-songs-v9').catch(() => {});
         playKeys = playVisible = null;
         history.replaceState(null, '', planUrl(service.id));
         showEditor(plan || service, playReturnView);
@@ -288,8 +293,10 @@
         const list = h('div', { class: 'play-list hidden' });
         const screen = h('div', { class: 'play' },
             h('div', { class: 'play-bar' },
-                h('button', { class: 'button', type: 'button', text: `× ${t('exitPlay')}`, onclick: () => endPlay(service) }), title, WLTheme.button(),
-                h('button', { class: 'button', type: 'button', text: `☰ ${t('songList')}`, onclick: () => { buildList(); list.classList.toggle('hidden'); } })),
+                h('button', { class: 'button', type: 'button', 'aria-label': t('exitPlay'), title: t('exitPlay'), onclick: () => endPlay(service) },
+                    h('span', { 'aria-hidden': 'true', text: '×' }), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
+                h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), onclick: () => { buildList(); list.classList.toggle('hidden'); } },
+                    h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }))),
             plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
             h('div', { class: 'play-nav' }, prev, next), list);
         function buildList() {
