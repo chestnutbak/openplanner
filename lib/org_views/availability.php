@@ -22,7 +22,7 @@
                 say(t('saved'), true);
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
-        } }, h('h2', { text: t('servingLimits') }), h('p', { class: 'muted', text: t('servingLimitsHelp') }),
+        } }, h('p', { class: 'muted', text: t('servingLimitsHelp') }),
             field(t('totalServing'), total), teams.map(({ team, input }) => field(team.name, input)), save, errorBox);
     }
 
@@ -79,7 +79,7 @@
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
         } }, field(t('from'), start), field(t('to'), end), h('div', { class: 'row' }, save, cancel), errorBox);
-        return h('section', { class: 'stack availability-editor' }, h('h2', { text: t('availability') }), h('p', { class: 'muted', text: t('availabilityHelp') }),
+        return h('section', { class: 'stack availability-editor' }, h('p', { class: 'muted', text: t('availabilityHelp') }),
             personId === undefined ? null : h('p', { class: 'muted', text: t('availabilityConflictHelp') }),
             serviceAvailabilityEditor(serviceAvailability, blockouts, personId),
             h('h3', { text: t('blockouts') }),

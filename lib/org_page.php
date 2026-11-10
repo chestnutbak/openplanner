@@ -167,8 +167,8 @@ if ($pageForbidden) http_response_code(403);
         .position-options .check { flex-basis: 100%; margin: 0; font-size: 13px; }
         .position-options .message:empty { display: none; }
         .position-options .message { flex-basis: 100%; min-height: 0; }
-        .scheduling-dialog .card { margin: 0; padding: 10px; }
-        .scheduling-dialog .availability-editor { padding-top: 10px; }
+        .scheduling-dialog .card { margin: 0; padding: 0; border: 0; }
+        .scheduling-dialog .availability-editor { margin-top: 10px; padding-top: 0; border-top: 0; }
         .scheduling-dialog [hidden] { display: none !important; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
         @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
