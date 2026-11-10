@@ -145,13 +145,12 @@ session_write_close();
             const route = new URL(location.href);
             route.searchParams.set('stopped', '1');
             history.replaceState(null, '', route);
-            const current = safePage(app.contentWindow.location.href);
-            // Return to ordinary navigation only when doing so cannot discard edits.
-            if (current && app.contentWindow.dispatchEvent(new Event('wl-before-update', { cancelable: true }))) location.replace(current.href);
-            else app.focus();
+            app.focus();
         });
         window.addEventListener('wl-before-update', (event) => {
             if (document.getElementById('providerFrame')
+                || app.contentDocument?.querySelector('dialog[open]')
+                || app.contentDocument?.body.matches('.playing,.single-song-playing')
                 || !app.contentWindow.dispatchEvent(new Event('wl-before-update', { cancelable: true }))) event.preventDefault();
         });
         window.addEventListener('beforeunload', (event) => {
