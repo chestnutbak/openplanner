@@ -56,7 +56,7 @@
         .tabbar button { flex: 1; min-height: 56px; padding: 4px; border: 0; color: var(--muted); background: transparent; font-family: var(--heading-font); font-size: 12px; font-weight: 600; }
         .tabbar button[aria-selected="true"] { color: var(--crimson); box-shadow: inset 0 3px 0 var(--crimson); }
         .settings-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-        .settings-tabs button[aria-selected="true"] { border-color: var(--crimson); color: var(--crimson); }
+        .settings-tabs button[aria-selected="true"] { font-weight: 700; box-shadow: inset 0 -3px 0 var(--crimson); }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
         main.master-planner { max-width: 1380px; }
@@ -299,7 +299,7 @@
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
         root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: inSettings ? t('settings') : list.find(([k]) => k === primaryTab)[1] })),
             h('div', { class: 'row' }, orgs.length > 1 ? field(t('switchOrg'), picker) : null,
-                atLeast('admin') ? h('button', { class: 'button', text: t('settings'), 'aria-pressed': String(inSettings), onclick: act(async () => {
+                atLeast('admin') ? h('button', { class: 'button' + (inSettings ? ' button-primary' : ''), text: t('settings'), 'aria-pressed': String(inSettings), onclick: act(async () => {
                     if (inSettings) return;
                     if (editId !== null && !confirm(t('openSettingsConfirm'))) return;
                     tab = 'people'; editId = null;
@@ -307,7 +307,7 @@
                     msg.textContent = ''; await render();
                 }) }) : null)),
             inSettings ? h('nav', { class: 'settings-tabs', role: 'tablist', 'aria-label': t('settings') },
-                settingsTabs.map(([key, label]) => h('button', { class: 'button', role: 'tab', 'aria-selected': String(tab === key), text: label, onclick: act(async () => { tab = key; msg.textContent = ''; await render(); }) }))) : null,
+                settingsTabs.map(([key, label]) => h('button', { class: 'button' + (tab === key ? ' button-primary' : ''), role: 'tab', 'aria-selected': String(tab === key), text: label, onclick: act(async () => { tab = key; msg.textContent = ''; await render(); }) }))) : null,
             inSettings ? h('h2', { text: t(tab) }) : null,
             data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
             body, msg].filter((node) => node !== null));
