@@ -832,13 +832,14 @@
                     await post('member_set', { user_id: m.id, level: role.value, team_ids: checks.filter((check) => check.firstChild.checked).map((check) => +check.firstChild.value) });
                     dialog.close();
                     await render(); say(t('saved'), true);
+                    root.querySelector(`button[data-member-id="${m.id}"]`)?.focus();
                 } catch (error) { errorBox.textContent = error.message; }
                 finally { save.disabled = !editable; }
             } }, field(t('level'), role), scope, save, errorBox);
             return h('div', { class: 'row between item' }, h('div', { class: 'grow' },
                 h('span', { class: 'name', text: m.display_name || m.username }), h('div', { class: 'muted', text: m.username })),
                 h('span', { class: 'badge', text: t(m.level) }),
-                h('button', { class: 'button small', text: t('editAccess'), disabled: !editable, 'aria-label': `${m.display_name || m.username}: ${t('editAccess')}`, onclick: () => {
+                h('button', { class: 'button small', text: t('editAccess'), disabled: !editable, 'data-member-id': m.id, 'aria-label': `${m.display_name || m.username}: ${t('editAccess')}`, onclick: () => {
                     role.value = m.level; scope.hidden = m.level !== 'scheduler'; errorBox.textContent = '';
                     checks.forEach((check) => { check.firstChild.checked = m.team_ids.includes(+check.firstChild.value); });
                     dialog = showDialog(`${t('editAccess')}: ${m.display_name || m.username}`, form);
