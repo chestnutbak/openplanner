@@ -8,7 +8,7 @@ main .button {
     gap: 8px;
     padding: 10px 16px;
     border: 1px solid #d5d8dc;
-    border-radius: 5px;
+    border-radius: 6px;
     color: #3d4459;
     background: #fff;
     font: 500 15px/1.4 var(--heading-font, "Roboto", "Noto Sans Thai", system-ui, sans-serif);

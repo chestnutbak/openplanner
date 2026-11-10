@@ -278,7 +278,7 @@ if ($seoNoindex) {
         .current-key { min-width: 54px; padding: 8px 10px; border-radius: 5px; color: white; background: var(--brand-gradient); font-family: var(--heading-font); font-size: 17px; font-weight: 600; text-align: center; }
         .transpose-bar { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
         .transpose-bar label { color: var(--link); font-size: 13px; font-weight: 600; }
-        #songView .transpose-bar :is(.button, select) { box-sizing: border-box; min-width: 76px; min-height: 44px; height: auto; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 5px; color: var(--link); background-color: white; font: 500 16px/1.5 var(--heading-font); text-decoration: none; }
+        #songView .transpose-bar :is(.button, select) { box-sizing: border-box; min-width: 76px; min-height: 44px; height: auto; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--link); background-color: white; font: 500 16px/1.5 var(--heading-font); text-decoration: none; }
         #songView .transpose-bar :is(.button, select):hover:not(:disabled) { border-color: var(--navy); color: var(--navy); }
         #songView .transpose-bar :is(.button, select):disabled { opacity: .5; cursor: not-allowed; }
         .lyrics { margin-top: 29px; color: var(--text); font-family: "Open Sans", "Sarabun", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; font-size: calc(16px * var(--chart-zoom, 1)); line-height: 1.5; overflow-wrap: anywhere; }
