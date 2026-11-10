@@ -53,7 +53,7 @@ function renderHeader(string $active = '', array $options = []): void
     <script src="assets/branding.js"></script>
     <script type="application/json" id="songLanguageCatalog"><?= json_encode(array_map(static fn ($code, $meta) => ['code' => $code] + $meta, array_keys($songLanguages), array_values($songLanguages)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <script type="application/json" id="orgNavigation"><?= json_encode($headerOrgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
-    <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
+    <?php if (!$publicPage): ?><script src="assets/session.js?v=<?= applicationVersion() ?>" data-app-version="<?= applicationVersion() ?>"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
     <header class="topbar"><div class="topbar-inner">

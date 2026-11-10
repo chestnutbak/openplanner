@@ -242,9 +242,11 @@ if ($seoNoindex) {
         .single-play-settings { flex: 1 0 100%; }
         .transpose-bar.play-chart-controls { position: sticky; top: 0; z-index: 9; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px 8px; margin-bottom: 12px; background: var(--soft); }
         .single-play-settings .play-chart-controls { position: static; margin: 0; }
-        .play-chart-controls .chart-layout-control { display: flex; flex: 1 1 130px; flex-wrap: nowrap; min-width: 0; justify-content: space-between; gap: 6px; }
-        .play-chart-controls .chart-layout-control > span { flex: 1; min-width: 0; }
+        .play-chart-controls .chart-layout-control { display: flex; flex: 1 1 130px; flex-wrap: nowrap; min-width: 0; align-items: center; justify-content: center; gap: 6px; }
+        .play-chart-controls .chart-layout-control > span { min-width: 0; }
+        .play-chart-controls .play-control-label { display: flex; flex: 0 0 22px; align-items: center; justify-content: center; }
         .play-chart-controls .chart-layout-control select { flex: 0 1 90px; width: 90px; min-width: 0; font-size: 16px; }
+        .play-chart-controls .chord-switch input { margin-left: 0; }
         .play-control-icon { display: block; width: 22px; height: 22px; }
         @media (max-width: 560px) {
             .single-play-bar .play-action-label { display: none; }
@@ -1193,6 +1195,7 @@ if ($seoNoindex) {
                     [columnLabel, 'M3 3h7v18H3zM14 3h7v18h-7z'],
                     [zoomLabel, 'M3 5h12M9 5v16M5 21h8M16 13h6M19 10v6'],
                 ]) {
+                    node.className = 'play-control-label';
                     node.title = node.textContent;
                     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                     icon.setAttribute('viewBox', '0 0 24 24');

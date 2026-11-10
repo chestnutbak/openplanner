@@ -82,7 +82,7 @@ try {
     if ($method === 'GET' && $action === 'session') {
         // Background checks must not keep an otherwise idle session alive.
         startSession(false);
-        respond(['signed_in' => currentUser() !== null]);
+        respond(['signed_in' => currentUser() !== null, 'version' => applicationVersion()]);
     }
 
     if ($method === 'GET' && $action === 'me') {

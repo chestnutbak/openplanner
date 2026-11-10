@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/monitoring.php';
+require_once __DIR__ . '/version.php';
 
 register_shutdown_function(static function (): void {
     $error = error_get_last();
@@ -127,26 +128,32 @@ function requirePageSongAccess(?int $orgId = null): void
     if (!canAccessSongs(db(), $user, $orgId)) { header('Location: team', true, 302); exit; }
 }
 
-// Sessions live in Redis when config.php has 'session' => ['redis' => 'tcp://127.0.0.1:6379'] (optionally '?auth=PASSWORD&prefix=wl:').
-// Falls back to PHP's file sessions if the phpredis extension or the server is unavailable, so a Redis outage never takes the site down.
+// Prefer configured Redis; otherwise migration 016 keeps sessions outside deployment files.
 function configureSessionStore(): void
 {
     $dsn = (string) (config()['session']['redis'] ?? '');
-    if ($dsn === '' || !extension_loaded('redis')) {
-        return;
+    if ($dsn !== '' && extension_loaded('redis')) {
+        $parts = parse_url($dsn);
+        if (!$parts || empty($parts['host'])) {
+            throw new RuntimeException('Invalid Redis session configuration.');
+        }
+        $socket = @fsockopen($parts['host'], (int) ($parts['port'] ?? 6379), $errno, $errstr, 0.25);
+        if ($socket) {
+            fclose($socket);
+            ini_set('session.save_handler', 'redis');
+            ini_set('session.save_path', $dsn);
+            return;
+        }
+        error_log('Redis session store unreachable: ' . $errstr);
     }
-    $parts = parse_url($dsn);
-    if (!$parts || empty($parts['host'])) {
-        return;
+    $database = db();
+    $ready = (int) $database->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_sessions'")->fetchColumn() === 1;
+    if ($ready) {
+        require_once __DIR__ . '/sessions.php';
+        session_set_save_handler(new DatabaseSessionHandler($database, SESSION_APP_SECONDS), true);
+    } else {
+        error_log('Apply migration 016 for deployment-persistent sessions; using the existing PHP session store.');
     }
-    $socket = @fsockopen($parts['host'], (int) ($parts['port'] ?? 6379), $errno, $errstr, 0.25);
-    if (!$socket) {
-        error_log('Redis session store unreachable, using file sessions: ' . $errstr);
-        return;
-    }
-    fclose($socket);
-    ini_set('session.save_handler', 'redis');
-    ini_set('session.save_path', $dsn);
 }
 
 const SESSION_APP_SECONDS = 30 * 86400;
@@ -271,6 +278,7 @@ function requireUser(): array
 // HTML pages are for signed-in members only; retain the requested page for after sign-in.
 function requirePageUser(): array
 {
+    header('Cache-Control: no-store');
     $user = currentUser();
     if (!$user) {
         header('Cache-Control: no-store');

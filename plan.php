@@ -234,6 +234,7 @@
     window.addEventListener('beforeunload', (event) => {
         if (!navigationApproved && isDirty()) { event.preventDefault(); event.returnValue = ''; }
     });
+    window.addEventListener('wl-before-update', (event) => { if (isDirty() || saving) event.preventDefault(); });
     document.addEventListener('click', (event) => {
         const link = event.target.closest?.('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;

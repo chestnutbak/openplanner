@@ -44,6 +44,23 @@ async function warmHome() {
     await rememberAccount(data, new Date().toISOString());
 }
 self.addEventListener('message', (event) => {
+    if (event.data?.type === 'app-version') {
+        if (!event.source || new URL(event.source.url).origin !== self.location.origin || !/^[a-f0-9]{64}$/.test(event.data.version)) return;
+        event.waitUntil(privateTask(async () => {
+            const cache = await caches.open(CACHE);
+            const key = at('__app-version');
+            const previous = await cache.match(key);
+            if (!previous || await previous.text() !== event.data.version) {
+                await caches.delete(SONGS);
+                await cache.put(key, new Response(event.data.version));
+            }
+            event.ports[0]?.postMessage({ ok: true });
+        }).catch((error) => {
+            console.error('App version cache update failed', error);
+            event.ports[0]?.postMessage({ ok: false });
+        }));
+        return;
+    }
     if (!['offline-home', 'offline-connection'].includes(event.data?.type)) return;
     const source = event.source;
     if (!source || new URL(source.url).origin !== self.location.origin) return;
@@ -163,7 +180,7 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(caches.open(CACHE).then(async (cache) => {
             // Network first so edits show up immediately; the cache is only the offline fallback.
             const response = network(request, { cache: 'no-cache' }).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
-            return response.catch(() => cache.match(request));
+            return response.catch(() => cache.match(request, { ignoreSearch: true }));
         }));
     }
 });

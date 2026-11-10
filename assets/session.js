@@ -1,8 +1,43 @@
 // Protected pages return to sign-in when the server confirms that their session is gone.
 (() => {
     const fetchOriginal = window.fetch.bind(window);
+    const version = document.currentScript?.dataset.appVersion;
     let checking = null;
     let redirecting = false;
+    let updating = false;
+
+    async function refreshVersion(nextVersion) {
+        if (!version || nextVersion === version || !/^[a-f0-9]{64}$/.test(nextVersion)
+            || updating || redirecting || document.hidden || window.top !== window) return;
+        if (document.body?.matches('.playing,.single-song-playing') || document.querySelector('dialog[open]')) return;
+        if (!window.dispatchEvent(new Event('wl-before-update', { cancelable: true }))) return;
+        updating = true;
+        try {
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (registration) await registration.update();
+            const worker = navigator.serviceWorker?.controller;
+            if (worker) {
+                await new Promise((resolve) => {
+                    const channel = new MessageChannel();
+                    const timer = setTimeout(() => {
+                        channel.port1.close();
+                        console.warn('App update cache confirmation timed out.');
+                        resolve();
+                    }, 3000);
+                    channel.port1.onmessage = ({ data }) => {
+                        clearTimeout(timer);
+                        channel.port1.close();
+                        if (!data.ok) console.error('App update cache could not be refreshed.');
+                        resolve();
+                    };
+                    worker.postMessage({ type: 'app-version', version: nextVersion }, [channel.port2]);
+                });
+            }
+        } catch (error) {
+            console.error('App update preparation failed:', error);
+        }
+        location.reload();
+    }
 
     function redirect() {
         if (redirecting) return;
@@ -26,7 +61,8 @@
                 const result = await response.json();
                 if (result.offline === true) return;
                 if (result.signed_in === false) redirect();
-                else if (result.signed_in !== true) throw new Error('Invalid session check response.');
+                else if (result.signed_in === true) await refreshVersion(result.version);
+                else throw new Error('Invalid session check response.');
             })
             .catch((error) => { console.error('Session check unavailable:', error); })
             .finally(() => { checking = null; });
