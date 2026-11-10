@@ -18,7 +18,7 @@
             try {
                 await post('serving_limits_save', { ...(personId === undefined ? {} : { person_id: personId }),
                     total: total.value === '' ? null : Number(total.value),
-                    teams: Object.fromEntries(teams.map(({ team, input }) => [team.id, input.value === '' ? null : Number(input.value)])) });
+                    teams: Object.fromEntries(teams.map(({ team, input }) => [team.id, input.value === '' ? null : Number(input.value)])) }, event.currentTarget);
                 say(t('saved'), true);
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
@@ -36,7 +36,7 @@
                 const errorBox = h('p', { class: 'message error', role: 'alert' });
                 const label = `${service.title} · ${fmtDate(service.service_date, service.service_time) || t('undated')}`;
                 const select = h('select', { 'aria-label': label, onchange: async () => {
-                    select.disabled = true; errorBox.textContent = '';
+                    select.disabled = true; errorBox.className = 'message'; errorBox.textContent = t('saving');
                     try {
                         await post('service_availability_save', { ...(personId === undefined ? {} : { person_id: personId }), service_id: service.id, available: select.value === '1' });
                         saved = select.value; errorBox.className = 'message ok'; errorBox.textContent = t('saved');
@@ -74,7 +74,7 @@
             if (!from || !to || to < from) { errorBox.textContent = t('invalidDates'); return; }
             save.disabled = true;
             try {
-                await post('blockout_save', { ...scope, ...(editingId === null ? {} : { id: editingId }), start_date: from, end_date: to });
+                await post('blockout_save', { ...scope, ...(editingId === null ? {} : { id: editingId }), start_date: from, end_date: to }, event.currentTarget);
                 await refreshAvailability();
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
@@ -95,4 +95,3 @@
                     finally { button.disabled = false; }
                 } }))) : h('p', { class: 'muted', text: t('noBlockouts') }), form);
     }
-

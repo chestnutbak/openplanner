@@ -9,7 +9,7 @@
         const details = h('form', { class: 'card stack', 'data-form-key': `service-${editId}`, onsubmit: act(async (e) => {
             e.preventDefault();
             if (date.value.trim() && !dmyToIso(date.value)) throw new Error(t('invalidDates'));
-            const r = await post('service_save', { id: isNew ? undefined : s.id, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value });
+            const r = await post('service_save', { id: isNew ? undefined : s.id, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value }, e.currentTarget);
             if (isNew) { editId = r.id; history.replaceState(null, '', `#service-${r.id}`); }
             say(t('saved'), true); await render();
         }) }, h('h2', { text: t('serviceDetails') }), field(t('title'), title), h('div', { class: 'row' }, field(t('date'), date), field(t('time'), time)), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') })));
@@ -30,4 +30,3 @@
         }
         return h('div', { class: 'stack' }, nodes);
     }
-

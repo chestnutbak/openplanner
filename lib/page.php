@@ -1522,7 +1522,7 @@ if ($seoNoindex) {
                 if (!HOME_ORGANIZATIONS.length) {
                     card.append(element('p', t('noOrganizationUpcoming')));
                     const link = element('a', t('joinCreateOrganization'), 'button button-primary');
-                    link.href = 'team.php';
+                    link.href = 'schedule.php';
                     card.append(link);
                     return;
                 }

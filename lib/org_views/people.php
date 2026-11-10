@@ -24,7 +24,7 @@
                     e.preventDefault();
                     const selected = checks.filter((control) => control.checkbox.checked);
                     await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: selected.map((control) => control.id),
-                        ...(data.position_skill_levels_ready ? { position_levels: Object.fromEntries(selected.map((control) => [control.id, +control.level.value])) } : {}) });
+                        ...(data.position_skill_levels_ready ? { position_levels: Object.fromEntries(selected.map((control) => [control.id, +control.level.value])) } : {}) }, e.currentTarget);
                     await render();
                 }) }, h('details', { class: 'section-details', open: true }, h('summary', { text: t('details') }), h('div', { class: 'stack' }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email))),
                     h('details', { class: 'section-details' }, h('summary', { text: t('positionsSkills') }),
@@ -55,7 +55,6 @@
         filter();
         const name = h('input', { maxlength: 120, required: true });
         const add = h('details', { class: 'card section-details' }, h('summary', { text: t('addPerson') }),
-            h('form', { class: 'stack', 'data-form-key': 'add-person', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }); await render(); }) }, field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
+            h('form', { class: 'stack', 'data-form-key': 'add-person', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }, e.currentTarget); await render(); }) }, field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
         return h('div', {}, h('div', { class: 'row filterbar' }, field(t('searchPeople'), search), field(t('teams'), teamFilter)), nodes, empty, add);
     }
-

@@ -28,7 +28,7 @@
             const form = h('form', { class: 'stack', onsubmit: async (event) => {
                 event.preventDefault(); error.textContent = '';
                 try {
-                    await post('respond', { id: assignment.id, status: 'declined', note: note.value });
+                    await post('respond', { id: assignment.id, status: 'declined', note: note.value }, event.currentTarget);
                     dialog.close(); await render(); say(t('saved'), true);
                 } catch (failure) { error.textContent = failure.message; return false; }
             } }, h('p', { text: t('declineHelp') }), field(t('declineNote'), note), h('div', { class: 'row' },
@@ -39,4 +39,3 @@
         } });
         return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row' }, accept, decline), errorBox);
     }
-

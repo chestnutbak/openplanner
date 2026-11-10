@@ -13,8 +13,8 @@
             const form = h('form', { class: 'stack', onsubmit: async (event) => {
                 event.preventDefault(); save.disabled = true; errorBox.textContent = '';
                 try {
-                    if (role.value === 'remove' && !confirm(t('confirm'))) return;
-                    await post('member_set', { user_id: m.id, level: role.value, team_ids: checks.filter((check) => check.firstChild.checked).map((check) => +check.firstChild.value) });
+                    if (role.value === 'remove' && !confirm(t('confirm'))) return false;
+                    await post('member_set', { user_id: m.id, level: role.value, team_ids: checks.filter((check) => check.firstChild.checked).map((check) => +check.firstChild.value) }, event.currentTarget);
                     dialog.close();
                     await render(); say(t('saved'), true);
                     root.querySelector(`button[data-member-id="${m.id}"]`)?.focus();
@@ -41,4 +41,3 @@
             !data.planner_teams_ready ? h('p', { class: 'message error', text: t('plannerTeamsMigration') }) : null,
             h('p', { class: 'muted', text: t('plannerInviteHelp') })));
     }
-

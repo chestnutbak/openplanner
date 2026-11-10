@@ -63,7 +63,7 @@
                     const savedOrg = orgId;
                     addPosition.disabled = true; pos.disabled = true;
                     try {
-                        await post('position_save', { team_id: team.id, name: pos.value });
+                        await post('position_save', { team_id: team.id, name: pos.value }, e.currentTarget);
                         await render();
                         if (orgId === savedOrg && tab === 'teams') {
                             const card = root.querySelector(`details[data-team-id="${team.id}"]`);
@@ -76,7 +76,7 @@
                     h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })));
         });
         const name = h('input', { maxlength: 100, required: true });
-        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }); await render(); }) },
+        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }, e.currentTarget); await render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready }))));
         return h('div', {}, h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,

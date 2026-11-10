@@ -230,6 +230,7 @@ if ($pageForbidden) http_response_code(403);
             else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
                 if (node.dataset.saving === 'true') { event.preventDefault(); return; }
                 node.dataset.saving = 'true';
+                const submittedSnapshot = formSnapshot(node);
                 const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
                 const disabled = buttons.map((button) => button.disabled);
                 buttons.forEach((button) => { button.disabled = true; });
@@ -239,8 +240,8 @@ if ($pageForbidden) http_response_code(403);
                     node.querySelector(':scope > .message.error')?.replaceChildren();
                     const result = await value(event);
                     if (result !== false && ![...node.querySelectorAll('.message.error')].some((item) => item.textContent)) {
-                        node.dataset.baseline = formSnapshot(node);
-                        if (state) state.textContent = t('saved');
+                        node.dataset.baseline = submittedSnapshot;
+                        if (state) state.textContent = isDirty(node) ? t('unsaved') : t('saved');
                     } else if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
                 } catch (error) {
                     let errorBox = node.querySelector(':scope > .message.error');
@@ -272,12 +273,13 @@ if ($pageForbidden) http_response_code(403);
         return result;
     }
     const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
-    const post = async (action, body = {}) => {
+    const post = async (action, body = {}, form = null) => {
+        const submittedSnapshot = form ? formSnapshot(form) : null;
         const result = await call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
-        for (const form of root.querySelectorAll('form[data-saving="true"]')) {
-            form.dataset.baseline = formSnapshot(form);
+        if (form) {
+            form.dataset.baseline = submittedSnapshot;
             const state = form.querySelector(':scope > .save-state');
-            if (state) state.textContent = t('saved');
+            if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
         }
         return result;
     };
@@ -316,7 +318,7 @@ if ($pageForbidden) http_response_code(403);
             return false;
         }
     };
-    const formControls = (form) => [...form.querySelectorAll('input:not([readonly]), select, textarea')];
+    const formControls = (form) => [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
     const isDirty = (form) => form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
     const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
@@ -391,7 +393,7 @@ if ($pageForbidden) http_response_code(403);
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault(); errorBox.textContent = ''; result.hidden = true;
             try {
-                const r = await post('invite_create', { level: level.value, ...(person ? { person_id: person.id } : {}) });
+                const r = await post('invite_create', { level: level.value, ...(person ? { person_id: person.id } : {}) }, event.currentTarget);
                 link.value = r.url; result.hidden = false; copied.textContent = ''; link.focus(); link.select();
             } catch (error) { errorBox.textContent = error.message; return false; }
         } }, person ? h('p', { class: 'name', text: person.name }) : field(t('level'), level), description,
@@ -463,7 +465,7 @@ if ($pageForbidden) http_response_code(403);
             if (!canLeaveOtherForm(form)) return false;
             submit.disabled = true; errorBox.textContent = '';
             try {
-                const result = await post('org_create_self', { name: name.value });
+                const result = await post('org_create_self', { name: name.value }, event.currentTarget);
                 editId = null;
                 history.replaceState(null, '', location.pathname + location.search);
                 await loadOrgs(result.id);

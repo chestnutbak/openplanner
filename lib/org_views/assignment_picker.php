@@ -12,6 +12,8 @@
             if (!positionId) { errorBox.textContent = t('pickBoth'); who.value = ''; return; }
             errorBox.textContent = '';
             who.disabled = true;
+            errorBox.className = 'message';
+            errorBox.textContent = t('saving');
             if (pos) pos.disabled = true;
             try {
                 const body = { service_id: service.id, person_id: +who.value, position_id: positionId };
@@ -29,8 +31,8 @@
                 }
                 say(t('saved'), true);
                 await render();
-            } catch (error) { errorBox.textContent = error.message; }
-            finally { who.value = ''; who.disabled = false; if (pos) pos.disabled = false; }
+            } catch (error) { errorBox.className = 'message error'; errorBox.textContent = error.message; }
+            finally { if (errorBox.textContent === t('saving')) errorBox.textContent = ''; who.value = ''; who.disabled = false; if (pos) pos.disabled = false; }
         });
         const fill = () => {
             const positionId = position?.id || +pos.value;
@@ -44,4 +46,3 @@
         pos?.addEventListener('change', fill); fill();
         return h('div', { class: 'stack item' }, pos, who, errorBox);
     }
-
