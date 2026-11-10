@@ -89,6 +89,10 @@
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
         .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
+        .service-information { margin: 0; display: grid; gap: 6px; }
+        .service-information dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+        .service-information dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .planned-key { flex: none; font-weight: 600; color: var(--ink); }
         .listen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
         .listen .button { min-height: 32px; padding: 0 10px; font-size: 13px; }
         .plan-settings summary { margin-bottom: 10px; color: var(--link); font-weight: 600; cursor: pointer; }
@@ -405,9 +409,10 @@
                     h('button', { class: 'name', type: 'button', 'data-action': 'select', 'aria-pressed': String(song === currentSong), text: songTitle(song), onclick: () => select(song, true, true) }),
                     h('span', { class: 'muted', text: song.artist || '' }),
                     song.media?.length ? h('div', { class: 'listen' }, song.media.map((m) => h('a', { class: 'button small', href: m.url, target: '_blank', rel: 'noopener noreferrer', title: WL.name(m.lang), text: `${m.kind === 'spotify' ? '🎧 Spotify' : '▶ YouTube'}${song.media.some((o) => o.kind === m.kind && o !== m) ? ` (${m.lang.toUpperCase()})` : ''}`, onclick: (event) => event.stopPropagation() }))) : null),
-                h('select', { disabled: !editable, title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; refreshSaveState(); if (song === currentSong) loadFrame(); } },
+                editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; refreshSaveState(); if (song === currentSong) loadFrame(); } },
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
-                    keys.map((k) => h('option', { value: k, text: k, selected: song.key === k }))),
+                    keys.map((k) => h('option', { value: k, text: k, selected: song.key === k })))
+                    : h('span', { class: 'planned-key', text: `${t('key')}: ${song.key || song.original_key || '–'}` }),
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, text: '↑', disabled: index === 0, onclick: () => moveSong(index, -1) }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, text: '↓', disabled: index === plan.songs.length - 1, onclick: () => moveSong(index, 1) }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, text: '×', onclick: () => {
@@ -549,13 +554,16 @@
             finally { saving = false; refreshSaveState(); }
         } },
             planActions,
-            h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
+            manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
                 h('summary', { text: t('planDetails') }),
                 h('div', { class: 'stack' },
                     h('div', { class: 'form-grid' },
                         h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !manageService })),
                         h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft, disabled: !manageService }))),
-                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000, disabled: !manageService }, plan.notes || '')))),
+                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || ''))))
+                : h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
+                    plan.service_date ? [h('dt', { text: t('date') }), h('dd', { text: dateDraft })] : null,
+                    plan.notes ? [h('dt', { text: t('notes') }), h('dd', { text: plan.notes })] : null),
             setlistToolbar, setlist,
             !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
             h('div', { class: 'row' },
@@ -581,7 +589,8 @@
             refreshSaveState();
         });
         form.addEventListener('invalid', (event) => {
-            form.querySelector('.plan-settings').open = true;
+            const settings = form.querySelector('.plan-settings');
+            if (settings) settings.open = true;
             message.className = 'message error';
             message.textContent = event.target.validationMessage;
         }, true);
@@ -594,7 +603,7 @@
         editorView = {
             capture: () => ({
                 selected: plan.songs.indexOf(currentSong), editing: setlistEditing,
-                detailsOpen: form.querySelector('.plan-settings').open,
+                detailsOpen: form.querySelector('.plan-settings')?.open ?? false,
                 scrollY: window.scrollY, scrollX: window.scrollX,
                 playlistScroll: root.querySelector('.playlist').scrollTop,
                 message: message.textContent, messageClass: message.className,
