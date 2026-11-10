@@ -373,7 +373,7 @@ if ($seoNoindex) {
     </style>
 </head>
 <body>
-    <?php renderHeader($page === 'songs' ? 'songs' : '', ['note' => true, 'content' => true]); ?>
+    <?php renderHeader($page === 'home' ? 'home' : 'songs', ['note' => true, 'content' => true, 'embedded' => $embed]); ?>
     <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"></button>
     <dialog id="addDialog" aria-labelledby="addDialogTitle">
         <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close">×</button></div>

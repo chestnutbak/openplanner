@@ -52,6 +52,7 @@ body dialog .icon-button { min-width: 44px; }
 .brand-title { margin: 0; color: white; font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-size: 26px; font-weight: 600; line-height: 1.2; }
 .brand-note { margin: 2px 0 0; color: rgb(255 255 255 / 80%); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
 .top-nav { display: flex; align-items: center; gap: 8px 18px; }
+.nav-icon, .mobile-nav-home { display: none; }
 .org-menu { position: relative; }
 .org-menu > summary { display: flex; min-height: 44px; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
 .org-menu > summary::-webkit-details-marker { display: none; }
@@ -104,6 +105,76 @@ body dialog .icon-button { min-width: 44px; }
     .top-tools .account-pill { grid-column: 1 / -1; max-width: none; min-height: 44px; justify-content: center; order: -1; }
     .top-tools #adminLink { grid-column: 1 / -1; }
     .topbar-inner > #contentLangPicker { order: 4; width: 100%; padding: 6px 0 10px; }
+}
+@media (min-width: 761px) {
+    .top-nav .mobile-nav-home { display: none; }
+}
+@media screen and (max-width: 760px) {
+    body.has-bottom-nav { --bottom-nav-height: calc(72px + env(safe-area-inset-bottom)); }
+    body.has-bottom-nav:not(.playing):not(.single-song-playing) { padding-bottom: var(--bottom-nav-height); }
+    .topbar-inner { padding-bottom: 8px; }
+    .top-nav { display: none; }
+    .top-nav.mobile-ready {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 60;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 0;
+        height: var(--bottom-nav-height);
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        border-top: 1px solid rgb(255 255 255 / 25%);
+        background: var(--navy, #252b49);
+        box-shadow: 0 -3px 12px rgb(0 0 0 / 15%);
+    }
+    .top-nav > .nav-link, .top-nav > .org-menu { flex: 1; min-width: 0; }
+    .top-nav > .nav-link, .top-nav > .org-menu > summary {
+        display: flex;
+        height: 72px;
+        box-sizing: border-box;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        padding: 6px 2px;
+        border: 0;
+        border-top: 3px solid transparent;
+        color: white;
+        font-size: 11px;
+        line-height: 1.25;
+        text-align: center;
+        white-space: normal;
+        text-decoration: none;
+    }
+    .top-nav .nav-icon { display: block; flex: none; }
+    .top-nav .nav-label { overflow-wrap: anywhere; }
+    .top-nav > .nav-link[aria-current="page"], .top-nav > .org-menu > summary[aria-current="page"],
+    .top-nav > .nav-link:hover, .top-nav > .org-menu[open] > summary {
+        border-top-color: white;
+        background: rgb(255 255 255 / 12%);
+        text-decoration: none;
+    }
+    .top-nav :is(a, summary):focus-visible { outline-offset: -4px; }
+    .top-nav .org-menu > summary::after { display: none; }
+    .top-nav .org-menu-links {
+        top: auto;
+        bottom: calc(100% + 8px);
+        right: max(8px, env(safe-area-inset-right));
+        width: min(280px, calc(100vw - 16px));
+        max-height: calc(100dvh - var(--bottom-nav-height) - 24px);
+        box-sizing: border-box;
+        overflow-y: auto;
+        border: 1px solid rgb(255 255 255 / 25%);
+        border-radius: 8px;
+    }
+    .top-nav .org-menu-links .nav-link { gap: 12px; font-size: 15px; }
+    .top-nav .org-menu-links .nav-label { white-space: normal; }
+    html[data-theme="dark"] .top-nav.mobile-ready,
+    html[data-theme="dark"] .top-nav .org-menu-links { background: var(--soft, #20293b); }
+    body.has-bottom-nav .fab { bottom: calc(22px + var(--bottom-nav-height)); }
+    body.has-bottom-nav .plan-actions { bottom: var(--bottom-nav-height); padding-bottom: 10px; }
 }
 /* One consistent look for every dropdown on the site */
 body :is(main, dialog) :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .dp-native), select, textarea) {

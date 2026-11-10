@@ -10,8 +10,8 @@
     let canAccessSongs = false;
     Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
     Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
-    Object.assign(labels.en, { schedule: 'My schedule', services: 'Services', planner: 'Master planner', settings: 'Settings', people: 'People', teams: 'Teams', access: 'Access' });
-    Object.assign(labels.th, { schedule: 'ตารางของฉัน', services: 'การนมัสการ', planner: 'ตารางวางแผนรวม', settings: 'การตั้งค่า', people: 'บุคคล', teams: 'ทีม', access: 'สิทธิ์' });
+    Object.assign(labels.en, { home: 'Home', schedule: 'My schedule', services: 'Services', planner: 'Master planner', settings: 'Settings', people: 'People', teams: 'Teams', access: 'Access' });
+    Object.assign(labels.th, { home: 'หน้าหลัก', schedule: 'ตารางของฉัน', services: 'การนมัสการ', planner: 'ตารางวางแผนรวม', settings: 'การตั้งค่า', people: 'บุคคล', teams: 'ทีม', access: 'สิทธิ์' });
     let organizations = JSON.parse(document.getElementById('orgNavigation')?.textContent || '[]');
     function paintOrganizationLinks() {
         let stored = 0;
@@ -31,6 +31,7 @@
             if (link) { link.href = file + (org ? `?org=${org.id}` : ''); link.classList.toggle('hidden', !visible); }
         }
         document.getElementById('orgSettingsMenu')?.classList.toggle('hidden', !admin);
+        if (!admin) document.getElementById('orgSettingsMenu')?.removeAttribute('open');
     }
     let pendingCount = null;
     let alertCount = null;
@@ -63,6 +64,11 @@
         }
         button?.classList.toggle('signed-in', !!user);
         button?.setAttribute('aria-label', text('menu'));
+        const nav = document.querySelector('.top-nav');
+        const mobileNavigation = !!user && nav?.dataset.embedded !== 'true';
+        nav?.classList.toggle('mobile-ready', mobileNavigation);
+        document.body.classList.toggle('has-bottom-nav', mobileNavigation);
+        document.getElementById('homeLink')?.classList.toggle('hidden', !user);
         paintOrganizationLinks();
         
         document.getElementById('adminLink')?.classList.toggle('hidden', !user || user.role !== 'admin');
@@ -85,8 +91,6 @@
         if (reviewer && pendingCount === null) { pendingCount = 0; fetch('suggest.php?action=count', { credentials: 'same-origin' }).then((r) => r.json()).then((c) => { pendingCount = c.pending || 0; paint(); }).catch(() => {}); }
         const link = document.getElementById('suggestLink');
         if (link && pendingCount) link.textContent += ` (${pendingCount})`;
-        // Keep the current page's link visible when the nav row scrolls on narrow screens.
-        document.querySelector('.top-nav [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }
 
     function setOpen(open) {

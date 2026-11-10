@@ -30,6 +30,21 @@ function renderHeader(string $active = '', array $options = []): void
     $brand = siteBranding();
     $brandName = htmlspecialchars($brand['name'], ENT_QUOTES, 'UTF-8');
     $songLanguages = songLanguages(true);
+    $icons = [
+        'home' => '<path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3Z"/>',
+        'songs' => '<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="3"/><ellipse cx="18" cy="16" rx="3" ry="3"/>',
+        'schedule' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 5 3 3 6-6"/>',
+        'services' => '<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h4"/>',
+        'planner' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18m6-12v12M3 15h18"/>',
+        'settings' => '<path d="m10 3-.5 3-2 1-3-.5-2 3 2 2v2l-2 2 2 3 3-.5 2 1 .5 3h4l.5-3 2-1 3 .5 2-3-2-2v-2l2-2-2-3-3 .5-2-1L14 3Z"/><circle cx="12" cy="12" r="3"/>',
+        'people' => '<circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-18a4 4 0 0 1 0 8m4 10v-3a7 7 0 0 0-3-6"/>',
+        'teams' => '<circle cx="12" cy="6" r="3"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M7 21v-4a5 5 0 0 1 10 0v4M1 21v-4a3 3 0 0 1 4-3m18 7v-4a3 3 0 0 0-4-3"/>',
+        'access' => '<path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6Z"/><path d="m8 12 3 3 5-6"/>',
+    ];
+    $navLabel = static function (string $key, string $label) use ($icons): void {
+        echo '<svg class="nav-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $icons[$key] . '</svg>';
+        echo '<span class="nav-label" data-wl-nav="' . $key . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>';
+    };
     ?>
     <style id="siteBranding" data-name="<?= $brandName ?>" data-manifest="<?= $publicPage ? 'false' : 'true' ?>">
         :root { --navy: <?= $brand['primary'] ?> !important; --brand-gradient: linear-gradient(130deg, <?= $brand['primary'] ?> 0%, <?= $brand['accent'] ?> 100%) !important; }
@@ -46,17 +61,18 @@ function renderHeader(string $active = '', array $options = []): void
             <span class="brand-mark" aria-hidden="true">♪</span>
             <span class="brand-text"><span class="brand-title"><?= $brandName ?></span><?php if ($note): ?><span class="brand-note" data-wl-nav="tagline">Worship planning</span><?php endif; ?></span>
         </a>
-        <nav class="top-nav" aria-label="Main">
-            <a class="nav-link<?= $showSongs ? '' : ' hidden' ?>" id="songsLink" href="songs"<?= $current('songs') ?> data-wl-nav="songs">Songs</a>
-            <a class="nav-link<?= $orgLevel === 'viewer' ? ' hidden' : '' ?>" id="scheduleLink" href="schedule.php<?= $orgQuery ?>"<?= $current('my') ?> data-wl-nav="schedule">My schedule</a>
-            <a class="nav-link<?= $selectedOrg ? '' : ' hidden' ?>" id="servicesLink" href="organization_services.php<?= $orgQuery ?>"<?= $current('services') ?> data-wl-nav="services">Services</a>
-            <a class="nav-link<?= $orgPlanner ? '' : ' hidden' ?>" id="plannerLink" href="planner.php<?= $orgQuery ?>"<?= $current('planner') ?> data-wl-nav="planner">Master planner</a>
+        <nav class="top-nav" aria-label="Main" data-embedded="<?= !empty($options['embedded']) ? 'true' : 'false' ?>">
+            <a class="nav-link mobile-nav-home hidden" id="homeLink" href="./"<?= $current('home') ?>><?php $navLabel('home', 'Home'); ?></a>
+            <a class="nav-link<?= $showSongs ? '' : ' hidden' ?>" id="songsLink" href="songs"<?= $current('songs') ?>><?php $navLabel('songs', 'Songs'); ?></a>
+            <a class="nav-link<?= $orgLevel === 'viewer' ? ' hidden' : '' ?>" id="scheduleLink" href="schedule.php<?= $orgQuery ?>"<?= $current('my') ?>><?php $navLabel('schedule', 'My schedule'); ?></a>
+            <a class="nav-link<?= $selectedOrg ? '' : ' hidden' ?>" id="servicesLink" href="organization_services.php<?= $orgQuery ?>"<?= $current('services') ?>><?php $navLabel('services', 'Services'); ?></a>
+            <a class="nav-link<?= $orgPlanner ? '' : ' hidden' ?>" id="plannerLink" href="planner.php<?= $orgQuery ?>"<?= $current('planner') ?>><?php $navLabel('planner', 'Master planner'); ?></a>
             <details class="org-menu<?= $orgAdmin ? '' : ' hidden' ?>" id="orgSettingsMenu">
-                <summary class="nav-link"<?= in_array($active, ['people', 'teams', 'members'], true) ? ' aria-current="page"' : '' ?> data-wl-nav="settings">Settings</summary>
+                <summary class="nav-link"<?= in_array($active, ['people', 'teams', 'members'], true) ? ' aria-current="page"' : '' ?>><?php $navLabel('settings', 'Settings'); ?></summary>
                 <div class="org-menu-links">
-                    <a class="nav-link" id="peopleLink" href="people.php<?= $orgQuery ?>"<?= $current('people') ?> data-wl-nav="people">People</a>
-                    <a class="nav-link" id="teamsLink" href="teams.php<?= $orgQuery ?>"<?= $current('teams') ?> data-wl-nav="teams">Teams</a>
-                    <a class="nav-link" id="accessLink" href="access.php<?= $orgQuery ?>"<?= $current('members') ?> data-wl-nav="access">Access</a>
+                    <a class="nav-link" id="peopleLink" href="people.php<?= $orgQuery ?>"<?= $current('people') ?>><?php $navLabel('people', 'People'); ?></a>
+                    <a class="nav-link" id="teamsLink" href="teams.php<?= $orgQuery ?>"<?= $current('teams') ?>><?php $navLabel('teams', 'Teams'); ?></a>
+                    <a class="nav-link" id="accessLink" href="access.php<?= $orgQuery ?>"<?= $current('members') ?>><?php $navLabel('access', 'Access'); ?></a>
                 </div>
             </details>
         </nav>
