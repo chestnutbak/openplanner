@@ -1,0 +1,33 @@
+    async function viewServiceEdit() {
+        if (!atLeast('scheduler')) { editId = null; return viewServices(); }
+        const isNew = editId === 'new';
+        if (isNew && !atLeast('admin')) { editId = null; return viewServices(); }
+        const { services } = await get('schedule', '&scope=month');
+        const s = isNew ? { title: '', service_date: '', service_time: '', assignments: [] } : services.find((x) => x.id === editId);
+        if (!s) { editId = null; return viewServices(); }
+        const title = h('input', { maxlength: 200, required: true, value: s.title }), date = dateInput({ value: fmtDate(s.service_date) }), time = h('input', { type: 'time', value: String(s.service_time || '').slice(0, 5) });
+        const details = h('form', { class: 'card stack', 'data-form-key': `service-${editId}`, onsubmit: act(async (e) => {
+            e.preventDefault();
+            if (date.value.trim() && !dmyToIso(date.value)) throw new Error(t('invalidDates'));
+            const r = await post('service_save', { id: isNew ? undefined : s.id, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value });
+            if (isNew) { editId = r.id; history.replaceState(null, '', `#service-${r.id}`); }
+            say(t('saved'), true); await render();
+        }) }, h('h2', { text: t('serviceDetails') }), field(t('title'), title), h('div', { class: 'row' }, field(t('date'), date), field(t('time'), time)), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('save') })));
+        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })),
+            atLeast('admin') ? details : h('div', { class: 'card' }, h('h2', { text: s.title }), h('p', { class: 'muted', text: fmtDate(s.service_date, s.service_time) }))];
+        if (!isNew) {
+            const card = h('div', { class: 'card stack' }, h('h2', { text: t('whoServes') }));
+            if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
+            for (const a of s.assignments) {
+                card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
+                    a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null,
+                    canPlanTeam(data.positions.find((position) => position.id === a.position_id)?.team_id) ? h('button', { class: 'button small', type: 'button', text: t('unassign'), onclick: act(async () => { await post('unassign', { id: a.id }); render(); }) }) : null));
+            }
+            card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
+            nodes.push(card);
+            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null,
+                atLeast('admin') ? h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) }) : null));
+        }
+        return h('div', { class: 'stack' }, nodes);
+    }
+

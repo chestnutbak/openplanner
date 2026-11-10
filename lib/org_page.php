@@ -1,0 +1,626 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/bootstrap.php';
+$pageUser = requirePageUser();
+require_once __DIR__ . '/header.php';
+$orgPages = [
+    'my' => ['file' => 'schedule.php', 'view' => 'viewMy', 'level' => 'member'],
+    'services' => ['file' => 'organization_services.php', 'view' => 'viewServices', 'level' => 'viewer'],
+    'planner' => ['file' => 'planner.php', 'view' => 'viewPlanner', 'level' => 'scheduler'],
+    'people' => ['file' => 'people.php', 'view' => 'viewPeople', 'level' => 'admin'],
+    'teams' => ['file' => 'teams.php', 'view' => 'viewTeams', 'level' => 'admin'],
+    'members' => ['file' => 'access.php', 'view' => 'viewMembers', 'level' => 'admin'],
+];
+if (!isset($orgPage, $orgPages[$orgPage])) { http_response_code(404); exit; }
+$pageOrgs = userOrgs(db(), (int) $pageUser['id']);
+$pageOrgId = isset($_GET['org']) ? (int) $_GET['org'] : (int) ($pageOrgs[0]['id'] ?? 0);
+$pageLevel = null;
+foreach ($pageOrgs as $membership) if ((int) $membership['id'] === $pageOrgId) $pageLevel = $membership['level'];
+$pageForbidden = $pageOrgId !== 0 && ($pageLevel === null || !orgLevelAtLeast($pageLevel, $orgPages[$orgPage]['level']));
+if ($orgPage === 'my' && $pageLevel === 'viewer') {
+    header('Location: organization_services.php?org=' . $pageOrgId, true, 302);
+    exit;
+}
+if ($pageForbidden) http_response_code(403);
+?>
+<!doctype html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#252B49">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="robots" content="noindex">
+    <title>OpenPlanner</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
+    <link rel="stylesheet" href="assets/header.css">
+    <style>
+        :root { color-scheme: light; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
+        * { box-sizing: border-box; }
+        body { display: flex; min-width: 0; min-height: 100vh; flex-direction: column; margin: 0; color: var(--text); background: #fff; font: 15px "Open Sans", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+        a { color: var(--link); }
+        .lang-switch { display: inline-flex; overflow: hidden; border: 2px solid white; border-radius: 999px; }
+        .lang-switch button { min-width: 40px; height: 32px; padding: 0 10px; border: 0; color: white; background: transparent; }
+        .lang-switch button[aria-pressed="true"] { color: var(--navy); background: white; }
+        main { width: 100%; max-width: 860px; flex: 1; margin: 0 auto; padding: 16px 14px 32px; }
+        h1, h2, h3 { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        h1 { margin: 0 0 14px; font-size: 24px; }
+        h2 { margin: 0 0 10px; font-size: 18px; }
+        .card { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+        .stack { display: grid; gap: 12px; }
+        .field { display: grid; gap: 6px; }
+        .field[hidden] { display: none; }
+        .field label { color: var(--link); font-size: 13px; font-weight: 600; }
+        .field input, .field select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+        input:focus, select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgb(37 43 73 / 14%); outline: 0; }
+        .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; color: var(--link); background: white; font-family: var(--heading-font); font-weight: 500; text-decoration: none; }
+        .button.small { min-height: 38px; padding: 0 12px; font-size: 13px; }
+        .button-primary { border-color: var(--navy); color: white; background: var(--navy); }
+        .button-danger { color: var(--crimson); }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .row.between { justify-content: space-between; }
+        .grow { flex: 1; min-width: 0; }
+        .muted { color: var(--muted); font-size: 13px; }
+        .message { min-height: 22px; margin: 0; font-size: 14px; }
+        .message.error { color: var(--crimson); }
+        .message.ok { color: #1f7a3d; }
+        .save-state { margin: 0; color: var(--muted); font-size: 13px; }
+        .service-card.is-past { border-style: dashed; }
+        .service-month { margin: 24px 0 12px; }
+        .planner-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; }
+        .ui-dialog textarea { width: 100%; min-height: 90px; padding: 10px; font: inherit; }
+        summary { cursor: pointer; }
+        .section-details > summary { padding: 8px 0; font-weight: 600; color: var(--link); }
+        .section-details[open] > summary { margin-bottom: 12px; }
+        .compact-summary .muted { display: block; margin-top: 4px; font-weight: 400; }
+        .filterbar { margin-bottom: 14px; align-items: end; }
+        .filterbar .field { flex: 1; min-width: min(100%, 180px); }
+        .empty-results[hidden], .card[hidden], .stack[hidden] { display: none; }
+        .ui-dialog { width: min(560px, calc(100% - 24px)); max-height: 85vh; padding: 20px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: white; }
+        .ui-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+        .ui-dialog h2 { margin: 0; }
+        .ui-dialog .dialog-heading { margin-bottom: 18px; }
+        .ui-dialog .field input, .ui-dialog .field select { min-width: 0; }
+        .planner-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+        .planner-toolbar > strong { margin-right: auto; }
+        .planner-help { margin: 0; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
+        .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
+        .badge.declined { color: var(--crimson); background: #fbe5e8; }
+        .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .item:last-child { border-bottom: 0; }
+        .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+        main.master-planner { max-width: 1380px; }
+        .planner-scroll { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+        .planner-table { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; }
+        .planner-table th, .planner-table td { min-width: 0; padding: 6px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
+        .planner-table tr > th:first-child { width: 130px; }
+        .planner-table th > *, .planner-table td > * { min-width: 0; max-width: 100%; }
+        .planner-table select { width: 100%; min-width: 0; max-width: 100%; padding-inline: 0; appearance: none; }
+        .planner-table .badge { max-width: 100%; padding-inline: 0; white-space: normal; }
+        .planner-table thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); }
+        .planner-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
+        .planner-table thead th:first-child { left: 0; z-index: 3; }
+        .planner-table .item:first-child { padding-top: 0; }
+        .planner-table .item { padding: 4px 0; }
+        .planner-table .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+        .planner-table p { margin: 4px 0; }
+        .planner-table .message:empty { display: none; }
+        .planner-table .item .badge { margin-top: 2px; background: transparent; font-weight: 400; }
+        .planner-table .item .badge.declined { font-weight: 600; }
+        @media (max-width: 1199px) {
+            .planner-table { table-layout: auto; }
+            .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
+            .planner-table tr > th:first-child { min-width: 130px; max-width: 130px; }
+            .planner-table select { padding-inline: 8px; appearance: auto; }
+            .planner-table .badge { padding-inline: 8px; }
+        }
+        .availability-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+        .card > .availability-editor:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+        .person-settings { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+        .person-settings > summary { padding: 10px 12px; background: var(--soft); cursor: pointer; }
+        .person-settings > summary .muted { display: block; margin: 4px 0 0 18px; font-weight: 400; }
+        .person-settings > .availability-editor { margin: 0; padding: 12px; border-top: 1px solid var(--line); }
+        .person-settings > .availability-editor > h2 { display: none; }
+        .person-settings > .message { padding: 12px; }
+        .service-team-list, .service-song-list { margin: 0; padding-left: 22px; }
+        .service-team-list li, .service-song-list li { padding: 5px 0; }
+        .service-team-list .badge { margin-left: 8px; }
+        .service-card { padding: 16px; gap: 10px; }
+        .service-card-header { align-items: baseline; gap: 8px 20px; }
+        .service-card-header h2 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
+        .service-card-header .muted { flex-shrink: 0; }
+        .service-card .service-section { gap: 8px; }
+        .service-card .service-section h3 { margin: 0; font-size: 16px; line-height: 1.4; }
+        .service-card p { margin: 0; }
+        .service-card-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+        .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
+        .service-availability-grid > div { min-width: 0; }
+        .service-availability-grid .field label { overflow-wrap: anywhere; }
+        .service-availability-grid .message:empty { display: none; }
+        .team-positions-scroll { overflow-x: auto; }
+        .team-positions { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; }
+        .team-positions th, .team-positions td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+        .team-positions col:nth-child(1) { width: 40%; }
+        .team-positions col:nth-child(2) { width: 25%; }
+        .team-positions col:nth-child(3) { width: 35%; }
+        .team-positions thead th { color: var(--link); font-size: 13px; }
+        .team-positions tbody th { font-weight: 400; }
+        .team-positions select { width: 100%; min-width: 0; }
+        @media (min-width: 700px) { main { padding-top: 28px; } }
+        @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
+    </style>
+</head>
+<body>
+    <?php renderHeader($orgPage); ?>
+    <?php if ($pageForbidden): ?>
+    <main><h1>Access unavailable / ไม่มีสิทธิ์เข้าถึง</h1><p>This page requires organization access. / หน้านี้ต้องมีสิทธิ์ในองค์กร</p><a class="button" href="organization_services.php">Services / การนมัสการ</a></main>
+    <?php renderFooter(false); return; endif; ?>
+    <main id="root"></main>
+<?php renderFooter(false); ?>
+<script type="application/json" id="orgPageConfig"><?= json_encode(['page' => $orgPage, 'file' => $orgPages[$orgPage]['file'], 'level' => $orgPages[$orgPage]['level']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
+<script src="assets/langs.js"></script>
+<script src="assets/datepick.js"></script>
+<script>
+(() => {
+    const messages = {
+        en: {
+            songs: 'Songs', plans: 'Service plans', team: 'Team', my: 'My schedule', services: 'Services', people: 'People', teams: 'Teams', members: 'Access', settings: 'Settings', openSettingsConfirm: 'Open Settings and discard any unsaved changes?',
+            org: 'Organization', newOrg: 'New organization', orgName: 'Organization name', create: 'Create', noOrg: 'You are not in an organization yet. Open an invitation link from your church, or register a new church with a separate account.', landTitle: 'Plan your church’s worship team', landIntro: 'Team helps your church organize everyone who serves, and share the song library with them.', landF1: 'Teams and positions, such as vocals, band, sound and slides', landF2: 'Schedule people for each service, with accept or decline replies', landF3: 'Automatic scheduling that shares the work fairly and respects unavailable dates', landF4: 'Notifications to the installed app, with reminders before each service', landF5: 'Invite volunteers and give leaders the access they need', landCta: 'Register your church', landCtaInvite: 'Create an account to join', landSignIn: 'Sign in', landHave: 'Already have an account?', landInvite: 'You have been invited to join a team. Sign in, or create an account, to accept.', createInAdmin: 'Create an organization in Admin',
+            accept: 'Accept', decline: 'Decline', declineNote: 'Reason (optional)', nothing: 'Nothing scheduled.', confirmDeleteService: 'Delete this service, its song plan and all its team assignments?', blockouts: 'Dates I am unavailable', from: 'From', to: 'To', reason: 'Reason', add: 'Add', remove: 'Remove', save: 'Save', saved: 'Saved.',
+            noPerson: 'You are not on this organization’s roster.', title: 'Title', date: 'Date', time: 'Time', newService: 'New service', playMode: 'Play mode', editSchedule: 'Edit schedule', nobodyScheduled: 'Nobody is scheduled yet.', noServices: 'No services yet.', backToServices: 'Back to services', serviceDetails: 'Service details', whoServes: 'Who is serving', addPerson: 'Add someone', pickPosition: 'Choose a position…', pickPerson: 'Choose a person…', pickBoth: 'Choose a position and a person.', assignBtn: 'Add to schedule', assign: 'Assign…', unassign: 'Remove',
+            name: 'Name', phone: 'Phone', email: 'Email', notify: 'Notify via', positions: 'Positions', addPerson: 'Add person', team1: 'Team name', addTeam: 'Add team', position1: 'New position', confirm: 'Are you sure?',
+            invite: 'Create invitation link', level: 'Level', copy: 'Link (valid 7 days):', member: 'Member', scheduler: 'Scheduler', admin: 'Admin', owner: 'Owner', auto: 'Automatic', push: 'App', none: 'None',
+            pending: 'Pending', accepted: 'Accepted', declined: 'Declined', joined: 'You joined the organization.', blocked: 'This person is unavailable on that date. Assign anyway?', edit: 'Edit', del: 'Delete', linked: 'linked',
+            app: 'App and notifications', installBtn: 'Install app', installHelp: 'Install this site as an app on your device for quick access and notifications.', iosHint: 'On iPhone/iPad: tap Share, then "Add to Home Screen", then open the app from your home screen to enable notifications.', installed: 'Installed as an app.',
+            notifySettings: 'Notification settings', notifyHelp: 'Notifications are set in your profile.', planSongs: 'Song plan', autoSchedule: 'Auto-schedule', autoHelp: 'Fill open positions on upcoming services using each person\'s positions and unavailable dates.', autoNone: 'Nothing to fill. Check that people have positions and positions have slots.', autoConfirm: 'Assign and notify', autoUnfilled: 'Could not fill', autoDone: 'Scheduled and notified.', slots: 'People needed per service', pushOn: 'Notifications are on for this device.', pushOff: 'Turn on notifications', pushDisable: 'Turn off', pushTest: 'Send test', pushUnsupported: 'Notifications are not available in this browser.', pushDenied: 'Notifications are blocked. Allow them in your browser settings.', pushFail: 'Could not enable notifications.', pushSent: 'Test sent.', pushNone: 'No device received the test.',
+            requestFailed: 'Request failed.', networkError: 'Could not reach the server.', linkCode: 'Link LINE / Messenger', linkHelp: 'Send this code to the organization’s LINE or Messenger account to receive notifications:',
+        },
+        th: {
+            songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', my: 'ตารางของฉัน', services: 'การนมัสการ', people: 'บุคคล', teams: 'ทีม', members: 'สิทธิ์', settings: 'การตั้งค่า', openSettingsConfirm: 'เปิดการตั้งค่าและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?',
+            org: 'องค์กร', newOrg: 'องค์กรใหม่', orgName: 'ชื่อองค์กร', create: 'สร้าง', noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เปิดลิงก์เชิญจากคริสตจักรของคุณ หรือลงทะเบียนคริสตจักรใหม่ด้วยบัญชีอื่น', landTitle: 'จัดทีมนมัสการของคริสตจักรคุณ', landIntro: 'ทีมช่วยให้คริสตจักรจัดระเบียบผู้ที่รับใช้ทั้งหมด และใช้คลังเพลงร่วมกัน', landF1: 'ทีมและตำแหน่ง เช่น นักร้อง วงดนตรี เสียง และสไลด์', landF2: 'จัดคนเข้าเวรแต่ละนมัสการ พร้อมตอบรับหรือปฏิเสธ', landF3: 'จัดตารางอัตโนมัติอย่างเป็นธรรม โดยเคารพวันที่ไม่สะดวก', landF4: 'แจ้งเตือนไปยังแอปที่ติดตั้ง พร้อมเตือนก่อนนมัสการ', landF5: 'เชิญอาสาสมัคร และให้สิทธิ์ที่จำเป็นแก่ผู้นำ', landCta: 'ลงทะเบียนคริสตจักรของคุณ', landCtaInvite: 'สร้างบัญชีเพื่อเข้าร่วม', landSignIn: 'เข้าสู่ระบบ', landHave: 'มีบัญชีอยู่แล้ว?', landInvite: 'คุณได้รับเชิญเข้าร่วมทีม เข้าสู่ระบบหรือสร้างบัญชีเพื่อตอบรับ', createInAdmin: 'สร้างองค์กรในหน้าผู้ดูแล',
+            accept: 'ตอบรับ', decline: 'ปฏิเสธ', declineNote: 'เหตุผล (ไม่บังคับ)', nothing: 'ยังไม่มีตาราง', confirmDeleteService: 'ลบการนมัสการนี้ รวมถึงแผนเพลงและการมอบหมายทีมทั้งหมดหรือไม่?', blockouts: 'วันที่ฉันไม่ว่าง', from: 'ตั้งแต่', to: 'ถึง', reason: 'เหตุผล', add: 'เพิ่ม', remove: 'เอาออก', save: 'บันทึก', saved: 'บันทึกแล้ว',
+            noPerson: 'คุณไม่ได้อยู่ในรายชื่อขององค์กรนี้', title: 'ชื่อ', date: 'วันที่', time: 'เวลา', newService: 'การนมัสการใหม่', playMode: 'โหมดนมัสการ', editSchedule: 'แก้ไขตาราง', nobodyScheduled: 'ยังไม่มีใครถูกจัดตาราง', noServices: 'ยังไม่มีการนมัสการ', backToServices: 'กลับไปที่รายการ', serviceDetails: 'รายละเอียด', whoServes: 'ผู้ที่รับใช้', addPerson: 'เพิ่มบุคลากร', pickPosition: 'เลือกตำแหน่ง…', pickPerson: 'เลือกบุคคล…', pickBoth: 'กรุณาเลือกตำแหน่งและบุคคล', assignBtn: 'เพิ่มในตาราง', assign: 'มอบหมาย…', unassign: 'เอาออก',
+            name: 'ชื่อ', phone: 'โทรศัพท์', email: 'อีเมล', notify: 'แจ้งเตือนทาง', positions: 'ตำแหน่ง', addPerson: 'เพิ่มบุคคล', team1: 'ชื่อทีม', addTeam: 'เพิ่มทีม', position1: 'ตำแหน่งใหม่', confirm: 'แน่ใจหรือไม่?',
+            invite: 'สร้างลิงก์เชิญ', level: 'ระดับ', copy: 'ลิงก์ (ใช้ได้ 7 วัน):', member: 'สมาชิก', scheduler: 'ผู้จัดตาราง', admin: 'ผู้ดูแล', owner: 'เจ้าของ', auto: 'อัตโนมัติ', push: 'แอป', none: 'ไม่แจ้ง',
+            pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว', joined: 'เข้าร่วมองค์กรแล้ว', blocked: 'บุคคลนี้ไม่ว่างในวันนั้น ต้องการมอบหมายต่อหรือไม่?', edit: 'แก้ไข', del: 'ลบ', linked: 'เชื่อมแล้ว',
+            app: 'แอปและการแจ้งเตือน', installBtn: 'ติดตั้งแอป', installHelp: 'ติดตั้งเว็บไซต์นี้เป็นแอปบนอุปกรณ์เพื่อเข้าถึงได้เร็วและรับการแจ้งเตือน', iosHint: 'บน iPhone/iPad: แตะแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" จากนั้นเปิดแอปจากหน้าจอโฮมเพื่อเปิดการแจ้งเตือน', installed: 'ติดตั้งเป็นแอปแล้ว',
+            notifySettings: 'ตั้งค่าการแจ้งเตือน', notifyHelp: 'ตั้งค่าการแจ้งเตือนได้ในโปรไฟล์ของคุณ', planSongs: 'แผนเพลง', autoSchedule: 'จัดตารางอัตโนมัติ', autoHelp: 'เติมตำแหน่งว่างในบริการที่จะมาถึง โดยดูตำแหน่งของแต่ละคนและวันที่ไม่ว่าง', autoNone: 'ไม่มีอะไรให้เติม ตรวจสอบว่าบุคลากรมีตำแหน่งและตำแหน่งมีจำนวนคนที่ต้องการ', autoConfirm: 'มอบหมายและแจ้งเตือน', autoUnfilled: 'ไม่สามารถเติมได้', autoDone: 'จัดตารางและแจ้งเตือนแล้ว', slots: 'จำนวนคนต่อบริการ', pushOn: 'เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว', pushOff: 'เปิดการแจ้งเตือน', pushDisable: 'ปิด', pushTest: 'ส่งทดสอบ', pushUnsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน', pushDenied: 'การแจ้งเตือนถูกบล็อก กรุณาอนุญาตในการตั้งค่าเบราว์เซอร์', pushFail: 'ไม่สามารถเปิดการแจ้งเตือนได้', pushSent: 'ส่งทดสอบแล้ว', pushNone: 'ไม่มีอุปกรณ์ได้รับข้อความทดสอบ',
+            requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', linkCode: 'เชื่อม LINE / Messenger', linkHelp: 'ส่งรหัสนี้ไปที่บัญชี LINE หรือ Messenger ขององค์กรเพื่อรับการแจ้งเตือน:',
+        },
+    };
+    const auth = { user: null, csrf: '' };
+    messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance service workloads first, then prefer higher skill levels, rotate positions and balance position usage. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Availability, conflicts and monthly limits still apply.';
+    messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
+    Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
+    Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
+    Object.assign(messages.en, { accountLinked: 'Account linked', inviteInvalid: 'This invitation is invalid, expired or already used. Ask an organization admin for a new link.', invitePerson: 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', inviteLinked: 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', inviteRoster: 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.' });
+    Object.assign(messages.en, { viewer: 'Viewer (read-only)', viewerHelp: 'Viewers can read services, song plans and Play, including songs used in this organization’s plans. They cannot edit, schedule, respond or change availability. General Viewer invitations do not add a roster person.', viewerMigration: 'Run migration 014_organization_viewers in Admin → System to enable the Viewer role.' });
+    Object.assign(messages.th, { viewer: 'ผู้ชม (ดูอย่างเดียว)', viewerHelp: 'ผู้ชมดูการนมัสการ แผนเพลง และโหมดเล่น รวมถึงเพลงในแผนขององค์กรนี้ได้ แต่แก้ไข จัดตาราง ตอบรับ หรือเปลี่ยนวันว่างไม่ได้ คำเชิญผู้ชมทั่วไปไม่เพิ่มบุคคลในรายชื่อ', viewerMigration: 'รัน migration 014_organization_viewers ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้สิทธิ์ผู้ชม' });
+    Object.assign(messages.th, { accountLinked: 'เชื่อมบัญชีแล้ว', inviteInvalid: 'คำเชิญนี้ไม่ถูกต้อง หมดอายุ หรือใช้แล้ว กรุณาขอลิงก์ใหม่จากผู้ดูแลองค์กร', invitePerson: 'ไม่พบบุคคลในคำเชิญนี้แล้ว กรุณาขอคำเชิญใหม่จากผู้ดูแลองค์กร', inviteLinked: 'บุคคลนี้เชื่อมกับบัญชีอื่นแล้ว กรุณาเข้าสู่ระบบด้วยบัญชีที่ถูกต้องหรือติดต่อผู้ดูแลองค์กร', inviteRoster: 'บัญชีของคุณเชื่อมกับบุคคลอื่นในองค์กรนี้แล้ว กรุณาให้ผู้ดูแลองค์กรตรวจสอบรายชื่อก่อนรับคำเชิญ' });
+    const root = document.getElementById('root');
+    const pageConfig = JSON.parse(document.getElementById('orgPageConfig').textContent);
+    let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = pageConfig.page, editId = null;
+    let plannerMonth = null;
+    let peopleQuery = '', peopleTeam = '';
+    let serviceQuery = '', servicePeriod = '', plannerTeam = '';
+    Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', discardChanges: 'Discard your unsaved changes?', autoSaved: 'Changes save automatically.', copyLink: 'Copy link', copied: 'Link copied.', copyFailed: 'Could not copy. Select the link and copy it manually.', declineHelp: 'Declining tells your planner that you cannot serve. Your note is optional.', searchServices: 'Search title or date', allServices: 'All services', upcomingServices: 'Upcoming', pastServices: 'Past', noServiceMatch: 'No matching services.', openSlots: 'Open slots', pendingResponses: 'Pending responses', conflicts: 'Assignments with conflicts', viewServices: 'View services', rosterHelp: 'Ask an organization admin to add or link your roster entry. You can still view services.', noServicesHelp: 'No services yet. An organization admin can add the first service.', noPositionsHelp: 'Add a team and positions in Settings > Teams to start planning.' });
+    Object.assign(messages.th, { unsaved: 'มีการแก้ไขที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', discardChanges: 'ละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', autoSaved: 'บันทึกการเปลี่ยนแปลงอัตโนมัติ', copyLink: 'คัดลอกลิงก์', copied: 'คัดลอกลิงก์แล้ว', copyFailed: 'คัดลอกไม่สำเร็จ กรุณาเลือกลิงก์แล้วคัดลอกด้วยตนเอง', declineHelp: 'การปฏิเสธจะแจ้งผู้วางแผนว่าคุณรับใช้ไม่ได้ ระบุเหตุผลได้หากต้องการ', searchServices: 'ค้นหาชื่อหรือวันที่', allServices: 'ทุกการนมัสการ', upcomingServices: 'กำลังจะมาถึง', pastServices: 'ที่ผ่านมาแล้ว', noServiceMatch: 'ไม่พบการนมัสการที่ตรงกัน', openSlots: 'ตำแหน่งที่ยังว่าง', pendingResponses: 'รอการตอบรับ', conflicts: 'เวรที่มีข้อขัดแย้ง', viewServices: 'ดูการนมัสการ', rosterHelp: 'ขอให้ผู้ดูแลองค์กรเพิ่มหรือเชื่อมโยงชื่อของคุณ คุณยังดูการนมัสการได้', noServicesHelp: 'ยังไม่มีการนมัสการ ผู้ดูแลองค์กรเพิ่มการนมัสการแรกได้', noPositionsHelp: 'เพิ่มทีมและตำแหน่งใน การตั้งค่า > ทีม เพื่อเริ่มวางแผน' });
+    Object.assign(messages.en, { accessUnavailable: 'This page requires organization access. Ask an organization admin if you need additional permissions.', memberRoleHelp: 'Members can respond to their own assignments and manage their availability.', adminRoleHelp: 'Admins manage people, teams, services, song plans and organization access.', ownerRoleHelp: 'Owners have admin access and can also manage organization ownership.', plannerFilterHelp: 'The team filter changes the chart and totals only. Auto-schedule still previews all teams you are allowed to plan.' });
+    Object.assign(messages.th, { accessUnavailable: 'หน้านี้ต้องมีสิทธิ์ในองค์กร ขอสิทธิ์เพิ่มเติมจากผู้ดูแลองค์กร', memberRoleHelp: 'สมาชิกตอบรับเวรและจัดการวันว่างของตนเองได้', adminRoleHelp: 'ผู้ดูแลจัดการบุคคล ทีม การนมัสการ แผนเพลง และสิทธิ์ในองค์กร', ownerRoleHelp: 'เจ้าของมีสิทธิ์ผู้ดูแลและจัดการสิทธิ์เจ้าขององค์กรได้', plannerFilterHelp: 'ตัวกรองทีมเปลี่ยนเฉพาะตารางและยอดรวม การจัดเวรอัตโนมัติยังแสดงตัวอย่างทุกทีมที่คุณมีสิทธิ์วางแผน' });
+
+    Object.assign(messages.en, { song_plan: 'Song planner', songPlannerHelp: 'Song planners can add, remove and reorder library songs and change planned keys in this organization. They cannot change service details, schedule people, import/edit library songs or manage the organization.', songPlannerMigration: 'Run migration 015_song_planners in Admin → System to enable Song planners.' });
+    Object.assign(messages.th, { song_plan: 'ผู้วางแผนเพลง', songPlannerHelp: 'ผู้วางแผนเพลงเพิ่ม ลบ และเรียงเพลงจากคลัง รวมถึงเปลี่ยนคีย์ในแผนขององค์กรนี้ได้ แต่แก้ไขรายละเอียดการนมัสการ จัดเวรบุคคล นำเข้าหรือแก้ไขเพลงในคลัง หรือจัดการองค์กรไม่ได้', songPlannerMigration: 'รัน migration 015_song_planners ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ผู้วางแผนเพลง' });
+    Object.assign(messages.en, { help: 'Help', close: 'Close', details: 'Details', positionsSkills: 'Positions & skills', serviceDetails: 'Assignments & songs', songCount: 'songs', yourPositions: 'Your positions', noOwnPosition: 'You are not scheduled', searchPeople: 'Search people', allTeams: 'All teams', noPeopleMatch: 'No matching people.', positionsCount: 'positions', positionOptions: 'Position settings', moreActions: 'More actions', editAccess: 'Edit access', aboutAccess: 'About access levels', invitationReady: 'Invitation link ready. Copy it below.', accessHelp: 'Members manage their own responses and availability. Admins manage the roster, services and organization. Owners also manage ownership.' });
+    Object.assign(messages.th, { help: 'วิธีใช้', close: 'ปิด', details: 'รายละเอียด', positionsSkills: 'ตำแหน่งและทักษะ', serviceDetails: 'ผู้รับใช้และเพลง', songCount: 'เพลง', yourPositions: 'ตำแหน่งของคุณ', noOwnPosition: 'คุณยังไม่ได้รับมอบหมาย', searchPeople: 'ค้นหาบุคคล', allTeams: 'ทุกทีม', noPeopleMatch: 'ไม่พบบุคคลที่ตรงกัน', positionsCount: 'ตำแหน่ง', positionOptions: 'ตั้งค่าตำแหน่ง', moreActions: 'การดำเนินการอื่น', editAccess: 'แก้ไขสิทธิ์', aboutAccess: 'เกี่ยวกับระดับสิทธิ์', invitationReady: 'สร้างลิงก์เชิญแล้ว คัดลอกได้ด้านล่าง', accessHelp: 'สมาชิกจัดการการตอบรับและวันว่างของตน ผู้ดูแลจัดการรายชื่อ การนมัสการ และองค์กร เจ้าของจัดการสิทธิ์เจ้าของได้ด้วย' });
+    const t = (key) => (messages[lang] || messages.en)[key] ?? messages.en[key] ?? key;
+    function h(tag, attrs = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(attrs)) {
+            if (value === false || value == null) continue;
+            if (key === 'class') node.className = value;
+            else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
+                if (node.dataset.saving === 'true') { event.preventDefault(); return; }
+                node.dataset.saving = 'true';
+                const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
+                const disabled = buttons.map((button) => button.disabled);
+                buttons.forEach((button) => { button.disabled = true; });
+                const state = node.querySelector(':scope > .save-state');
+                if (state) state.textContent = t('saving');
+                try {
+                    node.querySelector(':scope > .message.error')?.replaceChildren();
+                    const result = await value(event);
+                    if (result !== false && ![...node.querySelectorAll('.message.error')].some((item) => item.textContent)) {
+                        node.dataset.baseline = formSnapshot(node);
+                        if (state) state.textContent = t('saved');
+                    } else if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
+                } catch (error) {
+                    let errorBox = node.querySelector(':scope > .message.error');
+                    if (!errorBox) { errorBox = h('p', { class: 'message error', role: 'alert' }); node.append(errorBox); }
+                    errorBox.textContent = error.message;
+                    if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
+                } finally {
+                    delete node.dataset.saving;
+                    buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+                }
+            });
+            else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+            else if (key === 'text') node.textContent = value;
+            else if (key === 'value') node.value = value;
+            else node.setAttribute(key, value === true ? '' : value);
+        }
+        for (const child of children.flat()) if (child != null) node.append(child);
+        return node;
+    }
+    async function call(path, options = {}) {
+        let response;
+        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } }); }
+        catch (error) { throw new Error(t('networkError')); }
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const inviteError = { invite: 'inviteInvalid', invite_person: 'invitePerson', invite_linked: 'inviteLinked', invite_roster: 'inviteRoster' }[result.code];
+            const e = new Error(inviteError ? t(inviteError) : result.error || t('requestFailed')); e.status = response.status; e.code = result.code; throw e;
+        }
+        return result;
+    }
+    const get = (action, extra = '') => call(`org.php?action=${action}&org=${orgId}${extra}`);
+    const post = async (action, body = {}) => {
+        const result = await call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
+        for (const form of root.querySelectorAll('form[data-saving="true"]')) {
+            form.dataset.baseline = formSnapshot(form);
+            const state = form.querySelector(':scope > .save-state');
+            if (state) state.textContent = t('saved');
+        }
+        return result;
+    };
+    const atLeast = (need) => ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(need);
+    const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
+    function teamPositions(team, byPriority = false) {
+        return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
+            Number(b.id === team.leader_position_id) - Number(a.id === team.leader_position_id)
+            || (byPriority ? b.priority - a.priority : 0)
+            || a.name.localeCompare(b.name, lang) || a.id - b.id);
+    }
+    let fieldId = 0;
+    const field = (label, input) => {
+        if (!input.id) input.id = `org-field-${++fieldId}`;
+        return h('div', { class: 'field' }, h('label', { for: input.id, text: label }), input);
+    };
+    const dmyToIso = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) ? iso : ''; };
+    const dateInput = (props = {}) => h('input', { type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, ...props });
+    const fmtDate = (d, tm) => [String(d || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), String(tm || '').slice(0, 5)].filter(Boolean).join(' ');
+    const msg = h('p', { class: 'message', role: 'status' });
+    const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
+    const act = (fn) => async (event) => {
+        const form = event?.currentTarget?.closest('form');
+        const row = event?.currentTarget?.closest('.item, .card');
+        try { return await fn(event); }
+        catch (error) {
+            if (form) {
+                let box = form.querySelector(':scope > .message.error');
+                if (!box) { box = h('p', { class: 'message error', role: 'alert' }); form.append(box); }
+                box.textContent = error.message;
+            } else if (row) {
+                let box = row.querySelector(':scope > .action-error');
+                if (!box) { box = h('p', { class: 'message error action-error', role: 'alert' }); row.append(box); }
+                box.textContent = error.message;
+            } else say(error.message);
+            return false;
+        }
+    };
+    const formControls = (form) => [...form.querySelectorAll('input:not([readonly]), select, textarea')];
+    const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
+    const isDirty = (form) => form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
+    const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
+    const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
+    const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
+    function prepareForms(scope) {
+        for (const form of scope.querySelectorAll('form')) {
+            if (form.dataset.baseline !== undefined) continue;
+            form.dataset.baseline = formSnapshot(form);
+            const state = h('p', { class: 'save-state', role: 'status', 'aria-live': 'polite' });
+            form.append(state);
+            const update = () => {
+                state.textContent = isDirty(form) ? t('unsaved') : '';
+                form.querySelector(':scope > .message.error')?.replaceChildren();
+            };
+            form.addEventListener('input', update);
+            form.addEventListener('change', update);
+        }
+    }
+    let allowUnload = false;
+    window.addEventListener('beforeunload', (event) => { if (!allowUnload && hasDirty()) { event.preventDefault(); event.returnValue = ''; } });
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (link && !event.defaultPrevented && !link.target && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            if (!canLeave()) event.preventDefault();
+            else allowUnload = true;
+        }
+    });
+    function showDialog(title, content) {
+        const previousFocus = document.activeElement;
+        const dialog = h('dialog', { class: 'ui-dialog', 'aria-labelledby': 'teamDialogTitle' },
+            h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'teamDialogTitle', text: title }),
+                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: () => dialog.close() })), content);
+        dialog.addEventListener('close', () => { dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus(); });
+        dialog.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+        });
+        root.append(dialog);
+        prepareForms(dialog);
+        dialog.showModal();
+        return dialog;
+    }
+    const inlineAction = (fn) => async (event) => {
+        const control = event.currentTarget;
+        const parent = control.closest('td, .field, label') || control.parentElement;
+        let state = parent.querySelector('.action-state');
+        if (!state) { state = h('p', { class: 'message action-state', role: 'status' }); parent.append(state); }
+        state.className = 'message action-state'; state.textContent = t('saving');
+        try { await fn(event); state.className = 'message ok action-state'; state.textContent = t('saved'); }
+        catch (error) { state.className = 'message error action-state'; state.textContent = error.message; }
+    };
+    function inviteDialog(person = null) {
+        const levels = person ? ['member'] : [...(data.viewers_ready ? ['viewer'] : []), 'member', ...(data.song_planners_ready ? ['song_plan'] : []), 'admin', ...(data.level === 'owner' ? ['owner'] : [])];
+        const level = h('select', { 'aria-label': t('level'), onchange: () => { description.textContent = roleDescription(level.value); result.hidden = true; } },
+            levels.map((value) => h('option', { value, text: t(value), selected: value === 'member' })));
+        const roleDescription = (value) => t(({ viewer: 'viewerHelp', song_plan: 'songPlannerHelp', member: 'memberRoleHelp', admin: 'adminRoleHelp', owner: 'ownerRoleHelp' })[value]);
+        const description = h('p', { class: 'muted', text: roleDescription('member') });
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        const link = h('input', { readonly: true, 'aria-label': t('copy'), onclick: (event) => event.target.select() });
+        const copied = h('p', { class: 'message', role: 'status' });
+        const copy = h('button', { type: 'button', class: 'button', text: t('copyLink'), onclick: async () => {
+            copied.textContent = '';
+            try {
+                if (!navigator.clipboard?.writeText) throw new Error(t('copyFailed'));
+                await navigator.clipboard.writeText(link.value);
+                copied.className = 'message ok'; copied.textContent = t('copied');
+            } catch {
+                link.focus(); link.select(); copied.className = 'message error'; copied.textContent = t('copyFailed');
+            }
+        } });
+        const result = h('div', { class: 'stack', hidden: true }, h('p', { text: t('invitationReady') }), field(t('copy'), link), copy, copied);
+        const form = h('form', { class: 'stack', onsubmit: async (event) => {
+            event.preventDefault(); errorBox.textContent = ''; result.hidden = true;
+            try {
+                const r = await post('invite_create', { level: level.value, ...(person ? { person_id: person.id } : {}) });
+                link.value = r.url; result.hidden = false; copied.textContent = ''; link.focus(); link.select();
+            } catch (error) { errorBox.textContent = error.message; return false; }
+        } }, person ? h('p', { class: 'name', text: person.name }) : field(t('level'), level), description,
+            person ? null : h('p', { class: 'muted', text: t('plannerInviteHelp') }),
+            h('button', { class: 'button button-primary', type: 'submit', text: t('invite') }), errorBox, result);
+        showDialog(t('invite'), form);
+    }
+    let displayedView = '', displayedUrl = location.href;
+    function writeRoute(replace = false) {
+        const url = new URL(location.href);
+        url.searchParams.set('org', orgId);
+        url.searchParams.delete('tab'); url.searchParams.delete('section');
+        if (tab === 'planner' && plannerMonth) url.searchParams.set('month', plannerMonth); else url.searchParams.delete('month');
+        url.searchParams.delete('service');
+        url.hash = editId === null ? '' : `service-${editId}`;
+        history[replace ? 'replaceState' : 'pushState'](null, '', url.pathname + url.search + url.hash);
+        displayedUrl = location.href;
+    }
+    function readRoute() {
+        const query = new URLSearchParams(location.search);
+        const requestedOrg = +query.get('org');
+        if (orgs.some((org) => org.id === requestedOrg)) orgId = requestedOrg;
+        tab = pageConfig.page;
+        plannerMonth = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(query.get('month') || '') ? query.get('month') : null;
+        const service = location.hash.match(/^#service-(\d+|new)$/);
+        editId = service ? (service[1] === 'new' ? 'new' : +service[1]) : null;
+    }
+    function disclosureKey(node) {
+        const owner = node.closest('[data-person-id], [data-team-id], [data-service-id]');
+        const prefix = owner ? `${owner.dataset.personId ? 'person' : owner.dataset.teamId ? 'team' : 'service'}-${owner.dataset.personId || owner.dataset.teamId || owner.dataset.serviceId}` : 'root';
+        return `${prefix}-${owner === node ? 'self' : [...(owner || root).querySelectorAll('details')].indexOf(node)}`;
+    }
+
+    Object.assign(messages.en, { noOrg: 'You are not in an organization yet. Join using an invitation link, or create an organization with this account.', createHelp: 'Use this account in multiple organizations. You own organizations you create; each organization has its own members, roles and schedules.', switchOrg: 'Switch organization', discardOrg: 'Switch organization and discard any unsaved changes?', createdOrg: 'Organization created.' });
+    Object.assign(messages.th, { noOrg: 'คุณยังไม่ได้อยู่ในองค์กร เข้าร่วมผ่านลิงก์เชิญหรือสร้างองค์กรด้วยบัญชีนี้', createHelp: 'ใช้บัญชีเดียวกับหลายองค์กรได้ คุณเป็นเจ้าขององค์กรที่สร้าง แต่ละองค์กรมีสมาชิก สิทธิ์ และตารางแยกกัน', switchOrg: 'เปลี่ยนองค์กร', discardOrg: 'เปลี่ยนองค์กรและละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', createdOrg: 'สร้างองค์กรแล้ว' });
+    Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
+    Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
+    Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
+    Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
+    Object.assign(messages.en, { previousMonth: 'Previous month', nextMonth: 'Next month', currentMonth: 'Current month' });
+    Object.assign(messages.th, { previousMonth: 'เดือนก่อนหน้า', nextMonth: 'เดือนถัดไป', currentMonth: 'เดือนปัจจุบัน' });
+    Object.assign(messages.en, { servingLimits: 'Monthly serving limits', totalServing: 'Total services per month', noLimit: 'No limit', servingLimitsHelp: 'Count each service once overall and once per team, even with multiple positions. Blank means no limit; 0 means do not auto-schedule. Limits apply within this organization and do not remove existing assignments. Manual scheduling remains available. A person with limits is not auto-scheduled for undated services.', limitsMigration: 'Monthly serving limits require migration 002_serving_limits. Ask a site admin to run migrations in Admin → System.' });
+    Object.assign(messages.th, { servingLimits: 'จำนวนครั้งรับใช้ต่อเดือน', totalServing: 'จำนวนการนมัสการรวมต่อเดือน', noLimit: 'ไม่จำกัด', servingLimitsHelp: 'นับแต่ละการนมัสการครั้งเดียวโดยรวมและครั้งเดียวต่อทีม แม้รับใช้หลายตำแหน่ง เว้นว่างคือไม่จำกัด 0 คือไม่จัดเวรอัตโนมัติ ใช้เฉพาะองค์กรนี้และไม่ลบเวรที่มีอยู่ ยังจัดเวรด้วยตนเองได้ ผู้ที่กำหนดจำนวนครั้งจะไม่ถูกจัดเวรอัตโนมัติในการนมัสการที่ไม่ระบุวันที่', limitsMigration: 'ต้องใช้ migration 002_serving_limits เพื่อกำหนดจำนวนครั้งรับใช้ ขอให้ผู้ดูแลเว็บไซต์รัน migration ใน ผู้ดูแล → ระบบ' });
+    Object.assign(messages.en, { scheduleConflict: 'This person is already scheduled in a position at this service time. Assign another position anyway?', noAvailablePeople: 'None available', schedulingHelp: 'Choose active people who hold this position, are available, and are not already scheduled at this service time. Services without a time reserve the whole date.' });
+    Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
+    Object.assign(messages.en, { leaderDoubleBooking: 'Allow team leader to serve in another position in this team', leaderHelp: 'Allows the leader position plus one other position in the same team and service. Other time conflicts and unavailable dates still apply.', leaderMigration: 'Run migration 003_team_leaders in Admin → System to enable default team leaders and leader scheduling settings.', teamLeader: 'Team leader' });
+    Object.assign(messages.en, { noTeamLead: 'Cannot also be team leader', noTeamLeadHelp: 'Checked positions cannot be combined with team leader at the same service, even when leader double booking is enabled. Existing assignments are kept and flagged in Master planner.', leaderPositionConflict: 'Position cannot also be team leader', leaderRestrictionMigration: 'Run migration 010_position_leader_restrictions in Admin → System to enable per-position leader restrictions.' });
+    Object.assign(messages.en, { allowTeamLead: 'Allow team leader in this position', allowTeamLeadHelp: 'Check a position to allow its qualified person to also be team leader at the same service. No team-wide switch is required. At most one other position is allowed; availability, conflicts and serving limits still apply.', leaderBookingMigration: 'Run migration 012_position_leader_booking in Admin → System to use a single per-position leader permission.' });
+    Object.assign(messages.th, { allowTeamLead: 'อนุญาตหัวหน้าทีมรับใช้ตำแหน่งนี้พร้อมกัน', allowTeamLeadHelp: 'เลือกตำแหน่งเพื่ออนุญาตให้ผู้ที่มีทักษะรับใช้เป็นหัวหน้าทีมพร้อมกันในการนมัสการเดียวกัน ไม่ต้องเปิดสวิตช์ระดับทีม รับใช้เพิ่มได้หนึ่งตำแหน่งเท่านั้น ยังคงตรวจสอบวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้', leaderBookingMigration: 'รัน migration 012_position_leader_booking ใน ผู้ดูแล → ระบบ เพื่อใช้สิทธิ์หัวหน้าทีมรายตำแหน่ง' });
+    Object.assign(messages.th, { noTeamLead: 'ไม่สามารถเป็นหัวหน้าทีมพร้อมกัน', noTeamLeadHelp: 'ตำแหน่งที่เลือกไม่สามารถเป็นหัวหน้าทีมในการนมัสการเดียวกันได้ แม้เปิดให้หัวหน้าทีมรับใช้อีกตำแหน่ง งานที่จัดไว้แล้วจะยังคงอยู่และแสดงคำเตือนในตารางหลัก', leaderPositionConflict: 'ตำแหน่งนี้ไม่สามารถเป็นหัวหน้าทีมพร้อมกัน', leaderRestrictionMigration: 'รัน migration 010_position_leader_restrictions ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ข้อจำกัดหัวหน้าทีมรายตำแหน่ง' });
+    Object.assign(messages.th, { leaderDoubleBooking: 'อนุญาตให้หัวหน้าทีมรับใช้อีกตำแหน่งในทีมนี้', leaderHelp: 'อนุญาตตำแหน่งหัวหน้าทีมพร้อมอีกหนึ่งตำแหน่งในทีมและการนมัสการเดียวกัน ยังตรวจสอบเวลาที่ซ้ำกันและวันที่ไม่ว่าง', leaderMigration: 'รัน migration 003_team_leaders ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ตำแหน่งหัวหน้าทีมเริ่มต้นและการตั้งค่าตาราง', teamLeader: 'หัวหน้าทีม' });
+    Object.assign(messages.en, { serviceAvailability: 'Availability by service', available: 'Available', unavailable: 'Unavailable', serviceAvailabilityHelp: 'Selections save automatically. Available does not override an unavailable date range. Existing assignments stay in place; contact your planner if you cannot serve.', serviceAvailabilityMigration: 'Run migration 005_service_availability in Admin → System to select availability per service.', dateUnavailable: 'Unavailable date range applies.', blocked: 'This person is unavailable for this service or date. Assign anyway?' });
+    Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
+    Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'All dated services in the selected month, including completed services. Desktop columns fit the page width; on tablet and mobile, scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
+    Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว บนเดสก์ท็อปคอลัมน์พอดีกับความกว้างหน้า บนแท็บเล็ตและมือถือให้เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
+    Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service', serviceAvailabilityWindowHelp: 'All dated services this month are shown, including completed services. Next month appears during the final seven days of this month.' });
+    Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้', serviceAvailabilityWindowHelp: 'แสดงการนมัสการที่ระบุวันที่ทั้งหมดในเดือนนี้ รวมรายการที่ผ่านมาแล้ว เดือนถัดไปจะแสดงในช่วงเจ็ดวันสุดท้ายของเดือนนี้' });
+    Object.assign(messages.en, { plannerTeams: 'Planner teams', plannerTeamsHelp: 'Select one or more teams for a planner. Planners can assign and auto-schedule only these teams; shared services, song plans and roster edits require an admin.', plannerTeamsMigration: 'Run migration 006_planner_teams in Admin → System to configure planner teams.', noPlannerTeams: 'Ask an organization admin to select your planner teams.', plannerInviteHelp: 'Invite new planners as members, then select their planner role and teams after they join.', scheduler: 'Planner' });
+    Object.assign(messages.th, { plannerTeams: 'ทีมที่วางแผนได้', plannerTeamsHelp: 'เลือกหนึ่งทีมหรือหลายทีมสำหรับผู้วางแผน สามารถมอบหมายและจัดเวรอัตโนมัติได้เฉพาะทีมเหล่านี้ การแก้ไขการนมัสการ แผนเพลง และรายชื่อบุคลากรต้องเป็นผู้ดูแล', plannerTeamsMigration: 'รัน migration 006_planner_teams ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมผู้วางแผน', noPlannerTeams: 'ขอให้ผู้ดูแลองค์กรเลือกทีมที่คุณวางแผนได้', plannerInviteHelp: 'เชิญผู้วางแผนใหม่เป็นสมาชิกก่อน แล้วเลือกบทบาทผู้วางแผนและทีมหลังเข้าร่วม', scheduler: 'ผู้วางแผน' });
+    Object.assign(messages.en, { songAccess: 'Allow this team to view songs and service song plans', songAccessMigration: 'Run migration 007_team_song_access in Admin → System to configure song-enabled teams.', noServiceSongs: 'No songs scheduled.', songKey: 'Key' });
+    Object.assign(messages.th, { songAccess: 'อนุญาตทีมนี้ดูเพลงและแผนเพลงการนมัสการ', songAccessMigration: 'รัน migration 007_team_song_access ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมที่เข้าถึงเพลงได้', noServiceSongs: 'ยังไม่มีเพลงในแผน', songKey: 'คีย์' });
+    let renderVersion = 0;
+    function createOrgForm() {
+        const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
+        const submit = h('button', { type: 'submit', class: 'button button-primary', text: t('create') });
+        const errorBox = h('p', { class: 'message error', role: 'alert' });
+        const form = h('form', { class: 'stack', onsubmit: async event => {
+            event.preventDefault();
+            if (!canLeaveOtherForm(form)) return false;
+            submit.disabled = true; errorBox.textContent = '';
+            try {
+                const result = await post('org_create_self', { name: name.value });
+                editId = null;
+                history.replaceState(null, '', location.pathname + location.search);
+                await loadOrgs(result.id);
+                say(t('createdOrg'), true);
+            } catch (error) { errorBox.textContent = error.message; }
+            finally { submit.disabled = false; }
+        } }, h('p', { class: 'muted', text: t('createHelp') }), h('div', { class: 'field' }, h('label', { for: 'newOrgName', text: t('orgName') }), name), submit, errorBox);
+        return h('details', { class: 'card' }, h('summary', { text: t('newOrg') }), form);
+    }
+    function rememberOrg() {
+        try { localStorage.setItem('wl_org', String(orgId)); }
+        catch (error) { console.warn('Organization selection cannot be saved.', error); }
+        const url = new URL(location.href);
+        url.searchParams.set('org', orgId);
+        url.searchParams.delete('invite');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        window.dispatchEvent(new Event('wl-org'));
+    }
+    async function render() {
+        const version = ++renderVersion;
+        const view = `${orgId}:${tab}:${editId}`;
+        const preserve = displayedView === view;
+        const disclosures = preserve ? new Map([...root.querySelectorAll('details')].map((node) => [disclosureKey(node), node.open])) : new Map();
+        const drafts = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].filter(isDirty).map((form) => [form.dataset.formKey, { baseline: form.dataset.baseline, values: JSON.parse(formSnapshot(form)) }])) : new Map();
+        const saveStates = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].map((form) => [form.dataset.formKey, form.querySelector(':scope > .save-state')?.textContent])) : new Map();
+        const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+        const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
+        if (!auth.user) { renderLanding(); return; }
+        document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
+        document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
+        document.title = `${t(tab)} – ${document.getElementById('siteBranding')?.dataset.name || 'OpenPlanner'}`;
+        if (!orgs.length) {
+            root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),
+                createOrgForm(), msg);
+            prepareForms(root);
+            return;
+        }
+        const overview = await get('overview');
+        if (version !== renderVersion) return;
+        data = overview;
+        if (tab === 'my' && data.level === 'viewer') { location.replace(`organization_services.php?org=${orgId}`); return; }
+        if (!atLeast(pageConfig.level)) {
+            root.replaceChildren(h('h1', { text: t('settings') }), h('p', { class: 'message error', text: t('accessUnavailable') }),
+                h('a', { class: 'button', href: `organization_services.php?org=${orgId}`, text: t('viewServices') }));
+            return;
+        }
+        const hm = tab === 'services' ? location.hash.match(/^#service-(\d+|new)$/) : null;
+        if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
+        const picker = h('select', { id: 'organizationPicker', 'aria-label': t('switchOrg'), onchange: act(async (e) => {
+            if (!canLeave()) { e.target.value = String(orgId); return; }
+            allowUnload = true;
+            location.href = `${pageConfig.file}?org=${encodeURIComponent(e.target.value)}`;
+        }) },
+            orgs.map((o) => h('option', { value: o.id, text: o.name, selected: o.id === orgId })));
+        const body = await <?= $orgPages[$orgPage]['view'] ?>();
+        if (version !== renderVersion) return;
+        root.classList.toggle('master-planner', tab === 'planner');
+        const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
+        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: t(tab === 'planner' ? 'masterPlanner' : tab) })),
+            h('div', { class: 'row' }, orgs.length > 1 ? field(t('switchOrg'), picker) : null)),
+            data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
+            body, msg].filter((node) => node !== null));
+        for (const node of root.querySelectorAll('details')) {
+            const open = disclosures.get(disclosureKey(node));
+            if (open !== undefined) node.open = open;
+        }
+        prepareForms(root);
+        for (const form of root.querySelectorAll('form[data-form-key]')) {
+            const draft = drafts.get(form.dataset.formKey);
+            if (draft) {
+                formControls(form).forEach((input, index) => {
+                    if (input.type === 'checkbox' || input.type === 'radio') input.checked = draft.values[index];
+                    else input.value = draft.values[index];
+                });
+                form.dataset.baseline = draft.baseline;
+                for (const input of formControls(form).filter((input) => input.type === 'checkbox')) input.dispatchEvent(new Event('change'));
+                form.dispatchEvent(new Event('input'));
+            } else if (saveStates.get(form.dataset.formKey)) form.querySelector(':scope > .save-state').textContent = saveStates.get(form.dataset.formKey);
+        }
+        for (const [index, control] of [...root.querySelectorAll('input, select, textarea, button, summary, a')].entries()) {
+            const form = control.closest('form[data-form-key]');
+            control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}` : `control-${index}`;
+        }
+        if (focusKey) [...root.querySelectorAll('[data-focus-key]')].find((control) => control.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
+        if (scroll) { window.scrollTo(scroll.x, scroll.y); if (scroll.planner !== undefined && root.querySelector('.planner-scroll')) root.querySelector('.planner-scroll').scrollLeft = scroll.planner; }
+        displayedView = `${orgId}:${tab}:${editId}`;
+        displayedUrl = location.href;
+        const requestedService = +(new URLSearchParams(location.search).get('service') || 0);
+        if (!preserve && tab === 'services' && requestedService) {
+            const card = root.querySelector(`[data-service-id="${requestedService}"]`);
+            if (card) { card.querySelector('details').open = true; card.scrollIntoView({ block: 'start' }); }
+        }
+    }
+
+    const statusBadge = (s) => h('span', { class: 'badge ' + s, text: t(s) });
+
+<?php
+$viewFiles = [
+    'my' => ['availability.php', 'schedule.php'],
+    'services' => ['assignment_picker.php', 'service_editor.php', 'services.php'],
+    'planner' => ['assignment_picker.php', 'planner.php'],
+    'people' => ['availability.php', 'people.php'],
+    'teams' => ['teams.php'],
+    'members' => ['access.php'],
+];
+foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $viewFile;
+?>
+
+    async function loadOrgs(select) {
+        orgs = (await call('org.php?action=orgs')).orgs.map((o) => ({ ...o, id: +o.id }));
+        let stored = 0;
+        try { stored = +(localStorage.getItem('wl_org') || 0); }
+        catch (error) { console.warn('Organization selection cannot be read.', error); }
+        const saved = +(select || stored);
+        orgId = orgs.some((o) => o.id === saved) ? saved : (orgs[0]?.id || 0);
+        if (orgId) rememberOrg();
+        readRoute();
+        await render();
+    }
+
+    function renderLanding() {
+        const invite = new URLSearchParams(location.search).get('invite');
+        document.title = ` – OpenPlanner`;
+        const signup = invite ? `signup?invite=${encodeURIComponent(invite)}` : 'signup';
+        root.replaceChildren(...[h('h1', { text: t('landTitle') }), h('p', { class: 'muted', text: t('landIntro') }),
+            invite ? h('p', { class: 'message ok', text: t('landInvite') }) : null,
+            h('ul', { class: 'card stack', style: 'padding-left:38px' }, ['landF1', 'landF2', 'landF3', 'landF4', 'landF5'].map((k) => h('li', { text: t(k) }))),
+            h('div', { class: 'row' }, h('a', { class: 'button button-primary', href: signup, text: t(invite ? 'landCtaInvite' : 'landCta') })),
+            h('p', { class: 'muted' }, t('landHave') + ' ', h('a', { href: invite ? `login?return_to=${encodeURIComponent('/team?invite=' + encodeURIComponent(invite))}` : 'login', text: t('landSignIn') }))].filter(Boolean));
+    }
+
+    async function boot() {
+        const invite = new URLSearchParams(location.search).get('invite');
+        if (invite) {
+            try { const r = await call('org.php?action=invite_accept', { method: 'POST', body: JSON.stringify({ token: invite }) }); location.replace(`schedule.php?org=${r.org_id}`); return; }
+            catch (error) { await loadOrgs(); say(error.message); return; }
+        }
+        const org = +(new URLSearchParams(location.search).get('org') || 0);
+        await loadOrgs(org);
+    }
+
+    WL.mountUiPicker(document.getElementById('uiLangPicker'));
+    WL.mountContentPicker(document.getElementById('contentLangPicker'));
+    window.addEventListener('popstate', () => {
+        if (!canLeave()) { history.pushState(null, '', displayedUrl); return; }
+        readRoute(); displayedView = ''; render().catch((error) => say(error.message));
+    });
+    WL.onChange(() => { lang = WL.ui; render().catch((error) => say(error.message)); });
+    document.addEventListener('wl-pwa', () => { if (auth.user && tab === 'my') render().catch((error) => say(error.message)); });
+    WL.sessionInfo().then((me) => {
+        if (!me.user) { WL.init(me); lang = WL.ui; renderLanding(); return; }
+        auth.user = me.user; auth.csrf = me.csrf || '';
+        WL.init(me); lang = WL.ui;
+        return boot();
+    }).catch((error) => { root.textContent = error.message || t('networkError'); });
+})();
+</script>
+<script src="assets/pwa.js" defer></script>
+</body>
+</html>

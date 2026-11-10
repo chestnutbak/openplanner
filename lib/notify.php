@@ -45,7 +45,7 @@ function notificationInbox(PDO $db, int $userId, string $lang): array
     foreach ($rows->fetchAll() as $row) {
         $payload = json_decode($row['payload'], true) ?: [];
         $items[] = ['id' => (int) $row['id'], 'organization' => $row['organization'],
-            'text' => notifyText($row['kind'], $payload, $lang), 'url' => 'team?org=' . (int) $row['org_id']];
+            'text' => notifyText($row['kind'], $payload, $lang), 'url' => 'schedule.php?org=' . (int) $row['org_id']];
         $db->prepare('UPDATE notifications SET seen_at = NOW() WHERE id = ?')->execute([$row['id']]);
     }
     return $items;

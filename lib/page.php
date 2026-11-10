@@ -14,6 +14,20 @@ if ($page !== 'home' && !$canAccessSongs
 if (!in_array($page, ['home', 'songs', 'song'], true)) {
     $page = 'home';
 }
+$homeOrganizations = [];
+if ($page === 'home') {
+    $organizations = db()->prepare(
+        'SELECT o.id, o.name, m.level
+           FROM org_members m JOIN organizations o ON o.id = m.org_id
+          WHERE m.user_id = ? ORDER BY o.name, o.id'
+    );
+    $organizations->execute([$pageUser['id']]);
+    $homeOrganizations = array_map(static fn (array $organization): array => [
+        'id' => (int) $organization['id'],
+        'name' => (string) $organization['name'],
+        'level' => (string) $organization['level'],
+    ], $organizations->fetchAll());
+}
 $embed = $page === 'song' && isset($_GET['embed']);
 $seoSong = null;
 $seoError = false;
@@ -405,7 +419,10 @@ if ($seoNoindex) {
         <div class="song-list" id="songList"><?= $seoDirectory ?></div>
 <?php else: ?>
         <div class="song-toolbar">
-            <a class="back-link" href="songs" data-i18n="backToIndex">← All songs</a>
+            <a class="back-link" id="backToService" hidden></a>
+<?php if ($canAccessSongs): ?>
+            <a class="back-link" id="backToSongs" href="songs" data-i18n="backToIndex">← All songs</a>
+<?php endif; ?>
             <div class="toolbar-actions song-toolbar-actions">
 <?php if (!$embed): ?>
                 <button type="button" class="button song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><span aria-hidden="true">▷</span> <span data-i18n="songPlay">Play mode</span></button>
@@ -479,7 +496,9 @@ if ($seoNoindex) {
     <script src="assets/captcha.js"></script>
 <script src="assets/datepick.js"></script>
     <script>
-        const PAGE = <?= json_encode($page) ?>;        const keyRoots = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
+        const PAGE = <?= json_encode($page) ?>;
+        const HOME_ORGANIZATIONS = <?= json_encode($homeOrganizations, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?>;
+        const keyRoots = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
         const pitchClasses = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
         const sharpNotes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         const flatNotes = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -585,8 +604,8 @@ if ($seoNoindex) {
         Object.assign(messages.th, { createCustom: 'สร้างเพลงเฉพาะใน Planner', customHeading: 'เพลงเฉพาะใน Planner (กำหนดหมายเลข C- เมื่อบันทึก)' });
         Object.assign(messages.en, { localEditHelp: 'Changes are saved only in this Planner instance, across its organizations. The source database is unchanged. Re-imports are blocked after a local edit to protect your work.', locallyEdited: 'Locally edited in this Planner instance', editorMedia: 'Listening links', offlineCacheError: 'The song was saved, but its offline copy could not be cleared. Reopen Play online to refresh it.' });
         Object.assign(messages.th, { localEditHelp: 'บันทึกการแก้ไขเฉพาะใน Planner นี้และใช้ร่วมกันทุกองค์กร ไม่เปลี่ยนฐานข้อมูลต้นทาง หลังแก้ไขจะป้องกันการนำเข้าทับเพื่อรักษาข้อมูลของคุณ', locallyEdited: 'แก้ไขเฉพาะใน Planner นี้', editorMedia: 'ลิงก์ฟังเพลง', offlineCacheError: 'บันทึกเพลงแล้ว แต่ล้างสำเนาออฟไลน์ไม่ได้ เปิดโหมดเล่นขณะออนไลน์อีกครั้งเพื่ออัปเดต' });
-        Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', upcomingNone: 'No upcoming dated services in your organizations.', yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'Open my schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
-        Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', upcomingNone: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'เปิดตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
+        Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', noOrganizationUpcoming: 'You are not part of an organization yet. Join an existing organization with an invitation, or create one to get started.', noDatedUpcoming: 'There are no upcoming dated services in your organizations.', joinCreateOrganization: 'Join or create an organization', viewServices: 'View services', backToService: (title) => `← Back to ${title}`, yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'My schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
+        Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', noOrganizationUpcoming: 'คุณยังไม่ได้เป็นสมาชิกขององค์กร เข้าร่วมองค์กรด้วยคำเชิญหรือสร้างองค์กรเพื่อเริ่มต้น', noDatedUpcoming: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', joinCreateOrganization: 'เข้าร่วมหรือสร้างองค์กร', viewServices: 'ดูการนมัสการ', backToService: (title) => `← กลับไปยัง${title}`, yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'ตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
         Object.assign(messages.en, { songPlay: 'Play mode', exitSongPlay: 'Exit Play mode' });
         Object.assign(messages.th, { songPlay: 'โหมดนมัสการ', exitSongPlay: 'ออกจากโหมดนมัสการ' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
@@ -1500,10 +1519,28 @@ if ($seoNoindex) {
                 return;
             }
             if (upcomingService === null) {
-                card.append(element('p', t('upcomingNone')));
-                const link = element('a', t('openSchedule'), 'button');
-                link.href = 'team';
-                card.append(link);
+                if (!HOME_ORGANIZATIONS.length) {
+                    card.append(element('p', t('noOrganizationUpcoming')));
+                    const link = element('a', t('joinCreateOrganization'), 'button button-primary');
+                    link.href = 'team.php';
+                    card.append(link);
+                    return;
+                }
+                card.append(element('p', t('noDatedUpcoming')));
+                for (const organization of HOME_ORGANIZATIONS) {
+                    card.append(element('h3', organization.name));
+                    const actions = document.createElement('div');
+                    actions.className = 'upcoming-actions';
+                    const servicesLink = element('a', t('viewServices'), 'button button-primary');
+                    servicesLink.href = `organization_services.php?org=${encodeURIComponent(organization.id)}`;
+                    actions.append(servicesLink);
+                    if (organization.level !== 'viewer') {
+                        const scheduleLink = element('a', t('openSchedule'), 'button');
+                        scheduleLink.href = `schedule.php?org=${encodeURIComponent(organization.id)}`;
+                        actions.append(scheduleLink);
+                    }
+                    card.append(actions);
+                }
                 return;
             }
             const service = upcomingService;
@@ -1529,7 +1566,15 @@ if ($seoNoindex) {
                     row.className = 'upcoming-song';
                     const title = [lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || Object.values(song.titles || {}).find(Boolean) || song.title;
                     const key = song.key || song.original_key;
-                    row.append(element('span', title), element('span', key ? `${t(song.key ? 'scheduledKey' : 'originalKeyShort')}: ${key}` : '', 'upcoming-key'));
+                    const songLink = element('a', title, 'back-link');
+                    const songParams = new URLSearchParams({
+                        id: String(song.song_id),
+                        org: String(service.org_id),
+                        service: String(service.id),
+                    });
+                    if (key) songParams.set('key', key);
+                    songLink.href = `song?${songParams}`;
+                    row.append(songLink, element('span', key ? `${t(song.key ? 'scheduledKey' : 'originalKeyShort')}: ${key}` : '', 'upcoming-key'));
                     item.append(row);
                     if (song.artist) item.append(element('span', song.artist, 'song-row-artist'));
                     list.append(item);
@@ -1542,12 +1587,15 @@ if ($seoNoindex) {
             if (service.notes) card.append(element('h3', t('notes')), element('p', service.notes, 'notes'));
             const actions = document.createElement('div');
             actions.className = 'upcoming-actions';
-            const planLink = element('a', t('openPlan'), 'button button-primary');
-            planLink.href = `plan?org=${encodeURIComponent(service.org_id)}&id=${encodeURIComponent(service.id)}`;
-            const scheduleLink = element('a', t('openSchedule'), 'button');
-            scheduleLink.href = `team?org=${encodeURIComponent(service.org_id)}`;
-            if (service.can_view_songs) actions.append(planLink);
-            actions.append(scheduleLink);
+            const servicesLink = element('a', t('viewServices'), 'button button-primary');
+            servicesLink.href = `organization_services.php?org=${encodeURIComponent(service.org_id)}&service=${encodeURIComponent(service.id)}`;
+            actions.append(servicesLink);
+            const organization = HOME_ORGANIZATIONS.find((item) => item.id === Number(service.org_id));
+            if (organization && organization.level !== 'viewer') {
+                const scheduleLink = element('a', t('openSchedule'), 'button');
+                scheduleLink.href = `schedule.php?org=${encodeURIComponent(organization.id)}`;
+                actions.append(scheduleLink);
+            }
             card.append(actions);
         }
 
@@ -1662,13 +1710,56 @@ if ($seoNoindex) {
             }
         }
 
+        async function loadServiceContext(songId) {
+            const backLink = document.getElementById('backToService');
+            const songsLink = document.getElementById('backToSongs');
+            if (backLink) {
+                backLink.hidden = true;
+                backLink.removeAttribute('href');
+                backLink.textContent = '';
+            }
+            if (songsLink) songsLink.hidden = false;
+            const params = new URLSearchParams(location.search);
+            if (params.has('embed') || params.has('new')) return null;
+            const orgIdText = params.get('org') || '';
+            const serviceIdText = params.get('service') || '';
+            if (!/^[1-9]\d*$/.test(orgIdText) || !/^[1-9]\d*$/.test(serviceIdText)) return null;
+            const requestedOrgId = Number(orgIdText);
+            const requestedServiceId = Number(serviceIdText);
+            if (!Number.isSafeInteger(requestedOrgId) || !Number.isSafeInteger(requestedServiceId)) return null;
+            try {
+                const service = (await api({}, `?id=${encodeURIComponent(requestedServiceId)}`, 'services.php')).service;
+                if (!service || Number(service.id) !== requestedServiceId || Number(service.org_id) !== requestedOrgId) return null;
+                const scheduledSong = (service.songs || []).find((song) => Number(song.song_id) === Number(songId));
+                if (!scheduledSong) return null;
+                if (backLink) {
+                    const returnParams = new URLSearchParams({ org: String(service.org_id), service: String(service.id) });
+                    backLink.href = `organization_services.php?${returnParams}`;
+                    backLink.textContent = t('backToService', service.title);
+                    backLink.hidden = false;
+                }
+                if (songsLink) songsLink.hidden = true;
+                return scheduledSong;
+            } catch (error) {
+                return null;
+            }
+        }
+
         async function loadSong(id) {
             try {
-                selectedSong = (await api({ cache: 'no-store' }, `?id=${encodeURIComponent(id)}&langs=${WL.content.join(",")}&ui=${lang}${new URLSearchParams(location.search).has('play') ? '&play=1' : ''}`)).song;
+                const [songResult, scheduledSong] = await Promise.all([
+                    api({ cache: 'no-store' }, `?id=${encodeURIComponent(id)}&langs=${WL.content.join(",")}&ui=${lang}${new URLSearchParams(location.search).has('play') ? '&play=1' : ''}`),
+                    loadServiceContext(id),
+                ]);
+                selectedSong = songResult.song;
                 songMissing = false;
                 targetKey = selectedSong.original_key.replace(/m$/, '');
                 const wanted = (new URLSearchParams(location.search).get('key') || '').replace(/m$/, '');
                 if (wanted && sourceKeys.includes(wanted)) targetKey = wanted;
+                if (scheduledSong) {
+                    const scheduledKey = String(scheduledSong.key || selectedSong.original_key || '').replace(/m$/, '');
+                    if (sourceKeys.includes(scheduledKey)) targetKey = scheduledKey;
+                }
                 document.title = `${songTitle(selectedSong)} – ${t('brand')}`;
                 renderSong();
                 return;

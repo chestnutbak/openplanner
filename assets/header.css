@@ -40,7 +40,13 @@ body dialog .icon-button { min-width: 44px; }
 .brand-text { display: grid; }
 .brand-title { margin: 0; color: white; font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-size: 26px; font-weight: 600; line-height: 1.2; }
 .brand-note { margin: 2px 0 0; color: rgb(255 255 255 / 80%); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
-.top-nav { display: flex; align-items: center; gap: 8px 22px; }
+.top-nav { display: flex; align-items: center; gap: 8px 18px; }
+.org-menu { position: relative; }
+.org-menu > summary { display: flex; min-height: 44px; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+.org-menu > summary::-webkit-details-marker { display: none; }
+.org-menu > summary::after { content: "\25be"; }
+.org-menu-links { position: absolute; top: 100%; right: 0; z-index: 60; display: grid; min-width: 180px; padding: 8px; border-radius: 6px; background: var(--navy, #252b49); box-shadow: 0 10px 24px rgb(0 0 0 / 25%); }
+.org-menu-links .nav-link { display: flex; min-height: 44px; align-items: center; padding: 0 12px; }
 .top-tools { display: flex; align-items: center; gap: 10px 14px; }
 .top-tools .theme-toggle { box-sizing: border-box; min-width: 36px; min-height: 36px; height: 36px; padding: 0 7px; border-color: rgb(255 255 255 / 55%); }
 .top-tools .theme-toggle:hover { background: rgb(255 255 255 / 12%); }
@@ -62,7 +68,7 @@ body dialog .icon-button { min-width: 44px; }
 .top-tools #adminLink { flex-basis: 100%; padding: 10px 0; }
 .top-tools .wl-pop { right: 0; max-width: calc(100vw - 48px); }
 
-@media (max-width: 1060px) {
+@media (max-width: 1250px) {
     .topbar-inner { flex-wrap: wrap; gap: 0 10px; padding: 8px 14px 0; }
     .brand { gap: 10px; }
     .brand-title { font-size: 20px; }
@@ -71,7 +77,9 @@ body dialog .icon-button { min-width: 44px; }
     .menu-btn { display: grid; width: 44px; height: 44px; padding: 0; place-items: center; border: 0; border-radius: 50%; color: white; background: transparent; }
     .menu-avatar { display: grid; width: 36px; height: 36px; place-items: center; border: 2px solid white; border-radius: 50%; font: 600 15px var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); text-transform: uppercase; }
     .menu-btn[aria-expanded="true"] .menu-avatar, .menu-btn.signed-in .menu-avatar { color: var(--navy, #252B49); background: white; }
-    .top-nav { order: 3; flex: 0 0 100%; gap: 4px; margin: 0 -14px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+    .top-nav { order: 3; flex: 0 0 100%; flex-wrap: wrap; gap: 4px; margin: 0 -14px; padding: 0 8px; }
+    .org-menu { position: static; }
+    .org-menu-links { top: 100%; right: 14px; }
     .top-nav::-webkit-scrollbar { display: none; }
     .top-nav .nav-link { display: inline-flex; min-height: 44px; align-items: center; padding: 0 10px; border-bottom: 3px solid transparent; font-size: 15px; }
     .top-nav .nav-link[aria-current="page"] { border-bottom-color: white; text-decoration: none; }

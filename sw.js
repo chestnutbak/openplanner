@@ -1,5 +1,5 @@
-const CACHE = 'wl-shell-v16';
-const SONGS = 'wl-songs-v7';
+const CACHE = 'wl-shell-v17';
+const SONGS = 'wl-songs-v8';
 const PRIVATE = 'wl-offline-home-v1';
 const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/icons/icon-192.png'];
 const appClients = new Set();
@@ -181,7 +181,7 @@ self.addEventListener('push', (event) => {
                 if (typeof data.brand_name === 'string' && data.brand_name) brandName = data.brand_name;
             }
         } catch (error) { /* offline: fall through to the generic notice */ }
-        if (!items.length) items = [{ id: 0, text: brandName, url: 'team' }];
+        if (!items.length) items = [{ id: 0, text: brandName, url: 'schedule.php' }];
         await Promise.all(items.map((item) => self.registration.showNotification(item.organization ? `${item.organization} · ${brandName}` : brandName, {
             body: item.text, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/icon-192.png', tag: item.id ? 'n' + item.id : 'wl', data: { url: item.url },
         })));
@@ -190,7 +190,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const target = new URL(event.notification.data?.url || 'team', self.registration.scope).href;
+    const target = new URL(event.notification.data?.url || 'schedule.php', self.registration.scope).href;
     event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
         for (const client of windows) if ('focus' in client) { client.navigate(target); return client.focus(); }
         return self.clients.openWindow(target);

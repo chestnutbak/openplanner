@@ -243,7 +243,8 @@ try {
                 if (orgLevelAtLeast($level, 'scheduler')) $service['unavailable_person_ids'] = array_keys($unavailable[(int) $service['id']] ?? []);
             }
             unset($service);
-            respond(['services' => $services, 'can_view_songs' => $canViewSongs] + $monthInfo);
+            $clock = $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            respond(['services' => $services, 'can_view_songs' => $canViewSongs, 'database_now' => $clock] + $monthInfo);
         }
 
         if ($action === 'my') {

@@ -3,9 +3,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/branding.php';
 require_once __DIR__ . '/languages.php';
+require_once __DIR__ . '/orgs.php';
 
 // Shared site header and footer. Labels, sign-in state and which links appear are handled by assets/header.js.
-// $active: songs | plans | team | account | '' ; $options['note']: show the tagline under the brand; $options['content']: include the song-language picker mount.
+// $active identifies the current page; organization links use the selected membership.
 // Account preferences live in a disclosure; song-language mounts stay available on every page.
 
 function renderHeader(string $active = '', array $options = []): void
@@ -16,6 +17,16 @@ function renderHeader(string $active = '', array $options = []): void
     $headerUser = $publicPage ? null : currentUser();
     $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
     $showContent = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['songs.php', 'song.php', 'plan.php'], true);
+    $headerOrgs = $headerUser ? userOrgs(db(), (int) $headerUser['id']) : [];
+    $selectedOrg = null;
+    foreach ($headerOrgs as $org) {
+        if ($selectedOrg === null || (int) $org['id'] === (int) ($_GET['org'] ?? 0)) $selectedOrg = $org;
+        if ((int) $org['id'] === (int) ($_GET['org'] ?? 0)) break;
+    }
+    $orgQuery = $selectedOrg ? '?org=' . (int) $selectedOrg['id'] : '';
+    $orgLevel = $selectedOrg['level'] ?? '';
+    $orgAdmin = in_array($orgLevel, ['admin', 'owner'], true);
+    $orgPlanner = in_array($orgLevel, ['scheduler', 'admin', 'owner'], true);
     $brand = siteBranding();
     $brandName = htmlspecialchars($brand['name'], ENT_QUOTES, 'UTF-8');
     $songLanguages = songLanguages(true);
@@ -26,6 +37,7 @@ function renderHeader(string $active = '', array $options = []): void
     </style>
     <script src="assets/branding.js"></script>
     <script type="application/json" id="songLanguageCatalog"><?= json_encode(array_map(static fn ($code, $meta) => ['code' => $code] + $meta, array_keys($songLanguages), array_values($songLanguages)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
+    <script type="application/json" id="orgNavigation"><?= json_encode($headerOrgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <?php if (!$publicPage): ?><script src="assets/session.js"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
@@ -36,7 +48,17 @@ function renderHeader(string $active = '', array $options = []): void
         </a>
         <nav class="top-nav" aria-label="Main">
             <a class="nav-link<?= $showSongs ? '' : ' hidden' ?>" id="songsLink" href="songs"<?= $current('songs') ?> data-wl-nav="songs">Songs</a>
-            <a class="nav-link" id="teamLink" href="team"<?= $current('team') ?> data-wl-nav="team">Team</a>
+            <a class="nav-link<?= $orgLevel === 'viewer' ? ' hidden' : '' ?>" id="scheduleLink" href="schedule.php<?= $orgQuery ?>"<?= $current('my') ?> data-wl-nav="schedule">My schedule</a>
+            <a class="nav-link<?= $selectedOrg ? '' : ' hidden' ?>" id="servicesLink" href="organization_services.php<?= $orgQuery ?>"<?= $current('services') ?> data-wl-nav="services">Services</a>
+            <a class="nav-link<?= $orgPlanner ? '' : ' hidden' ?>" id="plannerLink" href="planner.php<?= $orgQuery ?>"<?= $current('planner') ?> data-wl-nav="planner">Master planner</a>
+            <details class="org-menu<?= $orgAdmin ? '' : ' hidden' ?>" id="orgSettingsMenu">
+                <summary class="nav-link"<?= in_array($active, ['people', 'teams', 'members'], true) ? ' aria-current="page"' : '' ?> data-wl-nav="settings">Settings</summary>
+                <div class="org-menu-links">
+                    <a class="nav-link" id="peopleLink" href="people.php<?= $orgQuery ?>"<?= $current('people') ?> data-wl-nav="people">People</a>
+                    <a class="nav-link" id="teamsLink" href="teams.php<?= $orgQuery ?>"<?= $current('teams') ?> data-wl-nav="teams">Teams</a>
+                    <a class="nav-link" id="accessLink" href="access.php<?= $orgQuery ?>"<?= $current('members') ?> data-wl-nav="access">Access</a>
+                </div>
+            </details>
         </nav>
         <span id="contentLangPicker" data-context="<?= $showContent ? 'songs' : 'none' ?>"<?= $showSongs && $showContent ? '' : ' class="hidden"' ?>></span>
         <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topTools" aria-label="Account and language">

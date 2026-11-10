@@ -10,6 +10,28 @@
     let canAccessSongs = false;
     Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
     Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
+    Object.assign(labels.en, { schedule: 'My schedule', services: 'Services', planner: 'Master planner', settings: 'Settings', people: 'People', teams: 'Teams', access: 'Access' });
+    Object.assign(labels.th, { schedule: 'ตารางของฉัน', services: 'การนมัสการ', planner: 'ตารางวางแผนรวม', settings: 'การตั้งค่า', people: 'บุคคล', teams: 'ทีม', access: 'สิทธิ์' });
+    let organizations = JSON.parse(document.getElementById('orgNavigation')?.textContent || '[]');
+    function paintOrganizationLinks() {
+        let stored = 0;
+        try { stored = +(localStorage.getItem('wl_org') || 0); }
+        catch (error) { console.warn('Organization selection cannot be read.', error); }
+        const requested = +(new URLSearchParams(location.search).get('org') || 0);
+        const org = organizations.find((item) => +item.id === requested) || organizations.find((item) => +item.id === stored) || organizations[0];
+        const level = org?.level;
+        const admin = ['admin', 'owner'].includes(level);
+        for (const [id, file, visible] of [
+            ['scheduleLink', 'schedule.php', !!user && level !== 'viewer'],
+            ['servicesLink', 'organization_services.php', !!org],
+            ['plannerLink', 'planner.php', ['scheduler', 'admin', 'owner'].includes(level)],
+            ['peopleLink', 'people.php', admin], ['teamsLink', 'teams.php', admin], ['accessLink', 'access.php', admin],
+        ]) {
+            const link = document.getElementById(id);
+            if (link) { link.href = file + (org ? `?org=${org.id}` : ''); link.classList.toggle('hidden', !visible); }
+        }
+        document.getElementById('orgSettingsMenu')?.classList.toggle('hidden', !admin);
+    }
     let pendingCount = null;
     let alertCount = null;
     Object.assign(labels.en, { alertUnavailable: 'Operational alerts unavailable', operationalAlerts: 'Operational alerts' });
@@ -41,6 +63,7 @@
         }
         button?.classList.toggle('signed-in', !!user);
         button?.setAttribute('aria-label', text('menu'));
+        paintOrganizationLinks();
         
         document.getElementById('adminLink')?.classList.toggle('hidden', !user || user.role !== 'admin');
         document.getElementById('songsLink')?.classList.toggle('hidden', !canAccessSongs);
@@ -78,6 +101,8 @@
         if (tools?.classList.contains('open') && !tools.contains(event.target) && !button?.contains(event.target)) setOpen(false);
     });
     document.addEventListener('keydown', (event) => {
+        const settings = document.getElementById('orgSettingsMenu');
+        if (event.key === 'Escape' && settings?.open) { settings.open = false; settings.querySelector('summary').focus(); }
         if (event.key === 'Escape' && tools?.classList.contains('open')) { setOpen(false); button?.focus(); }
         const tab = event.target.closest?.('[role="tab"]');
         if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -114,11 +139,28 @@
     }
     function loadUser() {
         const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
-        session.then((me) => { user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null; paint(); loadAlerts(); }).catch(() => {});
+        session.then(async (me) => {
+            user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null;
+            if (!user || offlineIdentity) organizations = [];
+            paint(); loadAlerts();
+            if (user && !offlineIdentity) {
+                try {
+                    const response = await fetch('org.php?action=orgs', { credentials: 'same-origin' });
+                    if (!response.ok) throw new Error(`Organization navigation unavailable (HTTP ${response.status})`);
+                    organizations = (await response.json()).orgs;
+                    paintOrganizationLinks();
+                } catch (error) { console.error('Organization navigation unavailable:', error); }
+            }
+        }).catch((error) => console.error('Account navigation unavailable:', error));
     }
     loadUser();
     // Pages that sign in or out without reloading fire this so the menu updates at once.
     window.addEventListener('wl-auth', loadUser);
+    window.addEventListener('wl-org', paintOrganizationLinks);
+    document.addEventListener('click', (event) => {
+        const settings = document.getElementById('orgSettingsMenu');
+        if (settings?.open && !settings.contains(event.target)) settings.open = false;
+    });
     window.addEventListener('wl-alerts', loadAlerts);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAlerts(); });
     setInterval(loadAlerts, 60000);
