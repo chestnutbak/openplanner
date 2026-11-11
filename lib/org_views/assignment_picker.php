@@ -2,7 +2,10 @@
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
             data.teams.filter((team) => canPlanTeam(team.id)).map((team) => {
                 const positions = teamPositions(team);
-                return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
+                return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => {
+                    const state = pairState(service, p.id);
+                    return h('option', { value: p.id, text: p.name, disabled: !!(state?.blocked || state?.conflict) });
+                })) : null;
             }));
         const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });
         const errorBox = h('p', { class: 'message error', role: 'alert' });

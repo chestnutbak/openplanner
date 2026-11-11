@@ -5,6 +5,11 @@
         const nodes = data.teams.map((team) => {
             const pos = h('input', { id: `new-position-${team.id}`, maxlength: 100, placeholder: t('position1'), required: true });
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
+            const group = (data.position_pair_groups || []).find((g) => g.team_id === team.id);
+            const pairValues = group ? group.pairs.flat() : [];
+            const pairSelects = ['pairFirstA', 'pairFirstB', 'pairSecondA', 'pairSecondB'].map((key, index) =>
+                field(t(key), h('select', { required: true }, h('option', { value: '', text: t('pairChoose') }),
+                    teamPositions(team).map((p) => h('option', { value: p.id, text: p.name, selected: p.id === pairValues[index] })))));
             return h('details', { class: 'card section-details', 'data-team-id': team.id },
                 h('summary', { class: 'compact-summary' }, h('span', { class: 'name', text: team.name }),
                     h('span', { class: 'muted', text: `${teamPositions(team).length} ${t('positionsCount')}` })),
@@ -72,6 +77,18 @@
                         }
                     } finally { addPosition.disabled = false; pos.disabled = false; }
                 }) }, h('div', { class: 'grow' }, pos), addPosition),
+                data.position_pair_groups_ready ? h('details', { class: 'section-details' }, h('summary', { text: t('pairGroups') }),
+                    h('p', { class: 'muted', text: t('pairHelp') }),
+                    h('form', { class: 'stack', 'data-form-key': `pairs-${team.id}`, onsubmit: act(async (event) => {
+                        event.preventDefault();
+                        const ids = pairSelects.map((node) => +node.querySelector('select').value);
+                        await post('position_pair_group', { team_id: team.id, positions: ids }, event.currentTarget);
+                        await render();
+                    }) }, ...pairSelects, h('button', { class: 'button button-primary', text: t('pairSave') })),
+                    group ? h('button', { class: 'button button-danger', type: 'button', text: t('pairRemove'), onclick: act(async () => {
+                        if (!confirm(t('confirm'))) return;
+                        await post('position_pair_group', { team_id: team.id, positions: [] }); await render();
+                    }) }) : null) : null,
                 h('details', { class: 'section-details' }, h('summary', { text: t('moreActions') }),
                     h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })));
         });
@@ -82,5 +99,6 @@
         return h('div', {}, h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
             !data.position_leader_booking_ready ? h('p', { class: 'message error', text: t('leaderBookingMigration') }) : null,
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
-            !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null, nodes);
+            !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,
+            !data.position_pair_groups_ready ? h('p', { class: 'message error', text: t('pairMigration') }) : null, nodes);
     }

@@ -25,6 +25,11 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
 
     $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0
         && ($teamIds === null || in_array((int) $p['team_id'], $teamIds, true))));
+    $positionsById = array_column($positions, null, 'id');
+    $groupByPosition = [];
+    foreach (positionPairGroups($db, $orgId) as $group) {
+        foreach (array_merge(...$group['pairs']) as $id) $groupByPosition[$id] = $group;
+    }
 
     $people = array_column(schedulablePeople($db, $orgId), 'name', 'id');
 
@@ -147,37 +152,29 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 $previousRoles[$personId][$teamId][(int) $past['position_id']] = true;
             }
         }
-        foreach ($positions as $position) {
+        $candidatesFor = static function (array $position) use (&$busy, $service, $skills, $people, $declined, $sid, $unavailable, $isBlocked, $date, $withinLimit, &$load, $previousRoles, &$positionLoad, $orgId): array {
             $positionId = (int) $position['id'];
             $teamId = (int) $position['team_id'];
-            $missing = (int) $position['slots'] - ($filled[$sid][$positionId] ?? 0);
-            while ($missing > 0) {
-                $candidates = [];
-                foreach (array_keys($skills[$positionId] ?? []) as $pid) {
-                    foreach ($busy[$pid] ?? [] as $other) {
-                        if (assignmentConflicts($service, $position, $other)) continue 2;
-                    }
-                    if (isset($people[$pid]) && !isset($declined[$sid][$pid]) && !isset($unavailable[$sid][$pid])
-                        && !$isBlocked($pid, $date)
-                        && $withinLimit($pid, (int) $position['team_id'], $date, $sid)) {
-                        $candidates[] = $pid;
-                    }
+            $candidates = [];
+            foreach (array_keys($skills[$positionId] ?? []) as $pid) {
+                foreach ($busy[$pid] ?? [] as $other) {
+                    if (assignmentConflicts($service, $position, $other)) continue 2;
                 }
-                if (!$candidates) {
-                    break;
-                }
-                $ranks = [];
-                foreach ($candidates as $candidate) {
-                    $ranks[$candidate] = [
-                        $load[$candidate],
-                        -$skills[$positionId][$candidate],
-                        (int) isset($previousRoles[$candidate][$teamId][$positionId]),
-                        $positionLoad[$candidate][$positionId] ?? 0,
-                        hash('sha256', "$orgId:$sid:$positionId:$candidate"),
-                    ];
-                }
-                usort($candidates, static fn ($a, $b) => $ranks[$a] <=> $ranks[$b]);
-                $pid = $candidates[0];
+                if (isset($people[$pid]) && !isset($declined[$sid][$pid]) && !isset($unavailable[$sid][$pid])
+                    && !$isBlocked($pid, $date) && $withinLimit($pid, $teamId, $date, $sid)) $candidates[] = $pid;
+            }
+            $ranks = [];
+            foreach ($candidates as $candidate) {
+                $ranks[$candidate] = [$load[$candidate], -$skills[$positionId][$candidate],
+                    (int) isset($previousRoles[$candidate][$teamId][$positionId]), $positionLoad[$candidate][$positionId] ?? 0,
+                    hash('sha256', "$orgId:$sid:$positionId:$candidate")];
+            }
+            usort($candidates, static fn ($a, $b) => $ranks[$a] <=> $ranks[$b]);
+            return $candidates;
+        };
+        $addAssignment = static function (array $position, int $pid) use (&$load, &$served, &$positionLoad, &$rotationHistory, &$busy, &$monthly, &$teamMonthly, &$assignments, &$filled, $sid, $date, $service, $people): void {
+                $positionId = (int) $position['id'];
+                $teamId = (int) $position['team_id'];
                 if (!isset($served[$pid][$sid])) $load[$pid]++;
                 $served[$pid][$sid] = true;
                 $positionLoad[$pid][$positionId] = ($positionLoad[$pid][$positionId] ?? 0) + 1;
@@ -195,6 +192,60 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                     'service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'time' => $service['service_time'] ? substr((string) $service['service_time'], 0, 5) : '',
                     'position_id' => $positionId, 'position' => $position['name'], 'team' => $position['team'], 'person_id' => $pid, 'person' => $people[$pid],
                 ];
+                $filled[$sid][$positionId] = ($filled[$sid][$positionId] ?? 0) + 1;
+        };
+        $processedGroups = [];
+        foreach ($positions as $position) {
+            $positionId = (int) $position['id'];
+            if (isset($groupByPosition[$positionId])) {
+                $group = $groupByPosition[$positionId];
+                $groupId = $group['team_id'];
+                if (isset($processedGroups[$groupId])) continue;
+                $processedGroups[$groupId] = true;
+                $active = pairGroupState($group, array_keys($filled[$sid] ?? []));
+                if (count($active) > 1) {
+                    $unfilled[] = ['service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'position' => $position['name'], 'team' => $position['team'], 'missing' => 1, 'reason' => 'pair_conflict'];
+                    continue;
+                }
+                $alternatives = $active ? [$group['pairs'][$active[0]]] : $group['pairs'];
+                if (!$active) {
+                    usort($alternatives, static function ($a, $b) use ($positionsById, $orgId, $sid): int {
+                        $priorityA = max((int) ($positionsById[$a[0]]['priority'] ?? 0), (int) ($positionsById[$a[1]]['priority'] ?? 0));
+                        $priorityB = max((int) ($positionsById[$b[0]]['priority'] ?? 0), (int) ($positionsById[$b[1]]['priority'] ?? 0));
+                        return ($priorityB <=> $priorityA) ?: strcmp(hash('sha256', "$orgId:$sid:{$a[0]}"), hash('sha256', "$orgId:$sid:{$b[0]}"));
+                    });
+                }
+                $selected = null;
+                foreach ($alternatives as $pair) {
+                    if (!isset($positionsById[$pair[0]], $positionsById[$pair[1]])) continue;
+                    $needed = array_values(array_filter($pair, static fn ($id) => empty($filled[$sid][$id])));
+                    if (!$needed) { $selected = []; break; }
+                    $first = $candidatesFor($positionsById[$needed[0]]);
+                    if (count($needed) === 1 && $first) { $selected = [[$positionsById[$needed[0]], $first[0]]]; break; }
+                    if (count($needed) === 2) {
+                        $second = $candidatesFor($positionsById[$needed[1]]);
+                        foreach ($first as $a) {
+                            foreach ($second as $b) {
+                                if ($a === $b) continue;
+                                $selected = [[$positionsById[$needed[0]], $a], [$positionsById[$needed[1]], $b]];
+                                break 2;
+                            }
+                        }
+                        if ($selected !== null) break;
+                    }
+                }
+                if ($selected !== null) {
+                    foreach ($selected as [$pairPosition, $pid]) $addAssignment($pairPosition, $pid);
+                } else {
+                    $unfilled[] = ['service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'position' => $position['name'], 'team' => $position['team'], 'missing' => 1, 'reason' => 'pair_unavailable'];
+                }
+                continue;
+            }
+            $missing = (int) $position['slots'] - ($filled[$sid][$positionId] ?? 0);
+            while ($missing > 0) {
+                $candidates = $candidatesFor($position);
+                if (!$candidates) break;
+                $addAssignment($position, $candidates[0]);
                 $missing--;
             }
             if ($missing > 0) {

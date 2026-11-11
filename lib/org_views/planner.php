@@ -14,7 +14,7 @@
             if (commit) { say(t('autoDone'), true); await render(); return; }
             if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
             out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
-            if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.position} ×${u.missing})`).join('; ') }));
+            if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.reason ? t(u.reason === 'pair_conflict' ? 'pairConflict' : 'pairUnavailable') : `${u.position} ×${u.missing}`})`).join('; ') }));
             if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: perform(true) }));
         };
         return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), onclick: perform(false) }), errorBox, out);
@@ -49,7 +49,15 @@
         let openSlots = 0, pending = 0, conflicts = 0;
         for (const service of services) {
             const assignments = service.assignments.filter((assignment) => positionIds.has(assignment.position_id));
-            for (const position of visiblePositions) openSlots += Math.max(0, position.slots - assignments.filter((assignment) => assignment.position_id === position.id && assignment.status !== 'declined').length);
+            const countedGroups = new Set();
+            for (const position of visiblePositions) {
+                const state = pairState(service, position.id);
+                if (state) {
+                    if (countedGroups.has(state.group.team_id)) continue;
+                    countedGroups.add(state.group.team_id);
+                    if (!state.conflict) openSlots += state.active.length ? state.group.pairs[state.active[0]].filter((id) => !assignments.some((a) => a.position_id === id && a.status !== 'declined')).length : 2;
+                } else openSlots += Math.max(0, position.slots - assignments.filter((assignment) => assignment.position_id === position.id && assignment.status !== 'declined').length);
+            }
             pending += assignments.filter((assignment) => assignment.status === 'pending').length;
             conflicts += assignments.filter((assignment) => hasConflict(service, assignment)).length;
         }
@@ -60,12 +68,14 @@
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => assignment.position_id === position.id);
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
+                const pair = pairState(service, position.id);
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
+                    pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : pair?.incomplete ? h('p', { class: 'message error', text: t('pairIncomplete') }) : pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
+                    !pair?.blocked && !pair?.conflict && filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
             }))));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },

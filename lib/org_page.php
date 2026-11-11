@@ -309,6 +309,15 @@ if ($pageForbidden) http_response_code(403);
             || (byPriority ? b.priority - a.priority : 0)
             || a.name.localeCompare(b.name, lang) || a.id - b.id);
     }
+    function pairState(service, positionId) {
+        const group = (data.position_pair_groups || []).find((g) => g.pairs.some((pair) => pair.includes(positionId)));
+        if (!group) return null;
+        const assigned = new Set(service.assignments.filter((a) => a.status !== 'declined').map((a) => a.position_id));
+        const active = group.pairs.map((pair, index) => pair.some((id) => assigned.has(id)) ? index : -1).filter((index) => index >= 0);
+        const index = group.pairs.findIndex((pair) => pair.includes(positionId));
+        return { blocked: active.length > 0 && !active.includes(index), conflict: active.length > 1,
+            incomplete: active.length === 1 && active[0] === index && group.pairs[index].some((id) => !assigned.has(id)), group, active };
+    }
     let fieldId = 0;
     const field = (label, input) => {
         if (!input.id) input.id = `org-field-${++fieldId}`;
@@ -457,6 +466,10 @@ if ($pageForbidden) http_response_code(403);
         messages.th.noOrg = 'คุณยังไม่ได้อยู่ในองค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
     }
     Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
+    Object.assign(messages.en, { pairGroups: 'Alternative position pairs', pairHelp: 'Choose four different positions in this team, each needing one person. Only one pair can serve at a service. Auto-scheduling fills a complete pair; manual scheduling can temporarily leave a pair incomplete.', pairFirstA: 'First pair: position 1', pairFirstB: 'First pair: position 2', pairSecondA: 'Second pair: position 1', pairSecondB: 'Second pair: position 2', pairSave: 'Save pairs', pairRemove: 'Remove pairs', pairChoose: 'Choose a position', pairIncomplete: 'Paired position is not assigned', pairConflict: 'Both alternative pairs have assignments; remove one pair.', pairInactive: 'Other pair selected', pairMigration: 'Run migration 017_position_pair_groups to enable alternative position pairs.' });
+    Object.assign(messages.th, { pairGroups: 'คู่ตำแหน่งทางเลือก', pairHelp: 'เลือกสี่ตำแหน่งที่ต่างกันในทีมนี้ โดยแต่ละตำแหน่งต้องการหนึ่งคน แต่ละการนมัสการใช้ได้เพียงหนึ่งคู่ ระบบจัดเวรอัตโนมัติจะจัดให้ครบคู่ ส่วนการจัดด้วยตนเองอาจยังไม่ครบคู่ชั่วคราว', pairFirstA: 'คู่แรก: ตำแหน่ง 1', pairFirstB: 'คู่แรก: ตำแหน่ง 2', pairSecondA: 'คู่ที่สอง: ตำแหน่ง 1', pairSecondB: 'คู่ที่สอง: ตำแหน่ง 2', pairSave: 'บันทึกคู่', pairRemove: 'ลบคู่', pairChoose: 'เลือกตำแหน่ง', pairIncomplete: 'ยังไม่ได้มอบหมายตำแหน่งคู่', pairConflict: 'มีการมอบหมายทั้งสองคู่ กรุณาลบหนึ่งคู่', pairInactive: 'เลือกอีกคู่แล้ว', pairMigration: 'รัน migration 017_position_pair_groups เพื่อเปิดใช้คู่ตำแหน่งทางเลือก' });
+    Object.assign(messages.en, { pairUnavailable: 'No complete eligible pair is available' });
+    Object.assign(messages.th, { pairUnavailable: 'ไม่มีคู่ที่มีคุณสมบัติครบและพร้อมรับใช้' });
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });

@@ -107,6 +107,48 @@ function positionLeaderBookingReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'allow_team_lead'")->fetchColumn() === 1;
 }
 
+function positionPairGroupsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'position_pair_groups'")->fetchColumn() === 1;
+}
+
+function positionPairGroups(PDO $db, int $orgId): array
+{
+    if (!positionPairGroupsReady($db)) return [];
+    $statement = $db->prepare('SELECT g.* FROM position_pair_groups g JOIN teams t ON t.id = g.team_id WHERE t.org_id = ?');
+    $statement->execute([$orgId]);
+    $groups = [];
+    foreach ($statement->fetchAll() as $row) {
+        $groups[] = ['team_id' => (int) $row['team_id'], 'pairs' => [
+            [(int) $row['first_a'], (int) $row['first_b']],
+            [(int) $row['second_a'], (int) $row['second_b']],
+        ]];
+    }
+    return $groups;
+}
+
+function pairGroupState(array $group, array $assignedPositions): array
+{
+    $active = [];
+    foreach ($group['pairs'] as $index => $pair) {
+        if (array_intersect($pair, $assignedPositions)) $active[] = $index;
+    }
+    return $active;
+}
+
+function pairPositionConflict(array $groups, int $positionId, array $assignedPositions): bool
+{
+    foreach ($groups as $group) {
+        foreach ($group['pairs'] as $index => $pair) {
+            if (!in_array($positionId, $pair, true)) continue;
+            $active = pairGroupState($group, $assignedPositions);
+            return in_array($positionId, $assignedPositions, true) || ($active && $active !== [$index]);
+        }
+    }
+    return false;
+}
+
 function serviceAvailabilityReady(PDO $db): bool
 {
     static $ready;
