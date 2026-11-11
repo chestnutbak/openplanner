@@ -88,6 +88,7 @@ session_write_close();
     (() => {
         const app = document.getElementById('appFrame');
         const panel = document.getElementById('listeningPanel');
+        let preparedService = false;
         const initial = JSON.parse(document.getElementById('initialRecording').textContent);
         const thai = document.documentElement.lang === 'th';
         const pages = new Set(['', 'index', 'index.php', 'songs', 'songs.php', 'song', 'song.php', 'plan', 'plan.php', 'team', 'team.php', 'schedule.php', 'organization_services.php', 'planner.php', 'people.php', 'teams.php', 'access.php', 'login', 'login.php', 'admin', 'admin.php', 'profile.php', 'policies.php']);
@@ -169,7 +170,10 @@ session_write_close();
         window.addEventListener('popstate', () => { setTimeout(syncRoute, 0); });
         app.addEventListener('load', () => {
             if (!syncRoute()) return;
-            WLServiceOffline.prepare(Number(new URL(location.href).searchParams.get('service')), app.contentWindow.WL?.ui || (thai ? 'th' : 'en'), app.contentWindow.WL?.content || [initial.media.lang], panel);
+            if (!preparedService) {
+                preparedService = true;
+                WLServiceOffline.prepare(Number(new URL(location.href).searchParams.get('service')), app.contentWindow.WL?.ui || (thai ? 'th' : 'en'), app.contentWindow.WL?.content || [initial.media.lang], panel);
+            }
             app.contentWindow.addEventListener('pageshow', syncRoute);
             app.contentWindow.addEventListener('wl-auth', async () => {
                 try {
