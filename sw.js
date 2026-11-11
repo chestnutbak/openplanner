@@ -1,4 +1,4 @@
-const CACHE = 'wl-shell-v19';
+const CACHE = 'wl-shell-v20';
 const SONGS = 'wl-songs-v9';
 const PRIVATE = 'wl-offline-home-v1';
 const SERVICES = 'wl-services-v1';
