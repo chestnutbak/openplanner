@@ -437,6 +437,22 @@ try {
             $db->commit();
             respond(['id' => $teamId], 201);
 
+        case 'team_leader_name':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!teamLeadersReady($db)) fail('migration_required', 'Run migration 003_team_leaders first.', 409);
+            $name = $input['name'] ?? null;
+            if (!is_string($name) || !mb_check_encoding($name, 'UTF-8') || trim($name) === '' || mb_strlen(trim($name)) > 100 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
+                fail('invalid', 'Enter a leader position name of 1-100 characters.');
+            }
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            $team = orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            if (empty($team['leader_position_id'])) fail('invalid', 'This team has no designated leader position.');
+            $update = $db->prepare('UPDATE positions SET name = ? WHERE id = ? AND team_id = ?');
+            $update->execute([trim($name), (int) $team['leader_position_id'], (int) $team['id']]);
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'team_leader_enabled':
             requireOrg($db, $user, $orgId, 'admin');
             if (!optionalTeamLeadersReady($db)) fail('migration_required', 'Run migration 018_optional_team_leaders first.', 409);

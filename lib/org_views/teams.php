@@ -7,6 +7,8 @@
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
             const group = (data.position_pair_groups || []).find((g) => g.team_id === team.id);
             const pairValues = group ? group.pairs.flat() : [];
+            const leader = data.positions.find((p) => p.id === team.leader_position_id);
+            const leaderName = leader ? h('input', { value: leader.name, maxlength: 100, required: true }) : null;
             const pairSelects = ['pairFirstA', 'pairFirstB', 'pairSecondA', 'pairSecondB'].map((key, index) =>
                 field(t(key), h('select', { required: true }, h('option', { value: '', text: t('pairChoose') }),
                     teamPositions(team).map((p) => h('option', { value: p.id, text: p.name, selected: p.id === pairValues[index] })))));
@@ -31,6 +33,12 @@
                         finally { toggle.disabled = false; }
                     }) }), t('teamLeaderEnabled')),
                     h('p', { class: 'muted', text: t('teamLeaderEnabledHelp') })) : null,
+                leader ? h('form', { class: 'stack', 'data-form-key': `leader-name-${team.id}`, onsubmit: act(async (event) => {
+                    event.preventDefault();
+                    await post('team_leader_name', { id: team.id, name: leaderName.value }, event.currentTarget);
+                    await render();
+                }) }, field(t('leaderName'), leaderName), h('p', { class: 'muted', text: t('leaderNameHelp') }),
+                    h('button', { class: 'button', text: t('save') })) : null,
                 !data.position_leader_booking_ready && data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
                     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.allow_leader_double_booking, onchange: inlineAction(async (event) => {
                         const toggle = event.currentTarget;
@@ -47,7 +55,8 @@
                         h('colgroup', {}, h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'peopleNeeded', 'settings'].map((key) => h('th', { scope: 'col', text: t(key) })))),
                         h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row' },
-                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                    h('div', { text: p.name }),
+                    p.id === team.leader_position_id ? h('div', { class: 'muted', text: t('teamLeader') }) : null,
                     disabledTeamLeader(p) ? h('div', { class: 'muted', text: t('teamLeaderDisabled') }) : null),
                     h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: inlineAction(async (e) => {
                         const input = e.target; input.disabled = true;
