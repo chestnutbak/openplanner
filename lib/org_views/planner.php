@@ -142,7 +142,7 @@
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null,
-                    plannerDraft && service.service_date >= database_now.slice(0, 10) && canPlanTeam(position.team_id) ? h('button', { class: 'button small', type: 'button', text: t('draftRemove'), onclick: act(async (event) => {
+                    plannerDraft && service.service_date >= database_now.slice(0, 10) && canPlanTeam(position.team_id) ? h('button', { class: 'button small', type: 'button', text: t('remove'), 'aria-label': `${t('draftRemove')}: ${assignment.person}`, onclick: act(async (event) => {
                         const button = event.currentTarget;
                         button.disabled = true;
                         try {

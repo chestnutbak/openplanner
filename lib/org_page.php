@@ -222,6 +222,8 @@ if ($pageForbidden) http_response_code(403);
     messages.th.autoHelp = 'จัดตำแหน่งในทีมที่เปิดการจัดตารางอัตโนมัติตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
     Object.assign(messages.en, { teamAutoSchedule: 'Include this team in auto-scheduling', teamAutoScheduleHelp: 'Turning this off excludes the team from auto-scheduling. Manual scheduling and existing assignments are unchanged.', teamAutoScheduleMigration: 'Run migration 019_team_auto_schedule to configure auto-scheduling for teams.' });
     Object.assign(messages.th, { teamAutoSchedule: 'รวมทีมนี้ในการจัดตารางอัตโนมัติ', teamAutoScheduleHelp: 'เมื่อปิด ระบบจะไม่จัดตารางทีมนี้โดยอัตโนมัติ การจัดด้วยตนเองและเวรที่มีอยู่ยังคงเดิม', teamAutoScheduleMigration: 'รัน migration 019_team_auto_schedule เพื่อตั้งค่าการจัดตารางอัตโนมัติสำหรับทีม' });
+    Object.assign(messages.en, { peopleAutoSaveHelp: 'Changes to existing people and their serving limits save automatically when you leave a field or change a position or skill.', personInvalid: 'Enter a name and a valid email address before saving.', limitsInvalid: 'Enter whole-number limits from 0 to 100, or leave them blank.', retrySave: 'Retry save' });
+    Object.assign(messages.th, { peopleAutoSaveHelp: 'การแก้ไขบุคคลและจำนวนครั้งรับใช้จะบันทึกอัตโนมัติเมื่อออกจากช่องหรือเปลี่ยนตำแหน่งหรือทักษะ', personInvalid: 'กรุณาระบุชื่อและอีเมลที่ถูกต้องก่อนบันทึก', limitsInvalid: 'กรุณาระบุจำนวนเต็มตั้งแต่ 0 ถึง 100 หรือเว้นว่างไว้', retrySave: 'ลองบันทึกอีกครั้ง' });
     Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
     Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
     Object.assign(messages.en, { accountLinked: 'Account linked', inviteInvalid: 'This invitation is invalid, expired or already used. Ask an organization admin for a new link.', invitePerson: 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', inviteLinked: 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', inviteRoster: 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.' });
@@ -368,10 +370,10 @@ if ($pageForbidden) http_response_code(403);
     const trackedControls = new WeakMap();
     const formControls = (form) => trackedControls.get(form) || [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
-    const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
-    const hasDirty = () => !!plannerDraft || [...root.querySelectorAll('form')].some(isDirty);
+    const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && (form.dataset.saveFailed === 'true' || form.dataset.baseline !== formSnapshot(form));
+    const hasDirty = () => !!plannerDraft || peopleSaves.size > 0 || [...root.querySelectorAll('form')].some(isDirty);
     const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
-    const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
+    const canLeaveOtherForm = (current) => (!peopleSaves.size && ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form))) || confirm(t('discardChanges'));
     function updateTeamDrafts() {
         const notice = root.querySelector('[data-team-drafts]');
         if (!notice) return;
@@ -548,6 +550,51 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.en, { songAccess: 'Allow this team to view songs and service song plans', songAccessMigration: 'Run migration 007_team_song_access in Admin → System to configure song-enabled teams.', noServiceSongs: 'No songs scheduled.', songKey: 'Key' });
     Object.assign(messages.th, { songAccess: 'อนุญาตทีมนี้ดูเพลงและแผนเพลงการนมัสการ', songAccessMigration: 'รัน migration 007_team_song_access ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมที่เข้าถึงเพลงได้', noServiceSongs: 'ยังไม่มีเพลงในแผน', songKey: 'คีย์' });
     let renderVersion = 0;
+    const peopleSaves = new Set();
+    let peopleSaveVersion = 0;
+    function autoSavePersonForm(form, errorBox, action, values, valid, invalidMessage, onSaved = () => {}) {
+        let saving = false, queued = false;
+        const retry = h('button', { type: 'button', class: 'button small', text: t('retrySave'), hidden: true, onclick: () => requestSave() });
+        form.append(retry);
+        form.dataset.autoSave = 'true';
+        async function save() {
+            saving = true;
+            try {
+                do {
+                    queued = false;
+                    if (!isDirty(form)) break;
+                    const state = form.querySelector(':scope > .save-state');
+                    if (!valid() || !form.checkValidity()) {
+                        errorBox.textContent = t(invalidMessage); retry.hidden = false;
+                        if (state) state.textContent = t('unsaved');
+                        break;
+                    }
+                    const body = values(), snapshot = formSnapshot(form);
+                    if (state) state.textContent = t('saving');
+                    errorBox.textContent = ''; retry.hidden = true;
+                    await post(action, body);
+                    delete form.dataset.saveFailed;
+                    form.dataset.baseline = snapshot;
+                    onSaved(body);
+                    if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+                } while (queued);
+            } finally { saving = false; }
+        }
+        function requestSave() {
+            if (saving) { queued = true; return; }
+            peopleSaveVersion++;
+            const promise = save().catch((error) => {
+                form.dataset.saveFailed = 'true';
+                errorBox.textContent = error.message; retry.hidden = false;
+                const state = form.querySelector(':scope > .save-state');
+                if (state) state.textContent = t('unsaved');
+            });
+            peopleSaves.add(promise);
+            promise.finally(() => peopleSaves.delete(promise));
+        }
+        form.addEventListener('change', (event) => { if (event.isTrusted) queueMicrotask(requestSave); });
+        form.addEventListener('submit', (event) => { event.preventDefault(); requestSave(); });
+    }
     function createOrgForm() {
         const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
         const submit = h('button', { type: 'submit', class: 'button button-primary', text: t('create') });
@@ -578,13 +625,11 @@ if ($pageForbidden) http_response_code(403);
     }
     async function render() {
         const version = ++renderVersion;
+        if (peopleSaves.size) await Promise.all([...peopleSaves]);
+        if (version !== renderVersion) return;
+        const saveVersion = peopleSaveVersion;
         const view = `${orgId}:${tab}:${editId}`;
         const preserve = displayedView === view;
-        const disclosures = preserve ? new Map([...root.querySelectorAll('details')].map((node) => [disclosureKey(node), node.open])) : new Map();
-        const drafts = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].filter(isDirty).map((form) => [form.dataset.formKey, { baseline: form.dataset.baseline, values: JSON.parse(formSnapshot(form)) }])) : new Map();
-        const saveStates = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].map((form) => [form.dataset.formKey, form.querySelector(':scope > .save-state')?.textContent])) : new Map();
-        const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
-        const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
         if (!auth.user) { renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
         document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
@@ -614,6 +659,12 @@ if ($pageForbidden) http_response_code(403);
             orgs.map((o) => h('option', { value: o.id, text: o.name, selected: o.id === orgId })));
         const body = await <?= $orgPages[$orgPage]['view'] ?>();
         if (version !== renderVersion) return;
+        if (saveVersion !== peopleSaveVersion || peopleSaves.size) return render();
+        const disclosures = preserve ? new Map([...root.querySelectorAll('details')].map((node) => [disclosureKey(node), node.open])) : new Map();
+        const drafts = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].filter(isDirty).map((form) => [form.dataset.formKey, { baseline: form.dataset.baseline, values: JSON.parse(formSnapshot(form)), error: form.querySelector(':scope > .message.error')?.textContent, saveFailed: form.dataset.saveFailed }])) : new Map();
+        const saveStates = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].map((form) => [form.dataset.formKey, form.querySelector(':scope > .save-state')?.textContent])) : new Map();
+        const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+        const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
         root.classList.toggle('master-planner', tab === 'planner');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
         root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: t(tab === 'planner' ? 'masterPlanner' : tab) })),
@@ -634,8 +685,14 @@ if ($pageForbidden) http_response_code(403);
                 });
                 form.dataset.baseline = draft.baseline;
                 form.dataset.edited = 'true';
+                if (draft.saveFailed) form.dataset.saveFailed = draft.saveFailed;
                 for (const input of formControls(form).filter((input) => input.type === 'checkbox')) input.dispatchEvent(new Event('change'));
                 form.dispatchEvent(new Event('input'));
+                if (form.dataset.autoSave === 'true') {
+                    const retry = form.querySelector(':scope > button[type="button"]');
+                    if (retry) retry.hidden = false;
+                    if (draft.error) form.querySelector(':scope > .message.error').textContent = draft.error;
+                }
             } else if (saveStates.get(form.dataset.formKey)) form.querySelector(':scope > .save-state').textContent = saveStates.get(form.dataset.formKey);
         }
         updateTeamDrafts();
