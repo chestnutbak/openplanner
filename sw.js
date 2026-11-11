@@ -276,18 +276,9 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.endsWith('/services.php') || url.pathname.endsWith('/org.php')
         || url.pathname.endsWith('/api.php') || /\/(?:plan(?:\.php)?|song(?:\.php)?|listen\.php)$/.test(url.pathname)) {
         event.respondWith((async () => {
+            let response;
             try {
-                const response = await network(request);
-                if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
-                if (response.status === 404) await privateTask(async () => {
-                    if (await (await caches.open(SERVICES)).match(serviceKey(request))) await caches.delete(SERVICES);
-                    await (await caches.open(SONGS)).delete(request);
-                });
-                if (response.ok && !response.redirected && url.searchParams.has('play')
-                    && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
-                    await (await caches.open(SONGS)).put(request, response.clone());
-                }
-                return response;
+                response = await network(request);
             } catch (error) {
                 await privateQueue;
                 const cache = await caches.open(SERVICES);
@@ -298,6 +289,17 @@ self.addEventListener('fetch', (event) => {
                 if (request.mode === 'navigate') return offlinePage();
                 return Response.json({ error: 'This service or chart has not been saved for offline use.', code: 'offline_unavailable' }, { status: 503 });
             }
+            if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
+            if (response.status === 404) await privateTask(async () => {
+                if (await (await caches.open(SERVICES)).match(serviceKey(request))) await caches.delete(SERVICES);
+                await (await caches.open(SONGS)).delete(request);
+            });
+            if (response.ok && !response.redirected && url.searchParams.has('play')
+                && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
+                try { await (await caches.open(SONGS)).put(request, response.clone()); }
+                catch (error) { console.error('Play chart cache update failed', error); }
+            }
+            return response;
         })());
         return;
     }
