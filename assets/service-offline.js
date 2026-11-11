@@ -12,8 +12,14 @@
             }
             const th = ui === 'th';
             const key = `${service}:${ui}:${langs.join(',')}`;
+            const paint = (message, compact) => {
+                status.textContent = container.dataset.compactPlayer === 'true' ? compact : message;
+                status.title = message;
+                status.setAttribute('aria-label', message);
+            };
             status.setAttribute('role', 'status');
-            status.textContent = th ? 'กำลังบันทึกการนมัสการสำหรับออฟไลน์…' : 'Saving this service for offline use…';
+            paint(th ? 'กำลังบันทึกการนมัสการสำหรับออฟไลน์…' : 'Saving this service for offline use…',
+                th ? 'กำลังบันทึกออฟไลน์…' : 'Saving offline…');
             try {
                 if (!pending.has(key)) {
                     const task = (async () => {
@@ -51,12 +57,15 @@
                     task.then(() => pending.delete(key), () => pending.delete(key));
                 }
                 await pending.get(key);
-                status.textContent = !navigator.onLine
+                paint(!navigator.onLine
                     ? (th ? 'ออฟไลน์ — ใช้ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — using the saved service, read-only.')
-                    : (th ? 'พร้อมใช้ออฟไลน์ — ข้อมูลการนมัสการและคอร์ดทั้งหมด (ไม่รวมสตรีมสื่อ)' : 'Offline ready — service details and all charts saved (media streams require internet).');
+                    : (th ? 'พร้อมใช้ออฟไลน์ — ข้อมูลการนมัสการและคอร์ดทั้งหมด (ไม่รวมสตรีมสื่อ)' : 'Offline ready — service details and all charts saved (media streams require internet).'),
+                !navigator.onLine ? (th ? 'ออฟไลน์ · ดูได้อย่างเดียว' : 'Offline · read-only')
+                    : (th ? 'พร้อมใช้ออฟไลน์ · สื่อใช้อินเทอร์เน็ต' : 'Offline ready · media needs internet'));
             } catch (error) {
                 console.error('Service offline preparation failed:', error);
-                status.textContent = th ? 'บันทึกออฟไลน์ไม่ครบ กรุณาเชื่อมต่อแล้วเปิดการนมัสการอีกครั้ง' : 'Offline save incomplete. Stay connected and reopen the service to retry.';
+                paint(th ? 'บันทึกออฟไลน์ไม่ครบ กรุณาเชื่อมต่อแล้วเปิดการนมัสการอีกครั้ง' : 'Offline save incomplete. Stay connected and reopen the service to retry.',
+                    th ? 'บันทึกออฟไลน์ไม่ครบ · เปิดอีกครั้ง' : 'Offline save incomplete · reopen to retry');
                 status.setAttribute('role', 'alert');
             }
         },

@@ -50,38 +50,35 @@ session_write_close();
         * { box-sizing: border-box; }
         body { margin: 0; height: 100dvh; color: var(--ink); background: var(--white); font: 14px system-ui, sans-serif; }
         #appFrame { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; }
-        #listeningPanel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 100; width: min(360px, calc(100% - 24px)); max-height: 65dvh; padding: 8px; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgb(0 0 0 / 28%); background: var(--white); overflow-y: auto; }
-        .player-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-        #recordingTitle { flex: 1; min-width: 0; margin: 0; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-        #providerIcon svg { display: block; width: 24px; height: 24px; }
+        #listeningPanel { position: fixed; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 100; width: min(226px, calc(100% - 16px)); max-height: calc(100dvh - 16px); padding: 4px; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 24%); background: var(--white); overflow-y: auto; }
+        #listeningPanel[data-provider="spotify"] { width: min(330px, calc(100% - 16px)); }
+        .player-head { display: flex; align-items: center; gap: 4px; }
+        #recordingTitle { flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        #openProvider { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 6px; text-decoration: none; }
+        #openProvider svg { display: block; width: 20px; height: 20px; }
         button, a { color: inherit; }
-        button { flex: none; min-width: 44px; min-height: 44px; background: var(--white); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit; }
+        button { flex: none; min-width: 44px; min-height: 44px; padding: 0; background: transparent; border: 0; border-radius: 6px; cursor: pointer; font: 24px system-ui; }
         button:focus-visible, a:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         #providerFrame { display: block; width: 100%; border: 0; border-radius: 6px; height: 200px; }
-        #providerFrame.spotify { height: 152px; }
-        .player-links { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
-        .player-links a { display: inline-flex; min-height: 32px; align-items: center; }
+        #providerFrame.spotify { height: 80px; }
+        #listeningPanel .service-cache-status { margin: 4px 2px 0 !important; font-size: 11px !important; }
         #playerError { color: #b51c34; }
         [hidden] { display: none !important; }
         @media (max-width: 1250px) {
-            #listeningPanel { bottom: calc(86px + env(safe-area-inset-bottom)); }
+            #listeningPanel { bottom: calc(80px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 88px - env(safe-area-inset-bottom)); }
         }
     </style>
 </head>
 <body>
     <iframe id="appFrame" title="<?= $thai ? 'OpenPlanner — หน้าปัจจุบัน' : 'OpenPlanner — current page' ?>" allow="fullscreen"></iframe>
-    <aside id="listeningPanel" aria-label="<?= $thai ? 'เครื่องเล่นเพลง' : 'Listening player' ?>">
+    <aside id="listeningPanel" data-compact-player="true" aria-label="<?= $thai ? 'เครื่องเล่นเพลง' : 'Listening player' ?>">
         <div class="player-head">
-            <span id="providerIcon"></span>
+            <a id="openProvider" target="_blank" rel="noopener noreferrer"></a>
             <h1 id="recordingTitle"></h1>
-            <button type="button" id="stopListening" aria-label="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>"><?= $thai ? 'ปิด' : 'Close' ?></button>
+            <button type="button" id="stopListening" title="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>" aria-label="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>"><span aria-hidden="true">&times;</span></button>
         </div>
         <div id="providerSlot"></div>
         <p id="playerError" role="alert" hidden></p>
-        <div class="player-links">
-            <a id="openProvider" target="_blank" rel="noopener noreferrer"></a>
-            <span><?= $thai ? 'อาจเล่นได้เฉพาะตัวอย่าง' : 'Previews may apply' ?></span>
-        </div>
     </aside>
     <script type="application/json" id="initialRecording"><?= json_encode($initial, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <script>
@@ -110,14 +107,21 @@ session_write_close();
             const src = WLMedia.source(media);
             const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
             const title = song.display_title || song.titles?.[media.lang] || song.title;
-            panel.hidden = false;
-            document.body.classList.remove('player-closed');
-            document.getElementById('recordingTitle').textContent = `${provider} · ${title}`;
-            document.getElementById('providerIcon').replaceChildren(WLMedia.icon(media.kind));
-            const external = document.getElementById('openProvider');
-            external.href = media.url;
-            external.textContent = thai ? `เปิดใน ${provider}` : `Open in ${provider}`;
             if (!src) throw new Error('This recording cannot be embedded.');
+            panel.hidden = false;
+            panel.dataset.provider = media.kind;
+            document.body.classList.remove('player-closed');
+            const heading = document.getElementById('recordingTitle');
+            heading.textContent = title;
+            heading.title = `${provider} · ${title}`;
+            const external = document.getElementById('openProvider');
+            const externalProvider = media.kind === 'youtube' ? 'YouTube Music' : provider;
+            external.href = media.kind === 'youtube'
+                ? `https://music.youtube.com/watch?v=${new URL(src).pathname.split('/').pop()}`
+                : media.url;
+            external.title = thai ? `เปิดใน ${externalProvider} (แอปหรือเว็บไซต์ภายนอก)` : `Open in ${externalProvider} (external app or website)`;
+            external.setAttribute('aria-label', external.title);
+            external.replaceChildren(WLMedia.icon(media.kind));
             const slot = document.getElementById('providerSlot');
             if (slot.firstElementChild?.getAttribute('src') !== src) {
                 const frame = document.createElement('iframe');
@@ -137,7 +141,7 @@ session_write_close();
             if (app.contentWindow.WL) WLServiceOffline.prepare(service, app.contentWindow.WL.ui, app.contentWindow.WL.content, panel);
         }
         window.WLListening = Object.freeze({ open });
-        document.getElementById('stopListening').addEventListener('click', () => {
+        function stopListening() {
             document.getElementById('providerSlot').replaceChildren();
             panel.hidden = true;
             document.body.classList.add('player-closed');
@@ -145,6 +149,10 @@ session_write_close();
             route.searchParams.set('stopped', '1');
             history.replaceState(null, '', route);
             app.focus();
+        }
+        document.getElementById('stopListening').addEventListener('click', stopListening);
+        document.getElementById('openProvider').addEventListener('click', (event) => {
+            if (!event.defaultPrevented) stopListening();
         });
         window.addEventListener('wl-before-update', (event) => {
             if (document.getElementById('providerFrame')
