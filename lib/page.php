@@ -35,7 +35,7 @@ header('X-Robots-Tag: noindex, nofollow');
 <head>
 <?php if ($embed): ?>
     <base target="_top">
-    <style>.topbar, .footer-bar, .fab, .song-toolbar, .source-meta, .song-info { display: none !important; } .song-artist { display: block !important; } .song-layout { grid-template-columns: minmax(0, 1fr) !important; } .page { padding-top: 8px; }</style>
+    <style>.topbar, .fab, .song-toolbar, .source-meta, .song-info { display: none !important; } .song-artist { display: block !important; } .song-layout { grid-template-columns: minmax(0, 1fr) !important; } .page { padding-top: 8px; }</style>
 <?php endif; ?>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -162,7 +162,7 @@ header('X-Robots-Tag: noindex, nofollow');
         .button.song-play-toggle { border-color: var(--navy); background: var(--navy); color: white; }
         .button.song-play-toggle:hover { color: white; background: var(--navy); }
         .single-play-bar { display: none; }
-        body.single-song-playing .topbar, body.single-song-playing .footer-bar,
+        body.single-song-playing .topbar,
         body.single-song-playing .song-toolbar, body.single-song-playing .source-meta,
         body.single-song-playing .song-info, body.single-song-playing .fab,
         body.single-song-playing .song-tools { display: none !important; }
@@ -384,7 +384,7 @@ header('X-Robots-Tag: noindex, nofollow');
 <?php endif; ?>
         <p class="status" id="status" role="status" aria-live="polite"></p>
     </main>
-    <?php renderFooter(); ?>
+    <?php renderSharedScripts(); ?>
 <?php if ($page === 'song'): ?>
     <dialog id="songDialog" aria-labelledby="dialogTitle">
         <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="button icon-button" id="closeDialog" data-i18n-attr="aria-label:close">×</button></div>

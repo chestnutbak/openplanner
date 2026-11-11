@@ -78,7 +78,7 @@ if ($invalidInvite) http_response_code(404);
         <p class="muted"><span data-i18n="have">Already have an account?</span> <a href="login" data-i18n="signIn">Sign in</a></p>
         <?php endif; ?>
     </main>
-    <?php renderFooter(); ?>
+    <?php renderSharedScripts(); ?>
 <script src="assets/langs.js"></script>
 <?php if (!$invalidInvite): ?>
 <script src="assets/captcha.js"></script>

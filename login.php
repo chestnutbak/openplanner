@@ -68,7 +68,7 @@
 <body>
     <?php renderHeader('account', ['content' => true]); ?>
     <main id="root"></main>
-    <?php renderFooter(); ?>
+    <?php renderSharedScripts(); ?>
     <script src="assets/langs.js"></script>
     <script src="assets/captcha.js"></script>
     <script src="assets/qrcode.js"></script>

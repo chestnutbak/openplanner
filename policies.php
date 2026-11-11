@@ -131,7 +131,7 @@ $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
     </div>
     <?php endforeach; ?>
 </main>
-<?php renderFooter(); ?>
+<?php renderSharedScripts(); ?>
 <script src="assets/langs.js"></script>
 <script>
     function renderPolicyLanguage() {

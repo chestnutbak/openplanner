@@ -178,9 +178,9 @@ if ($pageForbidden) http_response_code(403);
     <?php renderHeader($orgPage); ?>
     <?php if ($pageForbidden): ?>
     <main><h1>Access unavailable / ไม่มีสิทธิ์เข้าถึง</h1><p>This page requires organization access. / หน้านี้ต้องมีสิทธิ์ในองค์กร</p><a class="button" href="organization_services.php">Services / การนมัสการ</a></main>
-    <?php renderFooter(false); return; endif; ?>
+    <?php renderSharedScripts(); return; endif; ?>
     <main id="root"></main>
-<?php renderFooter(false); ?>
+<?php renderSharedScripts(); ?>
 <script type="application/json" id="orgPageConfig"><?= json_encode(['page' => $orgPage, 'file' => $orgPages[$orgPage]['file'], 'level' => $orgPages[$orgPage]['level'], 'publicRegistration' => publicRegistrationEnabled()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
 <script src="assets/langs.js"></script>
 <script src="assets/datepick.js"></script>

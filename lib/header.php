@@ -5,7 +5,7 @@ require_once __DIR__ . '/branding.php';
 require_once __DIR__ . '/languages.php';
 require_once __DIR__ . '/orgs.php';
 
-// Shared site header and footer. Labels, sign-in state and which links appear are handled by assets/header.js.
+// Shared site header. Labels, sign-in state and which links appear are handled by assets/header.js.
 // $active identifies the current page; organization links use the selected membership.
 // Account preferences live in a disclosure; song-language mounts stay available on every page.
 
@@ -97,21 +97,8 @@ function renderHeader(string $active = '', array $options = []): void
     <?php
 }
 
-function renderFooter(bool $bar = true): void
+function renderSharedScripts(): void
 {
-    if ($bar) {
-        ?>
-        <footer class="footer-bar"><div class="footer-inner">
-            <span><?= htmlspecialchars(siteBranding()['name'], ENT_QUOTES, 'UTF-8') ?></span>
-            <nav class="policy-links" aria-label="Help and policies">
-                <a href="policies.php?page=privacy" data-wl-nav="privacy">Privacy</a>
-                <a href="policies.php?page=terms" data-wl-nav="terms">Terms</a>
-                <a href="policies.php?page=storage" data-wl-nav="storage">Cookies &amp; storage</a>
-                <a href="policies.php?page=copyright" data-wl-nav="copyright">Copyright</a>
-            </nav>
-        </div></footer>
-        <?php
-    }
     echo '<script src="assets/header.js" defer></script>' . "\n";
     echo '<script src="assets/pwa.js" defer></script>' . "\n";
 }

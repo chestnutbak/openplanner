@@ -112,7 +112,7 @@
         .workspace-empty { padding: 60px 20px; text-align: center; }
         .song-nav { margin-bottom: 8px; gap: 10px; }
         .nav-title { min-width: 0; overflow: hidden; color: var(--ink); font-family: var(--heading-font); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-        body.playing > header, body.playing > footer, body.playing .site-header, body.playing .site-footer { display: none !important; }
+        body.playing > header, body.playing .site-header { display: none !important; }
         body.playing { height: 100dvh; overflow: hidden; }
         .play { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #fff; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
         .play-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: #fff; background: var(--navy); }
@@ -152,7 +152,7 @@
 <body>
     <?php renderHeader('services', ['content' => true]); ?>
     <main id="root"></main>
-    <?php renderFooter(); ?>
+    <?php renderSharedScripts(); ?>
 <script src="assets/langs.js"></script>
 <script src="assets/datepick.js"></script>
 <script src="assets/media-player.js"></script>

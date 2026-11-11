@@ -78,12 +78,6 @@ The moon/sun button toggles an optional dark theme across the site, including in
 
 On iOS/iPadOS, installed apps request an opaque black status bar rather than a translucent overlay. Standalone windows also paint the root canvas in the primary brand color so the native status-area backdrop does not blend against a white canvas; page content keeps its normal light/dark background. The operating system controls the final status-area treatment. Fully close and reopen the installed app online after updating; iOS may retain launch-time appearance until the app restarts.
 
-## Public support and bug reports
-
-The shared footer's **Help / Report a problem** link opens `support.php`, available without an account. Visitors choose a bug report or support request, provide a subject/message and optionally a reply email and affected page. Only the local page path and a public song ID are retained; other query parameters/fragments are discarded. Reports are private, visible only in **Admin → Support inbox**, where admins can close, reopen and permanently delete them. Replies are manual; the site does not send support emails or promise response times. There are no attachments or public ticket lookup.
-
-Apply migration `032_support_reports.sql` before submissions are enabled. The API requires a session CSRF token, bounded input, the shared spam filter, and a minimum fill time/optional configured CAPTCHA for visitors. An atomic database bucket limits each network address to three submissions per hour, including signed-in users; a SHA-256 address hash, not the raw address, is kept in the rate-limit table. Buckets older than one day are pruned on new submissions. Reports/email remain until an admin deletes them. Hosting logs may separately contain addresses. Do not send passwords, private plans or sensitive personal information.
-
 Requirements
 ------------
 
@@ -164,7 +158,7 @@ Modal song editor, suggestion and import popups dim and blur the page behind the
 
 ### Public policy drafts
 
-The shared footer links to `policies.php?page=privacy`, `terms`, `storage` and `copyright`. All four have server-rendered Thai/English versions, work without signing in or database access, and are explicitly marked as noindex drafts pending operator/legal review. They describe the application's actual storage, offline cache, optional providers and metadata/AI data flows, not a guarantee of legal compliance.
+`policies.php?page=privacy`, `terms`, `storage` and `copyright` have server-rendered Thai/English versions, work without signing in or database access, and are explicitly marked as noindex drafts pending operator/legal review. On phones and tablets they remain available from the account/language menu. They are not a guarantee of legal compliance.
 
 Policy content follows the global interface language (including the signed-in account preference), updates when the shared language picker changes, and has no separate language selector. Burmese uses the English policy fallback until translations are available.
 
@@ -238,7 +232,7 @@ The interface keeps frequent tasks visible and groups less frequent controls:
 - **Settings > Teams:** expand a team to see positions and people needed. Each position's **Position settings** contains a compact, wrapping row for priority and removal, with leader-booking options above it. Team deletion is under **More actions**.
 - **Settings > Access:** role badges summarize membership; **Edit access** opens a focused editor. People and Access share an invitation dialog with role explanations, selectable generated link and **Copy link** feedback. Role explanations are also under **About access levels**.
 - **Header and Account:** theme, interface language and account tools share one account menu on every screen size. Song-language controls stay on song/library/plan screens. Account groups preferences, notifications, app installation and security; password/2FA forms expand on demand.
-- **Phone/tablet navigation:** at widths up to 1250px, signed-in users get a fixed bottom bar with labelled inline icons for Home, Songs, My schedule, Services, Master planner and Settings, filtered by existing access permissions. Settings opens People, Teams and Access above the bar. The footer is hidden on phones/tablets; policy links remain available in the top account/language menu. Desktop navigation and footer remain unchanged. Safe-area spacing keeps content, the import button and plan Save/Play actions above the bar; individual/service Play and embedded charts hide it.
+- **Phone/tablet navigation:** at widths up to 1250px, signed-in users get a fixed bottom bar with labelled inline icons for Home, Songs, My schedule, Services, Master planner and Settings, filtered by existing access permissions. Settings opens People, Teams and Access above the bar. Policy links remain available in the top account/language menu. Safe-area spacing keeps content, the import button and plan Save/Play actions above the bar; individual/service Play and embedded charts hide it.
 - **Site administration:** user search and role/status filters narrow the list. Add users in a dialog and expand a user's actions only when needed. System tools are grouped by purpose.
 - **Home:** the upcoming service is the main focus; **Recently added** is expandable. Empty states distinguish joining/creating an organization from having no upcoming service. Viewers are directed to Services, not My schedule.
 - **Song plans:** Save/Play stay prominent and reachable on mobile; **Add songs** opens search in a dialog. Use set-list edit mode for reorder/removal; planned keys remain directly selectable. Save preserves the selected chart, edit mode, focus and scroll. Unsaved drafts survive language changes and Play.
