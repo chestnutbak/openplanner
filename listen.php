@@ -88,7 +88,7 @@ session_write_close();
         let preparedService = false;
         const initial = JSON.parse(document.getElementById('initialRecording').textContent);
         const thai = document.documentElement.lang === 'th';
-        const pages = new Set(['', 'index', 'index.php', 'songs', 'songs.php', 'song', 'song.php', 'plan', 'plan.php', 'team', 'team.php', 'schedule.php', 'organization_services.php', 'planner.php', 'people.php', 'teams.php', 'access.php', 'login', 'login.php', 'admin', 'admin.php', 'profile.php', 'policies.php']);
+        const pages = new Set(['', 'index', 'index.php', 'songs', 'songs.php', 'song', 'song.php', 'plan', 'plan.php', 'team', 'team.php', 'schedule.php', 'organization_services.php', 'planner.php', 'people.php', 'teams.php', 'access.php', 'login', 'login.php', 'admin', 'admin.php', 'profile.php']);
         const base = new URL('.', location.href);
         function safePage(value) {
             const url = new URL(value, base);

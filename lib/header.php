@@ -13,7 +13,7 @@ function renderHeader(string $active = '', array $options = []): void
 {
     $current = static fn (string $name): string => $active === $name ? ' aria-current="page"' : '';
     $note = true;
-    $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'policies.php', 'setup.php'], true);
+    $publicPage = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['login.php', 'signup.php', 'setup.php'], true);
     $headerUser = $publicPage ? null : currentUser();
     $showSongs = $headerUser !== null && canAccessSongs(db(), $headerUser);
     $showContent = in_array(basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')), ['songs.php', 'song.php', 'plan.php'], true);
@@ -85,12 +85,6 @@ function renderHeader(string $active = '', array $options = []): void
             <a class="nav-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Admin</a>
             <button type="button" class="theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button>
             <span id="uiLangPicker"></span>
-            <nav class="mobile-policy-links" aria-label="Help and policies">
-                <a href="policies.php?page=privacy" data-wl-nav="privacy">Privacy</a>
-                <a href="policies.php?page=terms" data-wl-nav="terms">Terms</a>
-                <a href="policies.php?page=storage" data-wl-nav="storage">Cookies &amp; storage</a>
-                <a href="policies.php?page=copyright" data-wl-nav="copyright">Copyright</a>
-            </nav>
         </div>
     </div></header>
     <span id="main-content" tabindex="-1"></span>

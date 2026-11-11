@@ -8,8 +8,6 @@
     let user = null;
     let offlineIdentity = false;
     let canAccessSongs = false;
-    Object.assign(labels.en, { support: 'Help / Report a problem', privacy: 'Privacy', terms: 'Terms', storage: 'Cookies & storage', copyright: 'Copyright' });
-    Object.assign(labels.th, { support: 'ช่วยเหลือ / แจ้งปัญหา', privacy: 'ความเป็นส่วนตัว', terms: 'ข้อกำหนด', storage: 'คุกกี้และที่เก็บข้อมูล', copyright: 'ลิขสิทธิ์' });
     Object.assign(labels.en, { home: 'Home', schedule: 'My schedule', services: 'Services', planner: 'Master planner', settings: 'Settings', people: 'People', teams: 'Teams', access: 'Access' });
     Object.assign(labels.th, { home: 'หน้าหลัก', schedule: 'ตารางของฉัน', services: 'การนมัสการ', planner: 'ตารางวางแผนรวม', settings: 'การตั้งค่า', people: 'บุคคล', teams: 'ทีม', access: 'สิทธิ์' });
     let organizations = JSON.parse(document.getElementById('orgNavigation')?.textContent || '[]');

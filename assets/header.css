@@ -42,7 +42,7 @@ body dialog .icon-button { min-width: 44px; }
 .brand-title { margin: 0; color: white; font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-size: 26px; font-weight: 600; line-height: 1.2; }
 .brand-note { margin: 2px 0 0; color: rgb(255 255 255 / 80%); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
 .top-nav { display: flex; align-items: center; gap: 8px 18px; }
-.nav-icon, .mobile-nav-home, .mobile-policy-links { display: none; }
+.nav-icon, .mobile-nav-home { display: none; }
 .org-menu { position: relative; }
 .org-menu > summary { display: flex; min-height: 44px; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
 .org-menu > summary::-webkit-details-marker { display: none; }
@@ -100,8 +100,6 @@ body dialog .icon-button { min-width: 44px; }
     .top-nav .mobile-nav-home { display: none; }
 }
 @media screen and (max-width: 1250px) {
-    .top-tools .mobile-policy-links { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 0 16px; }
-    .mobile-policy-links a { display: inline-flex; min-height: 44px; align-items: center; color: white; font-size: 12px; }
     body.has-bottom-nav { --bottom-nav-height: calc(72px + env(safe-area-inset-bottom)); }
     body.has-bottom-nav:not(.playing):not(.single-song-playing) { padding-bottom: var(--bottom-nav-height); }
     .topbar-inner { padding-bottom: 8px; }

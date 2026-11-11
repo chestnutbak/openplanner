@@ -53,7 +53,7 @@ existing two-language limit. Match the original chart's sections and line
 structure for reliable alignment. Interface languages are unchanged; variants
 are persistent and cannot be deleted from the admin interface.
 
-The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, invitation signup (`signup.php`), the policy pages and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.
+The whole application is members-only: every page and API requires a signed-in account, except the sign-in page, invitation signup (`signup.php`) and static assets. Anonymous visitors are redirected to the sign-in page, JSON APIs answer 401, and `robots.php` disallows all crawling. After signing in, users return to their requested internal page when available, or otherwise go to the homepage; the account page remains accessible to signed-in users.
 
 Public account/church registration and self-service organization creation are **disabled by default**, including their API actions and promotional links. To enable them, explicitly add `'public_registration' => true` to `config.local.php`. Without it, new users need a valid, unused invitation; site admins can still create accounts and organizations in Admin. Invitation signup only creates an account, never an organization, even when public registration is enabled.
 Protected pages also check for session loss when opened, focused, restored or brought online, once a minute while visible, and after a same-origin API returns 401. Confirmed sign-outs redirect to sign-in with the current page preserved (including plan frames). Background session checks do not extend the inactivity timeout; network failures do not cause sign-out redirects.
@@ -105,7 +105,7 @@ The interface is bilingual. Thai is the default, matching worship.in.th; use the
 
 ## Search engine indexing
 
-The planner is private: application pages require sign-in except the account and policy pages, `robots.php` always disallows crawling, and pages emit noindex metadata. There is no sitemap or public-search metadata. Song lists and charts load through the authenticated API.
+The planner is private: application pages require sign-in except the account and signup pages, `robots.php` always disallows crawling, and pages emit noindex metadata. There is no sitemap or public-search metadata. Song lists and charts load through the authenticated API.
 
 ## Accounts, 2FA and migrations
 
@@ -155,14 +155,6 @@ Language pickers use a globe for **Site language** (menus and buttons) and music
 On mobile, the account menu keeps Sign in/the account link on its own row with theme and both language controls together underneath. Language popovers span the menu width, and all controls retain 44px touch targets.
 
 Modal song editor, suggestion and import popups dim and blur the page behind them while keeping the popup sharp. Browsers without backdrop-filter support retain the dimmed backdrop.
-
-### Public policy drafts
-
-`policies.php?page=privacy`, `terms`, `storage` and `copyright` have server-rendered Thai/English versions, work without signing in or database access, and are explicitly marked as noindex drafts pending operator/legal review. On phones and tablets they remain available from the account/language menu. They are not a guarantee of legal compliance.
-
-Policy content follows the global interface language (including the signed-in account preference), updates when the shared language picker changes, and has no separate language selector. Burmese uses the English policy fallback until translations are available.
-
-Set public `policies.operator` and `policies.contact_email` in `config.local.php` (see the example). Missing details are clearly stated, never invented. Before adopting these drafts, confirm the actual operator/contact, jurisdiction and legal bases, hosting/provider arrangements, retention and backup deletion periods, and complaint/takedown process. Adding contact configuration does not automatically remove the draft notice.
 
 Optional bounded maintenance cron (adjust the application path):
 
@@ -232,7 +224,7 @@ The interface keeps frequent tasks visible and groups less frequent controls:
 - **Settings > Teams:** expand a team to see positions and people needed. Each position's **Position settings** contains a compact, wrapping row for priority and removal, with leader-booking options above it. Team deletion is under **More actions**.
 - **Settings > Access:** role badges summarize membership; **Edit access** opens a focused editor. People and Access share an invitation dialog with role explanations, selectable generated link and **Copy link** feedback. Role explanations are also under **About access levels**.
 - **Header and Account:** theme, interface language and account tools share one account menu on every screen size. Song-language controls stay on song/library/plan screens. Account groups preferences, notifications, app installation and security; password/2FA forms expand on demand.
-- **Phone/tablet navigation:** at widths up to 1250px, signed-in users get a fixed bottom bar with labelled inline icons for Home, Songs, My schedule, Services, Master planner and Settings, filtered by existing access permissions. Settings opens People, Teams and Access above the bar. Policy links remain available in the top account/language menu. Safe-area spacing keeps content, the import button and plan Save/Play actions above the bar; individual/service Play and embedded charts hide it.
+- **Phone/tablet navigation:** at widths up to 1250px, signed-in users get a fixed bottom bar with labelled inline icons for Home, Songs, My schedule, Services, Master planner and Settings, filtered by existing access permissions. Settings opens People, Teams and Access above the bar. Safe-area spacing keeps content, the import button and plan Save/Play actions above the bar; individual/service Play and embedded charts hide it.
 - **Site administration:** user search and role/status filters narrow the list. Add users in a dialog and expand a user's actions only when needed. System tools are grouped by purpose.
 - **Home:** the upcoming service is the main focus; **Recently added** is expandable. Empty states distinguish joining/creating an organization from having no upcoming service. Viewers are directed to Services, not My schedule.
 - **Song plans:** Save/Play stay prominent and reachable on mobile; **Add songs** opens search in a dialog. Use set-list edit mode for reorder/removal; planned keys remain directly selectable. Save preserves the selected chart, edit mode, focus and scroll. Unsaved drafts survive language changes and Play.

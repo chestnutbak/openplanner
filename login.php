@@ -142,7 +142,7 @@
             if (!requested) return './';
             try {
                 const url = new URL(requested, location.href);
-                const pages = /^\/(?:|index(?:\.php)?|songs(?:\.php)?|song(?:\.php)?|plan(?:\.php)?|team(?:\.php)?|admin(?:\.php)?|policies\.php|signup(?:\.php)?)\/?$/;
+                const pages = /^\/(?:|index(?:\.php)?|songs(?:\.php)?|song(?:\.php)?|plan(?:\.php)?|team(?:\.php)?|admin(?:\.php)?|signup(?:\.php)?)\/?$/;
                 if (url.origin === location.origin && pages.test(url.pathname) && !url.username && !url.password) {
                     return url.pathname + url.search + (url.hash || (params.has('return_to') ? location.hash : ''));
                 }
