@@ -641,7 +641,7 @@ try {
                 if (count(array_filter($existing, static fn ($row) => (int) $row['position_id'] === $pid)) >= (int) $position['slots']
                     || pairPositionConflict($groups, $pid, array_map('intval', array_column($existing, 'position_id')))
                     || pairPersonConflict($groups, $pid, $personId, $existing)) fail('draft_stale', 'A position is full or conflicts with its paired position.', 409);
-                $eligible = eligibleServicePeople($db, $orgId, [$servicesById[$sid]]);
+                $eligible = eligibleServicePeople($db, $orgId, [$servicesById[$sid]], $pid);
                 if (!in_array($personId, $eligible[$sid][$pid], true)) fail('draft_stale', 'A person is no longer available for this service and position.', 409);
                 $insert->execute([$sid, $personId, $pid]);
                 $created[] = ['id' => (int) $db->lastInsertId(), 'service' => $servicesById[$sid], 'position' => $position, 'person_id' => $personId];

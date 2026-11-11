@@ -370,12 +370,7 @@ if ($pageForbidden) http_response_code(403);
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
     const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
     const hasDirty = () => !!plannerDraft || [...root.querySelectorAll('form')].some(isDirty);
-    const canLeave = () => {
-        if (!hasDirty()) return true;
-        if (!confirm(t('discardChanges'))) return false;
-        plannerDraft = null;
-        return true;
-    };
+    const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
     const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
     function updateTeamDrafts() {
         const notice = root.querySelector('[data-team-drafts]');
@@ -716,6 +711,7 @@ foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $v
     WL.mountContentPicker(document.getElementById('contentLangPicker'));
     window.addEventListener('popstate', () => {
         if (!canLeave()) { history.pushState(null, '', displayedUrl); return; }
+        plannerDraft = null;
         readRoute(); displayedView = ''; render().catch((error) => say(error.message));
     });
     WL.onChange(() => { lang = WL.ui; render().catch((error) => say(error.message)); });

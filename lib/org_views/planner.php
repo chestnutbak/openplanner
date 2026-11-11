@@ -1,5 +1,5 @@
-    Object.assign(messages.en, { draftLoad: 'Load into planner', draftTitle: 'Draft schedule — not saved or notified', draftHelp: 'Review and edit assignments below. Nothing is saved or sent until you confirm.', draftSave: 'Confirm, save and notify', draftDiscard: 'Discard draft', draftRemove: 'Remove from draft', draftAssignment: 'Draft', draftConfirm: 'Save these changes and notify newly scheduled people?', draftEmpty: 'No draft changes to save.' });
-    Object.assign(messages.th, { draftLoad: 'โหลดลงตาราง', draftTitle: 'ตารางฉบับร่าง — ยังไม่บันทึกหรือแจ้งเตือน', draftHelp: 'ตรวจสอบและแก้ไขผู้รับใช้ด้านล่าง ระบบจะไม่บันทึกหรือส่งการแจ้งเตือนจนกว่าจะยืนยัน', draftSave: 'ยืนยัน บันทึก และแจ้งเตือน', draftDiscard: 'ละทิ้งฉบับร่าง', draftRemove: 'นำออกจากฉบับร่าง', draftAssignment: 'ฉบับร่าง', draftConfirm: 'บันทึกการเปลี่ยนแปลงและแจ้งผู้ที่ได้รับมอบหมายใหม่หรือไม่?', draftEmpty: 'ไม่มีการเปลี่ยนแปลงฉบับร่างให้บันทึก' });
+    Object.assign(messages.en, { draftLoad: 'Load into planner', draftTitle: 'Draft schedule — not saved or notified', draftHelp: 'Review and edit assignments below. Nothing is saved or sent until you confirm.', draftSave: 'Confirm, save and notify', draftDiscard: 'Discard draft', draftRemove: 'Remove from draft', draftRestore: 'Undo removal', draftRemoved: 'Removal pending', draftAssignment: 'Draft', draftConfirm: 'Save these changes and notify newly scheduled people?' });
+    Object.assign(messages.th, { draftLoad: 'โหลดลงตาราง', draftTitle: 'ตารางฉบับร่าง — ยังไม่บันทึกหรือแจ้งเตือน', draftHelp: 'ตรวจสอบและแก้ไขผู้รับใช้ด้านล่าง ระบบจะไม่บันทึกหรือส่งการแจ้งเตือนจนกว่าจะยืนยัน', draftSave: 'ยืนยัน บันทึก และแจ้งเตือน', draftDiscard: 'ละทิ้งฉบับร่าง', draftRemove: 'นำออกจากฉบับร่าง', draftRestore: 'ยกเลิกการนำออก', draftRemoved: 'รอการนำออก', draftAssignment: 'ฉบับร่าง', draftConfirm: 'บันทึกการเปลี่ยนแปลงและแจ้งผู้ที่ได้รับมอบหมายใหม่หรือไม่?' });
     let draftBusy = false;
     async function updatePlannerDraft(next, commit = false) {
         if (draftBusy) throw new Error(t('saving'));
@@ -24,10 +24,10 @@
         const run = async () => {
             const r = await post('autoschedule', { month });
             out.replaceChildren();
-            if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
+            if (!r.assignments.length && !r.unfilled.length) out.append(h('p', { class: 'muted', text: t('autoNone') }));
             out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
             if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.reason ? t(u.reason === 'pair_conflict' ? 'pairConflict' : 'pairUnavailable') : `${u.position} ×${u.missing}`})`).join('; ') }));
-            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('draftLoad'), onclick: async (event) => {
+            out.append(h('button', { class: 'button button-primary', type: 'button', text: t('draftLoad'), onclick: async (event) => {
                 const button = event.currentTarget;
                 button.disabled = true; errorBox.textContent = '';
                 try {
@@ -50,6 +50,7 @@
             const projected = await post('schedule_draft', { ...plannerDraft, commit: false });
             const removed = new Set(plannerDraft.removals.map((entry) => entry.id));
             for (const service of services) {
+                service.removed_assignments = service.assignments.filter((a) => removed.has(a.id));
                 service.assignments = service.assignments.filter((a) => !removed.has(a.id));
                 if (projected.eligible[service.id]) service.eligible_people_by_position = projected.eligible[service.id];
                 for (const addition of plannerDraft.additions.filter((a) => a.service_id === service.id)) {
@@ -61,7 +62,7 @@
         }
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         plannerMonth = month;
-        const changeMonth = (value) => act(async () => { if (!canLeave()) return; plannerMonth = value; writeRoute(); await render(); });
+        const changeMonth = (value) => act(async () => { if (!canLeave()) return; plannerDraft = null; plannerMonth = value; writeRoute(); await render(); });
         const teamFilter = h('select', { 'aria-label': t('teams'), onchange: () => { plannerTeam = teamFilter.value; render().catch((error) => say(error.message)); } },
             h('option', { value: '', text: t('allTeams') }),
             data.teams.map((team) => h('option', { value: team.id, text: team.name, selected: String(team.id) === plannerTeam })));
@@ -131,6 +132,7 @@
             h('th', { scope: 'row' }, h('div', { class: 'name', text: name }), h('div', { class: 'muted', text: data.teams.find((team) => team.id === position.team_id)?.name || '' })),
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => ids.has(assignment.position_id));
+                const removedAssignments = (service.removed_assignments || []).filter((assignment) => ids.has(assignment.position_id));
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
                 const pair = pairState(service, position.id);
                 const incomplete = pair?.active.length === 1 && pairState(service, pair.group.pairs[pair.active[0]][0])?.incomplete;
@@ -150,6 +152,14 @@
                             await updatePlannerDraft(next);
                         } finally { button.disabled = false; }
                     }) }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
+                    removedAssignments.map((assignment) => h('div', { class: 'item' },
+                        h('div', { class: 'name', text: assignment.person }), h('span', { class: 'badge', text: t('draftRemoved') }),
+                        positions.length > 1 ? h('div', { class: 'muted', text: assignment.position }) : null,
+                        h('button', { class: 'button small', type: 'button', text: t('draftRestore'), onclick: act(async (event) => {
+                            const button = event.currentTarget; button.disabled = true;
+                            try { await updatePlannerDraft({ ...plannerDraft, removals: plannerDraft.removals.filter((entry) => entry.id !== assignment.id) }); }
+                            finally { button.disabled = false; }
+                        }) }))),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
                     !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
                         ? assignmentPicker(service, position, positions.length > 1 ? positions : null, name, plannerDraft ? async (addition) => {

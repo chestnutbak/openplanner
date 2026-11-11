@@ -277,10 +277,11 @@ function schedulablePeople(PDO $db, int $orgId): array
     return $statement->fetchAll();
 }
 
-function eligibleServicePeople(PDO $db, int $orgId, array $services): array
+function eligibleServicePeople(PDO $db, int $orgId, array $services, ?int $positionId = null): array
 {
     $unavailable = serviceUnavailability($db, $orgId);
     $positions = schedulingPositions($db, $orgId);
+    if ($positionId !== null) $positions = array_values(array_filter($positions, static fn ($position) => (int) $position['id'] === $positionId));
     $people = array_map('intval', array_column(schedulablePeople($db, $orgId), 'id'));
     $busy = [];
     foreach (schedulingAssignments($db, $orgId, $services) as $assignment) {
