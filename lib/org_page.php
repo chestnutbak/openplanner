@@ -235,6 +235,7 @@ if ($pageForbidden) http_response_code(403);
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = pageConfig.page, editId = null;
     let plannerMonth = null;
     let plannerDraft = null;
+    let plannerLeaseToken = '';
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
     let mySettingsOpen = false;
@@ -293,7 +294,7 @@ if ($pageForbidden) http_response_code(403);
     }
     async function call(path, options = {}) {
         let response;
-        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } }); }
+        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf, ...(plannerLeaseToken ? { 'X-Planner-Token': plannerLeaseToken } : {}) } }); }
         catch (error) { throw new Error(t('networkError')); }
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -768,6 +769,7 @@ foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $v
     WL.mountContentPicker(document.getElementById('contentLangPicker'));
     window.addEventListener('popstate', () => {
         if (!canLeave()) { history.pushState(null, '', displayedUrl); return; }
+        if (tab === 'planner' && +(new URLSearchParams(location.search).get('org') || 0) !== orgId) { location.reload(); return; }
         plannerDraft = null;
         readRoute(); displayedView = ''; render().catch((error) => say(error.message));
     });

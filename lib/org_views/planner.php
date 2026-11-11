@@ -1,5 +1,58 @@
     Object.assign(messages.en, { draftLoad: 'Load into planner', draftTitle: 'Draft schedule — not saved or notified', draftHelp: 'Review and edit assignments below. Nothing is saved or sent until you confirm.', draftSave: 'Confirm, save and notify', draftDiscard: 'Discard draft', draftRemove: 'Remove from draft', draftRestore: 'Undo removal', draftRemoved: 'Removal pending', draftAssignment: 'Draft', draftConfirm: 'Save these changes and notify newly scheduled people?' });
     Object.assign(messages.th, { draftLoad: 'โหลดลงตาราง', draftTitle: 'ตารางฉบับร่าง — ยังไม่บันทึกหรือแจ้งเตือน', draftHelp: 'ตรวจสอบและแก้ไขผู้รับใช้ด้านล่าง ระบบจะไม่บันทึกหรือส่งการแจ้งเตือนจนกว่าจะยืนยัน', draftSave: 'ยืนยัน บันทึก และแจ้งเตือน', draftDiscard: 'ละทิ้งฉบับร่าง', draftRemove: 'นำออกจากฉบับร่าง', draftRestore: 'ยกเลิกการนำออก', draftRemoved: 'รอการนำออก', draftAssignment: 'ฉบับร่าง', draftConfirm: 'บันทึกการเปลี่ยนแปลงและแจ้งผู้ที่ได้รับมอบหมายใหม่หรือไม่?' });
+    Object.assign(messages.en, { plannerLocked: 'The master planner is open in another session, or your connection to the planner was lost. Close the other session or wait for its lock to expire, then try again.', plannerRetry: 'Try again' });
+    Object.assign(messages.th, { plannerLocked: 'ตารางหลักเปิดอยู่ในเซสชันอื่น หรือการเชื่อมต่อขาดหาย กรุณาปิดเซสชันอื่นหรือรอให้การล็อกหมดอายุ แล้วลองอีกครั้ง', plannerRetry: 'ลองอีกครั้ง' });
+    plannerLeaseToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    let leaseActive = false;
+    let leasePending = null;
+    let leaseTimer = null;
+    let leaseNotice = null;
+
+    async function acquirePlannerLease() {
+        if (leasePending) return leasePending;
+        leasePending = post('planner_lease', { token: plannerLeaseToken }).then(() => {
+            leaseActive = true;
+            root.inert = false;
+            root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = false; });
+            leaseNotice?.remove(); leaseNotice = null;
+            clearTimeout(leaseTimer);
+            leaseTimer = setTimeout(renewPlannerLease, 30000);
+        }).finally(() => { leasePending = null; });
+        return leasePending;
+    }
+    function showPlannerLeaseError(error) {
+        leaseActive = false;
+        clearTimeout(leaseTimer);
+        root.inert = true;
+        root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = true; });
+        if (!leaseNotice) {
+            leaseNotice = h('div', { class: 'card stack', role: 'alert', style: 'position:fixed;z-index:10000;top:1rem;left:1rem;right:1rem;max-width:40rem;margin:auto' });
+            document.body.append(leaseNotice);
+        }
+        leaseNotice.replaceChildren(h('p', { text: `${t('plannerLocked')} ${error.message}` }),
+            h('button', { type: 'button', class: 'button button-primary', text: t('plannerRetry'), onclick: async (event) => {
+                event.currentTarget.disabled = true;
+                try { await acquirePlannerLease(); await render(); }
+                catch (nextError) { showPlannerLeaseError(nextError); }
+            } }));
+    }
+    async function renewPlannerLease() {
+        try { await acquirePlannerLease(); }
+        catch (error) { showPlannerLeaseError(error); }
+    }
+    window.addEventListener('pagehide', () => {
+        clearTimeout(leaseTimer);
+        leaseActive = false;
+        const release = () => fetch('org.php?action=planner_lease', {
+            method: 'POST', credentials: 'same-origin', keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf },
+            body: JSON.stringify({ org: orgId, token: plannerLeaseToken, release: true }),
+        }).catch((error) => console.warn('Planner lease release failed.', error));
+        if (leasePending) leasePending.finally(release).catch(() => {});
+        else release();
+    });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) renewPlannerLease(); });
+
     let draftBusy = false;
     async function updatePlannerDraft(next, commit = false) {
         if (draftBusy) throw new Error(t('saving'));
@@ -45,6 +98,13 @@
     }
 
     async function viewPlanner() {
+        if (!leaseActive) {
+            try { await acquirePlannerLease(); }
+            catch (error) {
+                return h('div', { class: 'stack' }, h('p', { class: 'message error', role: 'alert', text: `${t('plannerLocked')} ${error.message}` }),
+                    h('button', { type: 'button', class: 'button', text: t('plannerRetry'), onclick: () => render().catch((nextError) => say(nextError.message)) }));
+            }
+        }
         const { services, month, previous_month, next_month, database_now } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
         if (plannerDraft) {
             const projected = await post('schedule_draft', { ...plannerDraft, commit: false });

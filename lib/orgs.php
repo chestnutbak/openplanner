@@ -321,6 +321,29 @@ function lockOrgSchedule(PDO $db, int $orgId): void
     $db->prepare('SELECT id FROM organizations WHERE id = ? FOR UPDATE')->execute([$orgId]);
 }
 
+function plannerLeaseReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'planner_leases'")->fetchColumn() === 1;
+}
+
+function requirePlannerLease(PDO $db, int $orgId, int $userId, bool $required): void
+{
+    if (!plannerLeaseReady($db)) {
+        if ($required) fail('migration_required', 'Run migration 020_planner_leases before using the master planner.', 409);
+        return;
+    }
+    $query = $db->prepare('SELECT user_id, token_hash FROM planner_leases WHERE org_id = ? AND expires_at > NOW()');
+    $query->execute([$orgId]);
+    $lease = $query->fetch();
+    $token = (string) ($_SERVER['HTTP_X_PLANNER_TOKEN'] ?? '');
+    if (!$lease && !$required && $token === '') return;
+    if (!$lease || (int) $lease['user_id'] !== $userId || !preg_match('/^[a-f0-9]{64}$/', $token)
+        || !hash_equals($lease['token_hash'], hash('sha256', $token))) {
+        fail('planner_locked', 'The master planner is in use or your planner session has expired.', 409);
+    }
+}
+
 // Caller owns the transaction so organization, membership and roster creation stay atomic.
 function createOrganization(PDO $db, string $name, int $creatorId, array $owner): int
 {

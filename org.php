@@ -162,7 +162,10 @@ try {
         if ($action === 'schedule') {
             $wholeMonth = ($_GET['scope'] ?? '') === 'month';
             $plannerMonth = ($_GET['scope'] ?? '') === 'planner';
-            if ($plannerMonth) requireOrg($db, $user, $orgId, 'scheduler');
+            if ($plannerMonth) {
+                requireOrg($db, $user, $orgId, 'scheduler');
+                requirePlannerLease($db, $orgId, (int) $user['id'], true);
+            }
             $monthInfo = [];
             $from = $wholeMonth
                 ? (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn()
@@ -389,6 +392,30 @@ try {
     }
 
     switch ($action) {
+        case 'planner_lease':
+            if (!plannerLeaseReady($db)) fail('migration_required', 'Run migration 020_planner_leases before using the master planner.', 409);
+            $token = $input['token'] ?? null;
+            $release = $input['release'] ?? false;
+            if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token) || !is_bool($release)) fail('invalid', 'Invalid planner session.');
+            $hash = hash('sha256', $token);
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            if ($release) {
+                $db->prepare('DELETE FROM planner_leases WHERE org_id = ? AND user_id = ? AND token_hash = ?')->execute([$orgId, $user['id'], $hash]);
+            } else {
+                $query = $db->prepare('SELECT user_id, token_hash FROM planner_leases WHERE org_id = ? AND expires_at > NOW()');
+                $query->execute([$orgId]);
+                $lease = $query->fetch();
+                if ($lease && ((int) $lease['user_id'] !== (int) $user['id'] || !hash_equals($lease['token_hash'], $hash))) {
+                    $db->rollBack();
+                    fail('planner_locked', 'The master planner is already open in another session.', 409);
+                }
+                $db->prepare('INSERT INTO planner_leases (org_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 2 MINUTE)) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), token_hash = VALUES(token_hash), expires_at = VALUES(expires_at)')
+                    ->execute([$orgId, $user['id'], $hash]);
+            }
+            $db->commit();
+            respond(['ok' => true]);
+
         case 'serving_limits_save':
             $person = availabilityPerson($db, $user, $orgId, $input);
             if (!servingLimitsReady($db)) {
@@ -607,6 +634,7 @@ try {
             $statement = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND service_date >= ? AND service_date < ? AND service_date >= CURDATE() ORDER BY service_date, service_time, id');
             $db->beginTransaction();
             lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], true);
             $statement->execute([$orgId, $start->format('Y-m-d'), $start->modify('+1 month')->format('Y-m-d')]);
             $services = $statement->fetchAll();
             $servicesById = array_column($services, null, 'id');
@@ -664,6 +692,7 @@ try {
 
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
+            requirePlannerLease($db, $orgId, (int) $user['id'], true);
             $month = $input['month'] ?? null;
             $currentMonth = (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m')")->fetchColumn();
             if (!is_string($month) || !preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/', $month) || $month < $currentMonth || $month > '9999-11') {
@@ -821,6 +850,7 @@ try {
             requireOrg($db, $user, $orgId, 'scheduler');
             $db->beginTransaction();
             lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
             $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
             $person = orgRow($db, 'people', intParam($input, 'person_id'), $orgId);
             $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
@@ -891,6 +921,7 @@ try {
             requireOrg($db, $user, $orgId, 'scheduler');
             $db->beginTransaction();
             lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
             $find = $db->prepare('SELECT p.team_id FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions p ON p.id = a.position_id WHERE a.id = ? AND s.org_id = ?');
             $find->execute([intParam($input, 'id'), $orgId]);
             $teamId = $find->fetchColumn();
