@@ -40,7 +40,8 @@
         const fill = () => {
             const positionId = position?.id || +pos.value;
             const eligible = new Set(service.eligible_people_by_position?.[positionId] || []);
-            const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
+            const partnerPeople = new Set(pairState(service, positionId)?.partnerPeople || []);
+            const people = data.people.filter((p) => p.active && eligible.has(p.id) && !partnerPeople.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
             who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
                 ...people.map((p) => h('option', { value: p.id, text: data.position_skill_levels_ready
                     ? `${p.name} (${t({ 1: 'skillBeginner', 2: 'skillIntermediate', 3: 'skillAdvanced' }[p.position_levels?.[positionId] ?? 2])})` : p.name })));

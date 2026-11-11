@@ -149,6 +149,20 @@ function pairPositionConflict(array $groups, int $positionId, array $assignedPos
     return false;
 }
 
+function pairPersonConflict(array $groups, int $positionId, int $personId, array $assignments): bool
+{
+    foreach ($groups as $group) {
+        foreach ($group['pairs'] as $pair) {
+            if (!in_array($positionId, $pair, true)) continue;
+            $partner = $pair[0] === $positionId ? $pair[1] : $pair[0];
+            foreach ($assignments as $assignment) {
+                if ((int) $assignment['position_id'] === $partner && (int) $assignment['person_id'] === $personId) return true;
+            }
+        }
+    }
+    return false;
+}
+
 function serviceAvailabilityReady(PDO $db): bool
 {
     static $ready;

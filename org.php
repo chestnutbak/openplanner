@@ -723,11 +723,17 @@ try {
             $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
             $position = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $position['id']];
             requirePlannerTeam($db, $user, $orgId, (int) $position['team_id']);
-            $assigned = $db->prepare("SELECT position_id FROM service_assignments WHERE service_id = ? AND status <> 'declined'");
+            $assigned = $db->prepare("SELECT position_id, person_id FROM service_assignments WHERE service_id = ? AND status <> 'declined'");
             $assigned->execute([$service['id']]);
-            if (pairPositionConflict(positionPairGroups($db, $orgId), (int) $position['id'], array_map('intval', $assigned->fetchAll(PDO::FETCH_COLUMN)))) {
+            $existing = $assigned->fetchAll();
+            $groups = positionPairGroups($db, $orgId);
+            if (pairPositionConflict($groups, (int) $position['id'], array_map('intval', array_column($existing, 'position_id')))) {
                 $db->rollBack();
                 fail('pair_conflict', 'This position is filled or another position pair is scheduled. Remove conflicting assignments first.', 409);
+            }
+            if (pairPersonConflict($groups, (int) $position['id'], (int) $person['id'], $existing)) {
+                $db->rollBack();
+                fail('pair_conflict', 'Choose a different person for the paired position.', 409);
             }
             if (!(int) $person['active']) {
                 $db->rollBack();
@@ -800,9 +806,12 @@ try {
                 $lookup->execute([intParam($input, 'id'), $person['id'], $orgId]);
                 $assignment = $lookup->fetch();
                 if ($assignment) {
-                    $others = $db->prepare("SELECT position_id FROM service_assignments WHERE service_id = ? AND id <> ? AND status <> 'declined'");
+                    $others = $db->prepare("SELECT position_id, person_id FROM service_assignments WHERE service_id = ? AND id <> ? AND status <> 'declined'");
                     $others->execute([$assignment['service_id'], intParam($input, 'id')]);
-                    if (pairPositionConflict(positionPairGroups($db, $orgId), (int) $assignment['position_id'], array_map('intval', $others->fetchAll(PDO::FETCH_COLUMN)))) {
+                    $existing = $others->fetchAll();
+                    $groups = positionPairGroups($db, $orgId);
+                    if (pairPositionConflict($groups, (int) $assignment['position_id'], array_map('intval', array_column($existing, 'position_id')))
+                        || pairPersonConflict($groups, (int) $assignment['position_id'], (int) $person['id'], $existing)) {
                         $db->rollBack();
                         fail('pair_conflict', 'This assignment conflicts with the selected position pair. Contact your planner.', 409);
                     }

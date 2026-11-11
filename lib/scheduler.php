@@ -106,6 +106,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
     foreach ($served as $pid => $serviceSet) $load[$pid] = count($serviceSet);
 
     $filled = [];
+    $filledPeople = [];
     $declined = [];
     $busy = [];
     $dateOf = array_column($services, 'service_date', 'id');
@@ -119,6 +120,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
         $busy[$pid][] = $e;
         if (!array_key_exists($sid, $dateOf)) continue;
         $filled[$sid][(int) $e['position_id']] = ($filled[$sid][(int) $e['position_id']] ?? 0) + 1;
+        $filledPeople[$sid][(int) $e['position_id']][] = $pid;
     }
 
     // Priority first; within a priority, preserve rare skills for scarce positions.
@@ -203,7 +205,10 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                 if (isset($processedGroups[$groupId])) continue;
                 $processedGroups[$groupId] = true;
                 $active = pairGroupState($group, array_keys($filled[$sid] ?? []));
-                if (count($active) > 1) {
+                $activePair = count($active) === 1 ? $group['pairs'][$active[0]] : [];
+                $invalidPair = $activePair && (($filled[$sid][$activePair[0]] ?? 0) > 1 || ($filled[$sid][$activePair[1]] ?? 0) > 1
+                    || array_intersect($filledPeople[$sid][$activePair[0]] ?? [], $filledPeople[$sid][$activePair[1]] ?? []));
+                if (count($active) > 1 || $invalidPair) {
                     $unfilled[] = ['service_id' => $sid, 'service' => $service['title'], 'date' => $date, 'position' => $position['name'], 'team' => $position['team'], 'missing' => 1, 'reason' => 'pair_conflict'];
                     continue;
                 }
@@ -221,6 +226,10 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
                     $needed = array_values(array_filter($pair, static fn ($id) => empty($filled[$sid][$id])));
                     if (!$needed) { $selected = []; break; }
                     $first = $candidatesFor($positionsById[$needed[0]]);
+                    if (count($needed) === 1) {
+                        $partner = $pair[0] === $needed[0] ? $pair[1] : $pair[0];
+                        $first = array_values(array_diff($first, $filledPeople[$sid][$partner] ?? []));
+                    }
                     if (count($needed) === 1 && $first) { $selected = [[$positionsById[$needed[0]], $first[0]]]; break; }
                     if (count($needed) === 2) {
                         $second = $candidatesFor($positionsById[$needed[1]]);
