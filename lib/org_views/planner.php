@@ -105,8 +105,9 @@
             h('div', { class: 'row' },
                 h('button', { class: 'button button-primary', type: 'button', text: t('draftSave'), disabled: !plannerDraft.additions.length && !plannerDraft.removals.length, onclick: act(async (event) => {
                     if (!confirm(t('draftConfirm'))) return;
-                    event.currentTarget.disabled = true;
-                    try { await updatePlannerDraft(plannerDraft, true); } finally { event.currentTarget.disabled = false; }
+                    const button = event.currentTarget;
+                    button.disabled = true;
+                    try { await updatePlannerDraft(plannerDraft, true); } finally { button.disabled = false; }
                 }) }),
                 h('button', { class: 'button', type: 'button', text: t('draftDiscard'), onclick: act(async () => { if (!confirm(t('discardChanges'))) return; plannerDraft = null; await render(); }) }))) : null;
         const rowsForPositions = [];
@@ -140,13 +141,14 @@
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null,
                     plannerDraft && service.service_date >= database_now.slice(0, 10) && canPlanTeam(position.team_id) ? h('button', { class: 'button small', type: 'button', text: t('draftRemove'), onclick: act(async (event) => {
-                        event.currentTarget.disabled = true;
+                        const button = event.currentTarget;
+                        button.disabled = true;
                         try {
                             const next = { ...plannerDraft, additions: [...plannerDraft.additions], removals: [...plannerDraft.removals] };
                             if (assignment.draft) next.additions = next.additions.filter((a) => !(a.service_id === service.id && a.position_id === assignment.position_id && a.person_id === assignment.person_id));
                             else next.removals.push({ id: assignment.id, status: assignment.status });
                             await updatePlannerDraft(next);
-                        } finally { event.currentTarget.disabled = false; }
+                        } finally { button.disabled = false; }
                     }) }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
                     !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
