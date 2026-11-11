@@ -591,6 +591,77 @@ try {
             $db->commit();
             respond(['ok' => true]);
 
+        case 'schedule_draft':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            $month = $input['month'] ?? null;
+            $currentMonth = (string) $db->query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m')")->fetchColumn();
+            if (!is_string($month) || !preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/', $month) || $month < $currentMonth || $month > '9999-11') {
+                fail('invalid', 'Choose the current or a future planner month.');
+            }
+            $adds = $input['additions'] ?? null;
+            $removes = $input['removals'] ?? null;
+            if (!is_array($adds) || !array_is_list($adds) || !is_array($removes) || !array_is_list($removes) || !is_bool($input['commit'] ?? null)) {
+                fail('invalid', 'Invalid planner draft.');
+            }
+            $start = new DateTimeImmutable($month . '-01');
+            $statement = $db->prepare('SELECT id, title, service_date, service_time FROM services WHERE org_id = ? AND service_date >= ? AND service_date < ? AND service_date >= CURDATE() ORDER BY service_date, service_time, id');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            $statement->execute([$orgId, $start->format('Y-m-d'), $start->modify('+1 month')->format('Y-m-d')]);
+            $services = $statement->fetchAll();
+            $servicesById = array_column($services, null, 'id');
+            $positions = array_column(schedulingPositions($db, $orgId), null, 'id');
+            $find = $db->prepare('SELECT a.id, a.service_id, a.person_id, a.position_id, a.status FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.id = ? AND s.org_id = ?');
+            $seen = [];
+            foreach ($removes as $remove) {
+                if (!is_array($remove) || !is_int($remove['id'] ?? null) || !is_string($remove['status'] ?? null) || isset($seen[$remove['id']])) fail('invalid', 'Invalid draft removal.');
+                $seen[$remove['id']] = true;
+                $find->execute([$remove['id'], $orgId]);
+                $row = $find->fetch();
+                if (!$row || !isset($servicesById[(int) $row['service_id']]) || $row['status'] !== $remove['status']) fail('draft_stale', 'An assignment changed. Reload the planner and review your draft.', 409);
+                requirePlannerTeam($db, $user, $orgId, (int) $positions[(int) $row['position_id']]['team_id']);
+                $db->prepare('DELETE FROM service_assignments WHERE id = ?')->execute([$row['id']]);
+            }
+            $groups = positionPairGroups($db, $orgId);
+            $skill = $db->prepare('SELECT COUNT(*) FROM person_positions WHERE person_id = ? AND position_id = ?');
+            $existingQuery = $db->prepare("SELECT position_id, person_id FROM service_assignments WHERE service_id = ? AND status <> 'declined'");
+            $insert = $db->prepare('INSERT INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
+            $created = [];
+            foreach ($adds as $add) {
+                if (!is_array($add) || !is_int($add['service_id'] ?? null) || !is_int($add['position_id'] ?? null) || !is_int($add['person_id'] ?? null)) fail('invalid', 'Invalid draft assignment.');
+                $sid = $add['service_id']; $pid = $add['position_id']; $personId = $add['person_id'];
+                if (!isset($servicesById[$sid], $positions[$pid])) fail('draft_stale', 'A service or position changed. Reload the planner and review your draft.', 409);
+                $position = $positions[$pid];
+                requirePlannerTeam($db, $user, $orgId, (int) $position['team_id']);
+                if (disabledLeaderPosition($position)) fail('leader_disabled', 'The team leader position is disabled.', 409);
+                $skill->execute([$personId, $pid]);
+                if (!(int) $skill->fetchColumn()) fail('draft_stale', 'A person is no longer qualified for this position.', 409);
+                $existingQuery->execute([$sid]);
+                $existing = $existingQuery->fetchAll();
+                if (count(array_filter($existing, static fn ($row) => (int) $row['position_id'] === $pid)) >= (int) $position['slots']
+                    || pairPositionConflict($groups, $pid, array_map('intval', array_column($existing, 'position_id')))
+                    || pairPersonConflict($groups, $pid, $personId, $existing)) fail('draft_stale', 'A position is full or conflicts with its paired position.', 409);
+                $eligible = eligibleServicePeople($db, $orgId, [$servicesById[$sid]]);
+                if (!in_array($personId, $eligible[$sid][$pid], true)) fail('draft_stale', 'A person is no longer available for this service and position.', 409);
+                $insert->execute([$sid, $personId, $pid]);
+                $created[] = ['id' => (int) $db->lastInsertId(), 'service' => $servicesById[$sid], 'position' => $position, 'person_id' => $personId];
+            }
+            $eligible = eligibleServicePeople($db, $orgId, $services);
+            if ($input['commit']) {
+                foreach ($created as $createdAssignment) {
+                    $service = $createdAssignment['service']; $position = $createdAssignment['position'];
+                    queueNotification($db, $orgId, $createdAssignment['person_id'], 'scheduled', [
+                        'assignment_id' => $createdAssignment['id'], 'service' => $service['title'], 'position' => $position['name'],
+                        'date' => $service['service_date'], 'time' => $service['service_time'] ? substr((string) $service['service_time'], 0, 5) : '',
+                        'url' => baseUrl() . '/team?org=' . $orgId,
+                    ]);
+                }
+                $db->commit();
+            } else {
+                $db->rollBack();
+            }
+            respond(['ok' => true, 'eligible' => $eligible, 'committed' => $input['commit']]);
+
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
             $month = $input['month'] ?? null;
@@ -598,32 +669,14 @@ try {
             if (!is_string($month) || !preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/', $month) || $month < $currentMonth || $month > '9999-11') {
                 fail('invalid', 'Choose the current or a future planner month.');
             }
-            if (!empty($input['commit'])) {
-                $db->beginTransaction();
-                lockOrgSchedule($db, $orgId);
-            }
+            if (!empty($input['commit'])) fail('invalid', 'Load the preview into the planner and confirm the draft instead.', 409);
             $serviceIds = array_values(array_filter(array_map('intval', (array) ($input['service_ids'] ?? []))));
             $teamIds = plannerTeamIds($db, $user, $orgId, $level);
             if (!$teamIds && $level === 'scheduler') {
-                if ($db->inTransaction()) $db->rollBack();
                 fail('forbidden', 'Ask an organization admin to assign your planner teams.', 403);
             }
             $result = autoSchedule($db, $orgId, $serviceIds, $teamIds, $month);
-            if (!empty($input['commit'])) {
-                $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
-                foreach ($result['assignments'] as $a) {
-                    $insert->execute([$a['service_id'], $a['person_id'], $a['position_id']]);
-                    $assignmentId = (int) $db->lastInsertId();
-                    if ($assignmentId && $insert->rowCount()) {
-                        queueNotification($db, $orgId, (int) $a['person_id'], 'scheduled', [
-                            'assignment_id' => $assignmentId, 'service' => $a['service'], 'position' => $a['position'], 'date' => $a['date'] ?? '', 'time' => $a['time'],
-                            'url' => baseUrl() . '/team?org=' . $orgId,
-                        ]);
-                    }
-                }
-                $db->commit();
-            }
-            respond($result + ['committed' => !empty($input['commit'])]);
+            respond($result + ['committed' => false]);
 
         case 'position_delete':
             requireOrg($db, $user, $orgId, 'admin');

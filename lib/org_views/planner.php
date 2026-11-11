@@ -1,27 +1,64 @@
+    Object.assign(messages.en, { draftLoad: 'Load into planner', draftTitle: 'Draft schedule — not saved or notified', draftHelp: 'Review and edit assignments below. Nothing is saved or sent until you confirm.', draftSave: 'Confirm, save and notify', draftDiscard: 'Discard draft', draftRemove: 'Remove from draft', draftAssignment: 'Draft', draftConfirm: 'Save these changes and notify newly scheduled people?', draftEmpty: 'No draft changes to save.' });
+    Object.assign(messages.th, { draftLoad: 'โหลดลงตาราง', draftTitle: 'ตารางฉบับร่าง — ยังไม่บันทึกหรือแจ้งเตือน', draftHelp: 'ตรวจสอบและแก้ไขผู้รับใช้ด้านล่าง ระบบจะไม่บันทึกหรือส่งการแจ้งเตือนจนกว่าจะยืนยัน', draftSave: 'ยืนยัน บันทึก และแจ้งเตือน', draftDiscard: 'ละทิ้งฉบับร่าง', draftRemove: 'นำออกจากฉบับร่าง', draftAssignment: 'ฉบับร่าง', draftConfirm: 'บันทึกการเปลี่ยนแปลงและแจ้งผู้ที่ได้รับมอบหมายใหม่หรือไม่?', draftEmpty: 'ไม่มีการเปลี่ยนแปลงฉบับร่างให้บันทึก' });
+    let draftBusy = false;
+    async function updatePlannerDraft(next, commit = false) {
+        if (draftBusy) throw new Error(t('saving'));
+        draftBusy = true;
+        try {
+            await post('schedule_draft', { month: next.month, additions: next.additions, removals: next.removals, commit });
+            plannerDraft = commit ? null : next;
+            if (commit) say(t('autoDone'), true);
+            await render();
+        } finally { draftBusy = false; }
+    }
     function autoScheduler(month) {
         const out = h('div', { class: 'stack' });
         const errorBox = h('p', { class: 'message error', role: 'alert' });
-        const perform = (commit) => async (event) => {
+        const perform = async (event) => {
             const button = event.currentTarget;
             button.disabled = true; errorBox.textContent = '';
-            try { await run(commit); }
+            try { await run(); }
             catch (error) { errorBox.textContent = error.message; }
             finally { button.disabled = false; }
         };
-        const run = async (commit) => {
-            const r = await post('autoschedule', { commit, month });
+        const run = async () => {
+            const r = await post('autoschedule', { month });
             out.replaceChildren();
-            if (commit) { say(t('autoDone'), true); await render(); return; }
             if (!r.assignments.length && !r.unfilled.length) { out.append(h('p', { class: 'muted', text: t('autoNone') })); return; }
             out.append(...r.assignments.map((a) => h('div', { class: 'item' }, h('span', { class: 'name', text: `${a.person} → ${a.team} – ${a.position}` }), h('div', { class: 'muted', text: `${a.service} · ${fmtDate(a.date, a.time)}` }))));
             if (r.unfilled.length) out.append(h('p', { class: 'muted', text: `${t('autoUnfilled')}: ` + r.unfilled.map((u) => `${u.service} (${u.team} – ${u.reason ? t(u.reason === 'pair_conflict' ? 'pairConflict' : 'pairUnavailable') : `${u.position} ×${u.missing}`})`).join('; ') }));
-            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('autoConfirm'), onclick: perform(true) }));
+            if (r.assignments.length) out.append(h('button', { class: 'button button-primary', type: 'button', text: t('draftLoad'), onclick: async (event) => {
+                const button = event.currentTarget;
+                button.disabled = true; errorBox.textContent = '';
+                try {
+                    const additions = r.assignments.map(({ service_id, position_id, person_id }) => ({ service_id, position_id, person_id }));
+                    const draft = { month, additions, removals: [] };
+                    await post('schedule_draft', { ...draft, commit: false });
+                    plannerDraft = draft;
+                    button.closest('dialog').close();
+                    await render();
+                } catch (error) { errorBox.textContent = error.message; }
+                finally { button.disabled = false; }
+            } }));
         };
-        return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), onclick: perform(false) }), errorBox, out);
+        return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), onclick: perform }), errorBox, out);
     }
 
     async function viewPlanner() {
-        const { services, month, previous_month, next_month } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
+        const { services, month, previous_month, next_month, database_now } = await get('schedule', `&scope=planner${plannerMonth ? `&month=${encodeURIComponent(plannerMonth)}` : ''}`);
+        if (plannerDraft) {
+            const projected = await post('schedule_draft', { ...plannerDraft, commit: false });
+            const removed = new Set(plannerDraft.removals.map((entry) => entry.id));
+            for (const service of services) {
+                service.assignments = service.assignments.filter((a) => !removed.has(a.id));
+                if (projected.eligible[service.id]) service.eligible_people_by_position = projected.eligible[service.id];
+                for (const addition of plannerDraft.additions.filter((a) => a.service_id === service.id)) {
+                    const person = data.people.find((p) => p.id === addition.person_id);
+                    const position = data.positions.find((p) => p.id === addition.position_id);
+                    service.assignments.push({ ...addition, person: person.name, position: position.name, status: 'draft', draft: true });
+                }
+            }
+        }
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         plannerMonth = month;
         const changeMonth = (value) => act(async () => { if (!canLeave()) return; plannerMonth = value; writeRoute(); await render(); });
@@ -37,7 +74,7 @@
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
                 h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })),
             h('div', { class: 'field' }, teamFilter),
-            h('button', { class: 'button', type: 'button', text: t('autoSchedule'), onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
+            h('button', { class: 'button', type: 'button', text: t('autoSchedule'), disabled: !!plannerDraft, onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
             h('details', { class: 'section-details planner-help' }, h('summary', { text: t('help') }),
                 h('p', { class: 'muted', text: t('plannerHelp') }), h('p', { class: 'muted', text: t('schedulingHelp') }), h('p', { class: 'muted', text: t('plannerFilterHelp') })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
@@ -63,6 +100,15 @@
         }
         const summary = h('p', { class: 'planner-summary', role: 'status' },
             ...[[openSlots, 'openSlots'], [pending, 'pendingResponses'], [conflicts, 'conflicts']].map(([count, label]) => h('span', { text: `${t(label)}: ${count}` })));
+        const draftControls = plannerDraft ? h('div', { class: 'card stack' },
+            h('strong', { text: t('draftTitle') }), h('p', { class: 'muted', text: t('draftHelp') }),
+            h('div', { class: 'row' },
+                h('button', { class: 'button button-primary', type: 'button', text: t('draftSave'), disabled: !plannerDraft.additions.length && !plannerDraft.removals.length, onclick: act(async (event) => {
+                    if (!confirm(t('draftConfirm'))) return;
+                    event.currentTarget.disabled = true;
+                    try { await updatePlannerDraft(plannerDraft, true); } finally { event.currentTarget.disabled = false; }
+                }) }),
+                h('button', { class: 'button', type: 'button', text: t('draftDiscard'), onclick: act(async () => { if (!confirm(t('discardChanges'))) return; plannerDraft = null; await render(); }) }))) : null;
         const rowsForPositions = [];
         const mergedIds = new Set();
         for (const position of visiblePositions) {
@@ -88,20 +134,31 @@
                 const pair = pairState(service, position.id);
                 const incomplete = pair?.active.length === 1 && pairState(service, pair.group.pairs[pair.active[0]][0])?.incomplete;
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
-                    h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
+                    h('div', { class: 'name', text: assignment.person }), assignment.draft ? h('span', { class: 'badge', text: t('draftAssignment') }) : statusBadge(assignment.status),
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
-                        ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
+                        ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null,
+                    plannerDraft && service.service_date >= database_now.slice(0, 10) && canPlanTeam(position.team_id) ? h('button', { class: 'button small', type: 'button', text: t('draftRemove'), onclick: act(async (event) => {
+                        event.currentTarget.disabled = true;
+                        try {
+                            const next = { ...plannerDraft, additions: [...plannerDraft.additions], removals: [...plannerDraft.removals] };
+                            if (assignment.draft) next.additions = next.additions.filter((a) => !(a.service_id === service.id && a.position_id === assignment.position_id && a.person_id === assignment.person_id));
+                            else next.removals.push({ id: assignment.id, status: assignment.status });
+                            await updatePlannerDraft(next);
+                        } finally { event.currentTarget.disabled = false; }
+                    }) }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
-                    !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id)
-                        ? assignmentPicker(service, position, positions.length > 1 ? positions : null, name) : null);
+                    !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
+                        ? assignmentPicker(service, position, positions.length > 1 ? positions : null, name, plannerDraft ? async (addition) => {
+                            await updatePlannerDraft({ ...plannerDraft, additions: [...plannerDraft.additions, addition] });
+                        } : null) : null);
             }));
         });
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
             h('tbody', {}, rows));
-        return h('div', { class: 'stack' }, navigation, summary,
+        return h('div', { class: 'stack' }, navigation, draftControls, summary,
             h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }

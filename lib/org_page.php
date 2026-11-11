@@ -232,6 +232,7 @@ if ($pageForbidden) http_response_code(403);
     const pageConfig = JSON.parse(document.getElementById('orgPageConfig').textContent);
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = pageConfig.page, editId = null;
     let plannerMonth = null;
+    let plannerDraft = null;
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
     let mySettingsOpen = false;
@@ -368,8 +369,13 @@ if ($pageForbidden) http_response_code(403);
     const formControls = (form) => trackedControls.get(form) || [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
     const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
-    const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
-    const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
+    const hasDirty = () => !!plannerDraft || [...root.querySelectorAll('form')].some(isDirty);
+    const canLeave = () => {
+        if (!hasDirty()) return true;
+        if (!confirm(t('discardChanges'))) return false;
+        plannerDraft = null;
+        return true;
+    };
     const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
     function updateTeamDrafts() {
         const notice = root.querySelector('[data-team-drafts]');

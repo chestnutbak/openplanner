@@ -1,4 +1,4 @@
-    function assignmentPicker(service, position, alternatives = null, displayName = null) {
+    function assignmentPicker(service, position, alternatives = null, displayName = null, draftAdd = null) {
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
             data.teams.filter((team) => canPlanTeam(team.id)).map((team) => {
                 const positions = teamPositions(team).filter((p) => !disabledTeamLeader(p));
@@ -21,6 +21,10 @@
             if (pos) pos.disabled = true;
             try {
                 const body = { service_id: service.id, person_id: selectedPerson, position_id: positionId };
+                if (draftAdd) {
+                    await draftAdd(body);
+                    return;
+                }
                 for (;;) {
                     try { await post('assign', body); break; }
                     catch (error) {
