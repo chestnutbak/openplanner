@@ -1,0 +1,64 @@
+(() => {
+    const pending = new Map();
+    window.WLServiceOffline = {
+        async prepare(service, ui, langs, container) {
+            let status = container.querySelector('.service-cache-status');
+            if (!status) {
+                status = document.createElement('p');
+                status.className = 'service-cache-status';
+                status.setAttribute('role', 'status');
+                status.style.cssText = 'font:13px system-ui;margin:6px 12px;color:inherit';
+                container.append(status);
+            }
+            const th = ui === 'th';
+            const key = `${service}:${ui}:${langs.join(',')}`;
+            status.setAttribute('role', 'status');
+            status.textContent = th ? 'กำลังบันทึกการนมัสการสำหรับออฟไลน์…' : 'Saving this service for offline use…';
+            try {
+                if (!pending.has(key)) {
+                    const task = (async () => {
+                        if (!('serviceWorker' in navigator)) throw new Error('Offline storage is not supported by this browser.');
+                        const reg = navigator.onLine
+                            ? await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+                            : await navigator.serviceWorker.getRegistration();
+                        if (!reg) throw new Error('This service has not been saved.');
+                        await navigator.serviceWorker.ready;
+                        const next = reg.installing || reg.waiting;
+                        if (next && next.state !== 'activated') {
+                            await new Promise((resolve, reject) => {
+                                const timer = setTimeout(() => reject(new Error('Offline worker update timed out.')), 20000);
+                                next.addEventListener('statechange', () => {
+                                    if (next.state === 'activated') { clearTimeout(timer); resolve(); }
+                                    else if (next.state === 'redundant') { clearTimeout(timer); reject(new Error('Offline worker update failed.')); }
+                                });
+                            });
+                        }
+                        const worker = reg.active || navigator.serviceWorker.controller;
+                        if (!worker) throw new Error('Offline worker is not active.');
+                        await new Promise((resolve, reject) => {
+                            const channel = new MessageChannel();
+                            const timer = setTimeout(() => { channel.port1.close(); reject(new Error('Service download timed out.')); }, 600000);
+                            channel.port1.onmessage = ({ data }) => {
+                                clearTimeout(timer);
+                                channel.port1.close();
+                                if (data.ok) resolve();
+                                else reject(new Error('The complete service could not be saved.'));
+                            };
+                            worker.postMessage({ type: navigator.onLine ? 'cache-service' : 'service-status', service: Number(service), ui, langs }, [channel.port2]);
+                        });
+                    })();
+                    pending.set(key, task);
+                    task.then(() => pending.delete(key), () => pending.delete(key));
+                }
+                await pending.get(key);
+                status.textContent = !navigator.onLine
+                    ? (th ? 'ออฟไลน์ — ใช้ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — using the saved service, read-only.')
+                    : (th ? 'พร้อมใช้ออฟไลน์ — ข้อมูลการนมัสการและคอร์ดทั้งหมด (ไม่รวมสตรีมสื่อ)' : 'Offline ready — service details and all charts saved (media streams require internet).');
+            } catch (error) {
+                console.error('Service offline preparation failed:', error);
+                status.textContent = th ? 'บันทึกออฟไลน์ไม่ครบ กรุณาเชื่อมต่อแล้วเปิดการนมัสการอีกครั้ง' : 'Offline save incomplete. Stay connected and reopen the service to retry.';
+                status.setAttribute('role', 'alert');
+            }
+        },
+    };
+})();

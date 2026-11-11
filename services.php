@@ -33,7 +33,7 @@ function readServiceInput(array $input): array
 
 function loadService(PDO $db, int $id): ?array
 {
-    $statement = $db->prepare('SELECT s.id, s.org_id, s.title, s.service_date, s.notes, s.owner_id, u.display_name AS owner_name, u.username AS owner_username FROM services s LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ?');
+    $statement = $db->prepare('SELECT s.id, s.org_id, s.title, s.service_date, s.service_time, s.notes, s.owner_id, u.display_name AS owner_name, u.username AS owner_username FROM services s LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ?');
     $statement->execute([$id]);
     $service = $statement->fetch();
     if (!$service) {

@@ -1,6 +1,12 @@
 (() => {
     const name = document.getElementById('siteBranding')?.dataset.name;
     if (!name) return;
+    const branding = document.getElementById('siteBranding').dataset;
+    const saveBranding = () => navigator.serviceWorker?.controller?.postMessage({
+        type: 'site-branding', name, primary: branding.primary, accent: branding.accent,
+    });
+    saveBranding();
+    navigator.serviceWorker?.addEventListener('controllerchange', saveBranding);
     let appliedTitle;
     const updateTitle = () => {
         if (document.title === appliedTitle) return;

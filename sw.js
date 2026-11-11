@@ -1,10 +1,12 @@
-const CACHE = 'wl-shell-v18';
+const CACHE = 'wl-shell-v19';
 const SONGS = 'wl-songs-v9';
 const PRIVATE = 'wl-offline-home-v1';
-const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/media-player.js', 'assets/icons/icon-192.png'];
+const SERVICES = 'wl-services-v1';
+const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/media-player.js', 'assets/service-offline.js', 'assets/icons/icon-192.png'];
 const appClients = new Set();
 const offlineClients = new Set();
 let privateQueue = Promise.resolve();
+let privateGeneration = 0;
 const at = (path) => new URL(path, self.registration.scope).href;
 const privateTask = (task) => {
     const result = privateQueue.then(task);
@@ -12,8 +14,94 @@ const privateTask = (task) => {
     return result;
 };
 async function clearPrivate() {
+    privateGeneration++;
     await caches.delete(PRIVATE);
     await caches.delete(SONGS);
+    await caches.delete(SERVICES);
+}
+function serviceKey(input) {
+    const url = new URL(typeof input === 'string' ? input : input.url, self.registration.scope);
+    url.pathname = url.pathname.replace(/\/(plan|song)\.php$/, '/$1');
+    url.searchParams.delete('source');
+    if (url.pathname.endsWith('/listen.php')) { url.searchParams.delete('page'); url.searchParams.delete('stopped'); }
+    url.searchParams.sort();
+    return url.href;
+}
+async function offlinePage() {
+    const cache = await caches.open(CACHE);
+    const response = await cache.match(at('offline.html'));
+    if (!response) throw new Error('Offline screen is not cached.');
+    const stored = await cache.match(at('__site-branding'));
+    if (!stored) return response;
+    const brand = await stored.json();
+    const safeName = brand.name.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const html = (await response.text()).replaceAll('OpenPlanner', () => safeName)
+        .replace('--offline-primary: #252b49', `--offline-primary: ${brand.primary}`)
+        .replace('--offline-accent: #a91b30', `--offline-accent: ${brand.accent}`)
+        .replace('content="#252B49"', `content="${brand.primary}"`);
+    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+async function cacheService(data, sourceUrl) {
+    if (!Number.isSafeInteger(data.service) || data.service < 1 || !['en', 'th', 'my'].includes(data.ui)
+        || !Array.isArray(data.langs) || data.langs.length < 1 || data.langs.length > 2
+        || !data.langs.every((lang) => typeof lang === 'string' && /^[a-z]{2}(?:-phon)?$/.test(lang))) throw new Error('Invalid offline service request.');
+    const get = async (path) => {
+        const response = await fetch(at(path), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+        if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
+        if (!response.ok || response.redirected) throw new Error(`Service snapshot request failed (${response.status})`);
+        return response;
+    };
+    const me = await (await get('auth.php?action=me')).json();
+    if (!me.user) { await privateTask(clearPrivate); throw new Error('Sign in before saving a service.'); }
+    await privateTask(() => rememberAccount(me));
+    const generation = privateGeneration;
+    const service = (await (await get(`services.php?id=${data.service}`)).json()).service;
+    if (!service || Number(service.id) !== data.service || !Array.isArray(service.songs)) throw new Error('Invalid service snapshot.');
+    service.can_edit = false;
+    service.can_manage_service = false;
+    const savedAt = new Date().toISOString();
+    const entries = [
+        [`services.php?id=${data.service}`, Response.json({ service, offline: true, saved_at: savedAt })],
+        ['org.php?action=orgs', await get('org.php?action=orgs')],
+    ];
+    const pages = new Set([`plan?org=${service.org_id}&id=${service.id}`, `plan?org=${service.org_id}&id=${service.id}&mode=play`]);
+    const source = new URL(sourceUrl);
+    if (source.pathname.endsWith('/listen.php') && Number(source.searchParams.get('service')) === data.service) pages.add(source.href);
+    for (const song of service.songs) {
+        const key = song.key ? `&key=${encodeURIComponent(song.key)}` : '';
+        pages.add(`song?embed=1&play=1&id=${song.song_id}&lang=${data.ui}&service=${service.id}${key}`);
+        pages.add(`song?embed=1&id=${song.song_id}&lang=${data.ui}&service=${service.id}${key}`);
+        for (const play of ['', '&play=1']) {
+            const path = `api.php?id=${song.song_id}&langs=${data.langs.join(',')}&ui=${data.ui}${play}`;
+            const chart = await (await get(path)).json();
+            if (!chart.song) throw new Error('Invalid chart in service snapshot.');
+            delete chart.song.edit_hash;
+            entries.push([path, Response.json(chart)]);
+        }
+    }
+    for (const path of pages) entries.push([path, await get(path)]);
+    const confirmed = await (await get('auth.php?action=me')).json();
+    if (confirmed.user?.id !== me.user.id || confirmed.can_access_songs !== me.can_access_songs) {
+        await privateTask(clearPrivate);
+        throw new Error('Account changed while saving the service.');
+    }
+    // All downloads must succeed before publishing the read-only snapshot.
+    await privateTask(async () => {
+        if (generation !== privateGeneration) throw new Error('Account changed while saving the service.');
+        const cache = await caches.open(SERVICES);
+        try {
+            for (const [path, response] of entries) await cache.put(serviceKey(at(path)), response);
+            const account = Response.json({
+                user: me.user, can_access_songs: me.can_access_songs, prefs: { ...me.prefs, ui_lang: data.ui, content_langs: data.langs }, csrf: '', offline: true, service_snapshot: true, saved_at: savedAt,
+            });
+            await cache.put(serviceKey(at('auth.php?action=me')), account.clone());
+            await cache.put(at(`__service-account/${data.service}`), account);
+            await cache.put(at(`__service-ready/${data.service}`), Response.json({ saved_at: savedAt, ui: data.ui, langs: data.langs }));
+        } catch (error) {
+            await caches.delete(SERVICES);
+            throw error;
+        }
+    });
 }
 async function rememberAccount(data, savedAt = null) {
     const cache = await caches.open(PRIVATE);
@@ -44,6 +132,32 @@ async function warmHome() {
     await rememberAccount(data, new Date().toISOString());
 }
 self.addEventListener('message', (event) => {
+    if (event.data?.type === 'site-branding') {
+        if (!event.source || new URL(event.source.url).origin !== self.location.origin) return;
+        const { name, primary, accent } = event.data;
+        if (typeof name !== 'string' || name.length > 60 || !/^#[a-f0-9]{6}$/i.test(primary) || !/^#[a-f0-9]{6}$/i.test(accent)) return;
+        event.waitUntil(caches.open(CACHE).then((cache) => cache.put(at('__site-branding'), Response.json({ name, primary, accent }))));
+        return;
+    }
+    if (event.data?.type === 'cache-service') {
+        if (!event.source || new URL(event.source.url).origin !== self.location.origin) return;
+        event.waitUntil(cacheService(event.data, event.source.url).then(() => {
+            event.ports[0]?.postMessage({ ok: true });
+        }).catch((error) => {
+            console.error('Complete service snapshot failed', error);
+            event.ports[0]?.postMessage({ ok: false });
+        }));
+        return;
+    }
+    if (event.data?.type === 'service-status') {
+        if (!event.source || new URL(event.source.url).origin !== self.location.origin
+            || !Number.isSafeInteger(event.data.service) || event.data.service < 1) return;
+        event.waitUntil(privateTask(async () => {
+            const ready = await (await caches.open(SERVICES)).match(at(`__service-ready/${event.data.service}`));
+            event.ports[0]?.postMessage({ ok: !!ready });
+        }));
+        return;
+    }
     if (event.data?.type === 'app-version') {
         if (!event.source || new URL(event.source.url).origin !== self.location.origin || !/^[a-f0-9]{64}$/.test(event.data.version)) return;
         event.waitUntil(privateTask(async () => {
@@ -83,10 +197,10 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SONGS && k !== PRIVATE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SONGS && k !== PRIVATE && k !== SERVICES).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Pages and API calls always go to the network (they are per-user); only static assets and the offline page are cached.
+// Prefer live per-user responses; explicitly prepared snapshots are the offline-only fallback.
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     const url = new URL(request.url);
@@ -111,8 +225,15 @@ self.addEventListener('fetch', (event) => {
             let response;
             try { response = await network(request); }
             catch (error) {
-                if (!installed) throw error;
                 await privateQueue;
+                const serviceCache = await caches.open(SERVICES);
+                const client = await self.clients.get(event.clientId);
+                const context = new URL(client?.url || request.referrer || self.registration.scope);
+                const service = /\/plan(?:\.php)?$/.test(context.pathname) ? context.searchParams.get('id') : context.searchParams.get('service');
+                const serviceAccount = (service && /^\d+$/.test(service) ? await serviceCache.match(at(`__service-account/${service}`)) : null)
+                    || await serviceCache.match(serviceKey(at('auth.php?action=me')));
+                if (serviceAccount) return action === 'me' ? serviceAccount : Response.json({ signed_in: null, offline: true });
+                if (!installed) throw error;
                 const cached = await (await caches.open(PRIVATE)).match(at('auth.php?action=me'));
                 if (!cached) throw error;
                 return action === 'me' ? cached : Response.json({ signed_in: null, offline: true });
@@ -151,14 +272,33 @@ self.addEventListener('fetch', (event) => {
         })());
         return;
     }
-    // Play mode (play=1) songs: answer from the cache at once and refresh it in the background, so they also open offline.
-    if (url.searchParams.has('play') && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
-        event.respondWith(caches.open(SONGS).then(async (cache) => {
-            const cached = await cache.match(request);
-            const refresh = network(request).then((response) => { if (response.ok) cache.put(request, response.clone()); return response; });
-            if (cached) { refresh.catch(() => {}); return cached; }
-            return refresh;
-        }));
+    // Saved service pages and charts stay read-only offline; live denials never use cached data.
+    if (url.pathname.endsWith('/services.php') || url.pathname.endsWith('/org.php')
+        || url.pathname.endsWith('/api.php') || /\/(?:plan(?:\.php)?|song(?:\.php)?|listen\.php)$/.test(url.pathname)) {
+        event.respondWith((async () => {
+            try {
+                const response = await network(request);
+                if ([401, 403].includes(response.status)) await privateTask(clearPrivate);
+                if (response.status === 404) await privateTask(async () => {
+                    if (await (await caches.open(SERVICES)).match(serviceKey(request))) await caches.delete(SERVICES);
+                    await (await caches.open(SONGS)).delete(request);
+                });
+                if (response.ok && !response.redirected && url.searchParams.has('play')
+                    && (url.pathname.endsWith('/api.php') || url.pathname.endsWith('/song'))) {
+                    await (await caches.open(SONGS)).put(request, response.clone());
+                }
+                return response;
+            } catch (error) {
+                await privateQueue;
+                const cache = await caches.open(SERVICES);
+                const cached = await cache.match(serviceKey(request));
+                if (cached) return cached;
+                const chart = await (await caches.open(SONGS)).match(request);
+                if (chart) return chart;
+                if (request.mode === 'navigate') return offlinePage();
+                return Response.json({ error: 'This service or chart has not been saved for offline use.', code: 'offline_unavailable' }, { status: 503 });
+            }
+        })());
         return;
     }
     if (request.mode === 'navigate') {
@@ -172,7 +312,7 @@ self.addEventListener('fetch', (event) => {
                     return new Response(await home.text(), { headers });
                 }
             }
-            return caches.match('offline.html');
+            return offlinePage();
         }));
         return;
     }

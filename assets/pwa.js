@@ -116,12 +116,12 @@
         const th = window.WL?.ui === 'th';
         banner.textContent = data.error
             ? (th ? 'ยังบันทึกข้อมูลออฟไลน์ไม่สำเร็จ โปรดเชื่อมต่อแล้วลองอีกครั้ง' : 'Offline data could not be saved. Stay connected and try again.')
-            : (th ? 'ออฟไลน์ — แสดงหน้าแรกและการนมัสการที่บันทึกไว้ ข้อมูลอาจเก่า ดูได้อย่างเดียว กรุณาเชื่อมต่อเพื่อใช้งานหน้าอื่น' : 'Offline — saved homepage and upcoming service. Information may be out of date. Read-only; reconnect to use other pages.');
+            : (th ? 'ออฟไลน์ — แสดงข้อมูลที่บันทึกไว้ ข้อมูลอาจเก่า ดูได้อย่างเดียว กรุณาเชื่อมต่อเพื่อแก้ไข' : 'Offline — showing saved information, which may be out of date. Read-only; reconnect to make changes.');
         if (!data.error) {
             if (data.saved_at) banner.append(document.createTextNode(` (${new Date(data.saved_at).toLocaleString()})`));
             document.documentElement.dataset.offline = 'true';
             const style = document.createElement('style');
-            style.textContent = '[data-offline] #addSong,[data-offline] #adminLink,[data-offline] #songList,[data-offline] .section-head,[data-offline] #contentLangPicker {display:none!important}';
+            style.textContent = '[data-offline] #addSong,[data-offline] #adminLink,[data-offline] #songList,[data-offline] .section-head,[data-offline] #contentLangPicker,[data-offline] #uiLangPicker {display:none!important}';
             document.head.append(style);
         }
     }

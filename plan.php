@@ -127,7 +127,7 @@
         .play-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
         .play-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--soft); }
         .play-nav .button { min-height: 56px; font-size: 18px; }
-        .play-list { position: absolute; inset: 0; z-index: 2; overflow-y: auto; padding: 12px; background: #fff; }
+        .play-list { position: absolute; top: var(--play-list-top, 76px); right: 12px; width: min(400px, calc(100% - 24px)); max-height: min(60dvh, 480px); z-index: 2; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); box-shadow: 0 8px 28px rgb(0 0 0 / 24%); }
         .play-list .item { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 17px; text-align: left; }
         .play-list .item.active { border-color: var(--crimson); box-shadow: inset 4px 0 0 var(--crimson); }
         .play-list .item .num { width: 28px; color: var(--muted); font-weight: 600; }
@@ -154,6 +154,7 @@
 <script src="assets/langs.js"></script>
 <script src="assets/datepick.js"></script>
 <script src="assets/media-player.js"></script>
+<script src="assets/service-offline.js"></script>
 <script>
 (() => {
     const messages = {
@@ -305,8 +306,6 @@
         document.removeEventListener('keydown', playKeys);
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
-        // Drop the cached songs so edits made after the service show up the next time Play mode opens.
-        if (window.caches) caches.delete('wl-songs-v9').catch(() => {});
         playKeys = playVisible = null;
         history.replaceState(null, '', planUrl(service.id));
         showEditor(plan || service, playReturnView);
@@ -314,17 +313,7 @@
     let playKeys = null, playVisible = null;
 
     // The service worker keeps play=1 requests in its song cache, so each song's page and data are warmed here and reopen instantly.
-    const playSrc = (song) => `song?embed=1&play=1&id=${encodeURIComponent(song.song_id)}&lang=${lang}${song.key ? `&key=${encodeURIComponent(song.key)}` : ''}`;
-    const playApi = (song) => `api.php?id=${encodeURIComponent(song.song_id)}&langs=${WL.content.join(',')}&ui=${lang}&play=1`;
-    let playActive = false;
-    async function prefetchPlay(songs, first) {
-        playActive = true;
-        const order = [...songs.slice(first), ...songs.slice(0, first)];
-        for (const song of order) {
-            if (!document.body.classList.contains('playing')) return;
-            await Promise.allSettled([fetch(playApi(song), { credentials: 'same-origin' }), fetch(playSrc(song), { credentials: 'same-origin' })]);
-        }
-    }
+    const playSrc = (song) => `song?embed=1&play=1&id=${encodeURIComponent(song.song_id)}&lang=${lang}&service=${plan.id}${song.key ? `&key=${encodeURIComponent(song.key)}` : ''}`;
 
     // Full-screen mode for use during a service: big Previous/Next buttons, a tappable set list and no site chrome.
     function showPlay(service, startIndex = null) {
@@ -338,17 +327,25 @@
         const title = h('div', { class: 'play-title' });
         const prev = h('button', { class: 'button', type: 'button', text: `← ${t('prev')}`, onclick: () => go(index - 1) });
         const next = h('button', { class: 'button button-primary', type: 'button', text: `${t('next')} →`, onclick: () => go(index + 1) });
-        const list = h('div', { class: 'play-list hidden' });
+        const list = h('div', { id: 'playSongList', class: 'play-list hidden', role: 'region', 'aria-label': t('songList') });
+        const listToggle = h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), 'aria-controls': 'playSongList', 'aria-expanded': 'false', onclick: () => { buildList(); toggleList(list.classList.contains('hidden')); } },
+            h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }));
+        function toggleList(open, focus = false) {
+            list.classList.toggle('hidden', !open);
+            listToggle.setAttribute('aria-expanded', String(open));
+            screen.style.setProperty('--play-list-top', `${screen.querySelector('.play-bar').getBoundingClientRect().bottom + 6}px`);
+            if (open) list.querySelector('.item.active')?.focus();
+            else if (focus) listToggle.focus();
+        }
         const screen = h('div', { class: 'play' },
             h('div', { class: 'play-bar' },
                 h('button', { class: 'button', type: 'button', 'aria-label': t('exitPlay'), title: t('exitPlay'), onclick: () => endPlay(service) },
                     h('span', { 'aria-hidden': 'true', text: '×' }), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
-                h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), onclick: () => { buildList(); list.classList.toggle('hidden'); } },
-                    h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }))),
+                listToggle),
             plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
             h('div', { class: 'play-nav' }, prev, next), list);
         function buildList() {
-            list.replaceChildren(...plan.songs.map((song, i) => h('button', { class: `item${i === index ? ' active' : ''}`, type: 'button', onclick: () => { list.classList.add('hidden'); go(i); } },
+            list.replaceChildren(...plan.songs.map((song, i) => h('button', { class: `item${i === index ? ' active' : ''}`, type: 'button', onclick: () => { toggleList(false, true); go(i); } },
                 h('span', { class: 'num', text: String(i + 1) }), h('span', { class: 'grow', text: songTitle(song) }), h('span', { class: 'key', text: song.key || song.original_key || '' }))));
         }
         function go(i) {
@@ -362,10 +359,17 @@
         }
         editorView = { playIndex: () => index };
         playKeys = (event) => {
+            if (event.key === 'Escape' && !list.classList.contains('hidden')) { event.preventDefault(); toggleList(false, true); return; }
             if (event.target.closest?.('input, textarea, select')) return;
             if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
             else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
         };
+        screen.addEventListener('pointerdown', (event) => {
+            if (!list.contains(event.target) && !listToggle.contains(event.target)) toggleList(false);
+        });
+        frame.addEventListener('load', () => {
+            frame.contentWindow.addEventListener('pointerdown', () => toggleList(false));
+        });
         playVisible = () => { if (document.visibilityState === 'visible') keepAwake(); };
         document.addEventListener('keydown', playKeys);
         document.addEventListener('visibilitychange', playVisible);
@@ -373,7 +377,7 @@
         root.replaceChildren(screen);
         WLTheme.refresh();
         if (plan.songs.length) go(index); else title.textContent = service.title;
-        prefetchPlay(plan.songs, index);
+        WLServiceOffline.prepare(service.id, lang, WL.content, screen);
         keepAwake();
     }
 
@@ -389,8 +393,9 @@
     function showEditor(source, view = null) {
         plan = { ...source, songs: source.songs.map((s) => ({ ...s })) };
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
-        const editable = plan.id ? !!plan.can_edit : canEdit;
-        const manageService = plan.id ? !!plan.can_manage_service : canEdit;
+        const offline = document.documentElement.dataset.offline === 'true';
+        const editable = !offline && (plan.id ? !!plan.can_edit : canEdit);
+        const manageService = !offline && (plan.id ? !!plan.can_manage_service : canEdit);
         const message = h('p', { class: view?.messageClass || 'message', role: 'alert', text: view?.message || '' });
         const setlist = h('div');
         let setlistEditing = view?.editing || false;
@@ -418,7 +423,7 @@
 
         function loadFrame() {
             if (!currentSong) { workspace.replaceChildren(placeholder); return; }
-            const src = `song?embed=1&id=${encodeURIComponent(currentSong.song_id)}&lang=${lang}${currentSong.key ? `&key=${encodeURIComponent(currentSong.key)}` : ''}`;
+            const src = `song?embed=1&id=${encodeURIComponent(currentSong.song_id)}&lang=${lang}&service=${plan.id}${currentSong.key ? `&key=${encodeURIComponent(currentSong.key)}` : ''}`;
             if (!frame.isConnected) workspace.replaceChildren(nav, frame);
             if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
             renderNav();
@@ -597,6 +602,7 @@
             } catch (error) { editorView?.error?.(error.message); }
             finally { saving = false; refreshSaveState(); }
         } },
+            offline ? h('p', { role: 'status', text: lang === 'th' ? 'ออฟไลน์ — ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — saved service, read-only.' }) : null,
             planActions,
             manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
                 h('summary', { text: t('planDetails') }),
@@ -695,6 +701,7 @@
         if (!me.user) { location.href = `login?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`; return; }
         auth.user = me.user;
         auth.csrf = me.csrf || '';
+        if (me.offline) document.documentElement.dataset.offline = 'true';
         WL.init(me);
         lang = WL.ui;
         render();

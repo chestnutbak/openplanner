@@ -46,7 +46,7 @@ function renderHeader(string $active = '', array $options = []): void
         echo '<span class="nav-label" data-wl-nav="' . $key . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>';
     };
     ?>
-    <style id="siteBranding" data-name="<?= $brandName ?>" data-manifest="<?= $publicPage ? 'false' : 'true' ?>">
+    <style id="siteBranding" data-name="<?= $brandName ?>" data-primary="<?= $brand['primary'] ?>" data-accent="<?= $brand['accent'] ?>" data-manifest="<?= $publicPage ? 'false' : 'true' ?>">
         :root { --navy: <?= $brand['primary'] ?> !important; --brand-gradient: linear-gradient(130deg, <?= $brand['primary'] ?> 0%, <?= $brand['accent'] ?> 100%) !important; }
         html:not([data-theme="dark"]) { --ink: <?= $brand['primary'] ?> !important; --crimson: <?= $brand['accent'] ?> !important; --link: <?= $brand['primary'] ?> !important; }
     </style>

@@ -43,31 +43,28 @@ session_write_close();
     <link rel="stylesheet" href="assets/theme.css">
     <script src="assets/theme.js"></script>
     <script src="assets/media-player.js"></script>
+    <script src="assets/service-offline.js"></script>
     <script src="assets/session.js"></script>
     <style>
-        :root { --white: #fff; --ink: #252b49; --line: #d5d8dc; }
+        :root { --white: #fff; --ink: <?= $brand['primary'] ?>; --navy: <?= $brand['primary'] ?>; --crimson: <?= $brand['accent'] ?>; --line: #d5d8dc; }
         * { box-sizing: border-box; }
-        body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 340px; color: var(--ink); background: var(--white); font: 14px system-ui, sans-serif; }
+        body { margin: 0; height: 100dvh; color: var(--ink); background: var(--white); font: 14px system-ui, sans-serif; }
         #appFrame { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; }
-        #listeningPanel { min-width: 0; padding: 8px; border-left: 1px solid var(--line); overflow-y: auto; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+        #listeningPanel { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 100; width: min(360px, calc(100% - 24px)); max-height: 65dvh; padding: 8px; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgb(0 0 0 / 28%); background: var(--white); overflow-y: auto; }
         .player-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
         #recordingTitle { flex: 1; min-width: 0; margin: 0; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         #providerIcon svg { display: block; width: 24px; height: 24px; }
         button, a { color: inherit; }
         button { flex: none; min-width: 44px; min-height: 44px; background: var(--white); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit; }
-        button:focus-visible, a:focus-visible { outline: 3px solid #a91b30; outline-offset: 2px; }
+        button:focus-visible, a:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         #providerFrame { display: block; width: 100%; border: 0; border-radius: 6px; height: 200px; }
         #providerFrame.spotify { height: 152px; }
         .player-links { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
         .player-links a { display: inline-flex; min-height: 32px; align-items: center; }
         #playerError { color: #b51c34; }
-        body.player-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
         [hidden] { display: none !important; }
-        @media (max-width: 900px) {
-            body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(160px, 1fr) auto; }
-            #listeningPanel { border-left: 0; border-top: 1px solid var(--line); max-height: 45dvh; }
-            #providerFrame { width: min(100%, 356px); margin: 0 auto; }
-            #providerFrame.spotify { width: 100%; }
+        @media (max-width: 1250px) {
+            #listeningPanel { bottom: calc(86px + env(safe-area-inset-bottom)); }
         }
     </style>
 </head>
@@ -136,6 +133,7 @@ session_write_close();
             const route = new URL(location.href);
             route.searchParams.delete('stopped');
             history.replaceState(null, '', route);
+            if (app.contentWindow.WL) WLServiceOffline.prepare(service, app.contentWindow.WL.ui, app.contentWindow.WL.content, panel);
         }
         window.WLListening = Object.freeze({ open });
         document.getElementById('stopListening').addEventListener('click', () => {
@@ -171,6 +169,7 @@ session_write_close();
         window.addEventListener('popstate', () => { setTimeout(syncRoute, 0); });
         app.addEventListener('load', () => {
             if (!syncRoute()) return;
+            WLServiceOffline.prepare(Number(new URL(location.href).searchParams.get('service')), app.contentWindow.WL?.ui || (thai ? 'th' : 'en'), app.contentWindow.WL?.content || [initial.media.lang], panel);
             app.contentWindow.addEventListener('pageshow', syncRoute);
             app.contentWindow.addEventListener('wl-auth', async () => {
                 try {
