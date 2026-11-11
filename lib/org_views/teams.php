@@ -33,7 +33,7 @@
                         finally { toggle.disabled = false; }
                     }) }), t('teamLeaderEnabled')),
                     h('p', { class: 'muted', text: t('teamLeaderEnabledHelp') })) : null,
-                leader ? h('form', { class: 'stack', 'data-form-key': `leader-name-${team.id}`, onsubmit: act(async (event) => {
+                leader ? h('form', { class: 'stack', 'data-form-key': `leader-name-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('leaderName')}`, onsubmit: act(async (event) => {
                     event.preventDefault();
                     await post('team_leader_name', { id: team.id, name: leaderName.value }, event.currentTarget);
                     await render();
@@ -85,7 +85,7 @@
                         if (!confirm(t('confirm'))) return;
                         await post('position_delete', { id: p.id }); render();
                     }) }))))))))),
-                h('form', { class: 'row', 'data-form-key': `add-position-${team.id}`, style: 'margin-top:10px', onsubmit: act(async (e) => {
+                h('form', { class: 'row', 'data-form-key': `add-position-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('position1')}`, style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
                     const savedOrg = orgId;
                     addPosition.disabled = true; pos.disabled = true;
@@ -101,7 +101,7 @@
                 }) }, h('div', { class: 'grow' }, pos), addPosition),
                 data.position_pair_groups_ready ? h('details', { class: 'section-details' }, h('summary', { text: t('pairGroups') }),
                     h('p', { class: 'muted', text: t('pairHelp') }),
-                    h('form', { class: 'stack', 'data-form-key': `pairs-${team.id}`, onsubmit: act(async (event) => {
+                    h('form', { class: 'stack', 'data-form-key': `pairs-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('pairGroups')}`, onsubmit: act(async (event) => {
                         event.preventDefault();
                         const ids = pairSelects.map((node) => +node.querySelector('select').value);
                         await post('position_pair_group', { team_id: team.id, positions: ids }, event.currentTarget);
@@ -115,10 +115,12 @@
                     h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })));
         });
         const name = h('input', { maxlength: 100, required: true });
-        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }, e.currentTarget); await render(); }) },
+        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', 'data-team-draft-label': t('addTeam'), onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }, e.currentTarget); await render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready }))));
-        return h('div', {}, h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
+        return h('div', {}, h('div', { class: 'team-drafts stack', 'data-team-drafts': '', hidden: true, role: 'region', 'aria-label': t('unsaved') },
+                h('h2', { text: t('unsaved') }), h('div', { class: 'stack', 'data-team-draft-list': '' })),
+            h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
             !data.position_leader_booking_ready ? h('p', { class: 'message error', text: t('leaderBookingMigration') }) : null,
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
             !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,

@@ -76,6 +76,11 @@ if ($pageForbidden) http_response_code(403);
         .message.error { color: var(--crimson); }
         .message.ok { color: #1f7a3d; }
         .save-state { margin: 0; color: var(--muted); font-size: 13px; }
+        .team-drafts { margin-bottom: 14px; padding: 12px; border: 2px solid #a35400; border-radius: 8px; }
+        .team-drafts[hidden] { display: none; }
+        .team-drafts h2 { margin: 0; }
+        .team-draft { outline: 2px solid #a35400; outline-offset: 4px; border-radius: 4px; }
+        details.team-draft-container > summary::after { content: ' •'; color: #a35400; }
         .service-card.is-past { border-style: dashed; }
         .service-month { margin: 24px 0 12px; }
         .planner-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; }
@@ -248,6 +253,7 @@ if ($pageForbidden) http_response_code(403);
             else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
                 if (node.dataset.saving === 'true') { event.preventDefault(); return; }
                 node.dataset.saving = 'true';
+                updateTeamDrafts();
                 const submittedSnapshot = formSnapshot(node);
                 const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
                 const disabled = buttons.map((button) => button.disabled);
@@ -269,6 +275,7 @@ if ($pageForbidden) http_response_code(403);
                 } finally {
                     delete node.dataset.saving;
                     buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+                    updateTeamDrafts();
                 }
             });
             else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
@@ -362,6 +369,33 @@ if ($pageForbidden) http_response_code(403);
     const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
     const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
     const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
+    function updateTeamDrafts() {
+        const notice = root.querySelector('[data-team-drafts]');
+        if (!notice) return;
+        const forms = [...root.querySelectorAll('form[data-team-draft-label]')];
+        root.querySelectorAll('.team-draft, .team-draft-container').forEach((node) => node.classList.remove('team-draft', 'team-draft-container'));
+        const dirty = forms.filter(isDirty);
+        notice.hidden = !dirty.length;
+        const list = notice.querySelector('[data-team-draft-list]');
+        list.replaceChildren(...dirty.map((form) => {
+            form.classList.add('team-draft');
+            for (let parent = form.parentElement; parent && parent !== root; parent = parent.parentElement) {
+                if (parent.tagName === 'DETAILS') parent.classList.add('team-draft-container');
+            }
+            const submit = form.querySelector('button[type="submit"], button:not([type])');
+            return h('div', { class: 'row between' },
+                h('span', { text: form.dataset.teamDraftLabel }),
+                h('button', { type: 'button', class: 'button small', text: form.dataset.saving === 'true' ? t('saving') : t('save'),
+                    disabled: !submit || submit.disabled || form.dataset.saving === 'true',
+                    onclick: () => {
+                        for (let parent = form.parentElement; parent && parent !== root; parent = parent.parentElement) {
+                            if (parent.tagName === 'DETAILS') parent.open = true;
+                        }
+                        form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        form.requestSubmit(submit);
+                    } }));
+        }));
+    }
     function prepareForms(scope) {
         for (const form of scope.querySelectorAll('form')) {
             if (form.dataset.baseline !== undefined) continue;
@@ -373,6 +407,7 @@ if ($pageForbidden) http_response_code(403);
                 if (formControls(form).includes(event.target)) form.dataset.edited = 'true';
                 state.textContent = isDirty(form) ? t('unsaved') : '';
                 form.querySelector(':scope > .message.error')?.replaceChildren();
+                updateTeamDrafts();
             };
             form.addEventListener('input', update);
             form.addEventListener('change', update);
@@ -600,6 +635,7 @@ if ($pageForbidden) http_response_code(403);
                 form.dispatchEvent(new Event('input'));
             } else if (saveStates.get(form.dataset.formKey)) form.querySelector(':scope > .save-state').textContent = saveStates.get(form.dataset.formKey);
         }
+        updateTeamDrafts();
         for (const [index, control] of [...root.querySelectorAll('input, select, textarea, button, summary, a')].entries()) {
             const form = control.closest('form[data-form-key]');
             control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}` : `control-${index}`;
