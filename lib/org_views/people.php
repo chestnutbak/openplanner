@@ -4,7 +4,7 @@
         const limits = atLeast('admin') ? await get('serving_limits', '&all=1') : null;
         const serviceAvailability = atLeast('admin') ? await get('service_availability', '&all=1') : null;
         const sortedPositions = [...data.teams].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id - b.id)
-            .flatMap((team) => teamPositions(team));
+            .flatMap((team) => teamPositions(team)).filter((position) => !disabledTeamLeader(position));
         const nodes = data.people.map((p) => {
             const name = h('input', { value: p.name, maxlength: 120 }), phone = h('input', { value: p.phone, maxlength: 40, inputmode: 'tel' }), email = h('input', { value: p.email, maxlength: 190, type: 'email' });
             const checks = sortedPositions.map((pos) => {
@@ -23,7 +23,8 @@
                 h('form', { class: 'stack', 'data-form-key': `person-${p.id}`, style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
                     const selected = checks.filter((control) => control.checkbox.checked);
-                    await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: selected.map((control) => control.id),
+                    const hiddenLeaderIds = data.positions.filter((pos) => disabledTeamLeader(pos) && p.position_ids.includes(pos.id)).map((pos) => pos.id);
+                    await post('person_save', { id: p.id, name: name.value, phone: phone.value, email: email.value, position_ids: [...selected.map((control) => control.id), ...hiddenLeaderIds],
                         ...(data.position_skill_levels_ready ? { position_levels: Object.fromEntries(selected.map((control) => [control.id, +control.level.value])) } : {}) }, e.currentTarget);
                     await render();
                 }) }, h('details', { class: 'section-details', open: true }, h('summary', { text: t('details') }), h('div', { class: 'stack' }, field(t('name'), name), field(t('phone'), phone), field(t('email'), email))),
