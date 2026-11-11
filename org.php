@@ -113,6 +113,7 @@ try {
             $songPlannersReady = songPlannersReady($db);
             $leaderFields = teamLeadersReady($db) ? ', leader_position_id, allow_leader_double_booking' : ', NULL AS leader_position_id, 0 AS allow_leader_double_booking';
             $leaderFields .= optionalTeamLeadersReady($db) ? ', leader_enabled' : ', 1 AS leader_enabled';
+            $leaderFields .= teamAutoScheduleReady($db) ? ', auto_schedule_enabled' : ', 1 AS auto_schedule_enabled';
             $leaderFields .= teamSongAccessReady($db) ? ', song_access' : ', 0 AS song_access';
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
@@ -155,7 +156,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -450,6 +451,17 @@ try {
             if (empty($team['leader_position_id'])) fail('invalid', 'This team has no designated leader position.');
             $update = $db->prepare('UPDATE positions SET name = ? WHERE id = ? AND team_id = ?');
             $update->execute([trim($name), (int) $team['leader_position_id'], (int) $team['id']]);
+            $db->commit();
+            respond(['ok' => true]);
+
+        case 'team_auto_schedule':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!teamAutoScheduleReady($db)) fail('migration_required', 'Run migration 019_team_auto_schedule first.', 409);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether auto-scheduling is enabled for this team.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            $team = orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            $db->prepare('UPDATE teams SET auto_schedule_enabled = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $team['id']]);
             $db->commit();
             respond(['ok' => true]);
 

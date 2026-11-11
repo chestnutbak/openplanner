@@ -1,0 +1,2 @@
+ALTER TABLE teams
+    ADD COLUMN auto_schedule_enabled TINYINT UNSIGNED NOT NULL DEFAULT 1;

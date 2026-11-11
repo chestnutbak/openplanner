@@ -15,6 +15,14 @@
             return h('details', { class: 'card section-details', 'data-team-id': team.id },
                 h('summary', { class: 'compact-summary' }, h('span', { class: 'name', text: team.name }),
                     h('span', { class: 'muted', text: `${teamPositions(team).length} ${t('positionsCount')}` })),
+                data.team_auto_schedule_ready ? h('div', { class: 'stack' },
+                    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.auto_schedule_enabled, onchange: inlineAction(async (event) => {
+                        const toggle = event.currentTarget; toggle.disabled = true;
+                        try { await post('team_auto_schedule', { id: team.id, enabled: toggle.checked }); team.auto_schedule_enabled = toggle.checked ? 1 : 0; }
+                        catch (error) { toggle.checked = !!team.auto_schedule_enabled; throw error; }
+                        finally { toggle.disabled = false; }
+                    }) }), t('teamAutoSchedule')),
+                    h('p', { class: 'muted', text: t('teamAutoScheduleHelp') })) : null,
                 data.team_song_access_ready ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.song_access, onchange: inlineAction(async (event) => {
                     const toggle = event.currentTarget; toggle.disabled = true;
                     try { await post('team_song_access', { id: team.id, enabled: toggle.checked }); team.song_access = toggle.checked ? 1 : 0; }
@@ -125,5 +133,6 @@
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
             !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,
             !data.optional_team_leaders_ready ? h('p', { class: 'message error', text: t('optionalLeaderMigration') }) : null,
+            !data.team_auto_schedule_ready ? h('p', { class: 'message error', text: t('teamAutoScheduleMigration') }) : null,
             !data.position_pair_groups_ready ? h('p', { class: 'message error', text: t('pairMigration') }) : null, nodes);
     }
