@@ -119,6 +119,8 @@
         .play-bar .play-title { flex: 1; min-width: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-family: var(--heading-font); font-weight: 600; }
         .play-bar .play-title small { display: block; font-weight: 400; opacity: .75; }
         @media (max-width: 760px) {
+            .listen .listen-youtube { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+            .listen-youtube .provider-label { display: none; }
             .play-bar .play-action-label { display: none; }
             .play-bar .button { min-width: 44px; padding: 0 10px; }
             .play-bar { gap: 6px; }
@@ -213,7 +215,7 @@
     function listenButton(song, media) {
         const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
         const label = `${provider}${song.media.some((other) => other.kind === media.kind && other !== media) ? ` (${media.lang.toUpperCase()})` : ''}`;
-        const button = h('button', { class: 'button small', type: 'button', title: `${t('listenHere')} · ${WL.name(media.lang)}`, 'aria-label': `${t('listenHere')}: ${label} · ${songTitle(song)}`, onclick: (event) => {
+        const button = h('button', { class: `button small listen-${media.kind}`, type: 'button', title: `${t('listenHere')} · ${provider} · ${WL.name(media.lang)}`, 'aria-label': `${t('listenHere')}: ${label} · ${WL.name(media.lang)} · ${songTitle(song)}`, onclick: (event) => {
             event.stopPropagation();
             const src = WLMedia.source(media);
             if (src) {
@@ -237,7 +239,7 @@
             });
             root.append(dialog);
             dialog.showModal();
-        } }, playbackIcon(media.kind), h('span', { text: label }));
+        } }, playbackIcon(media.kind), h('span', { class: 'provider-label', text: label }));
         return button;
     }
     async function call(path, options = {}) {
