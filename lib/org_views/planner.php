@@ -86,13 +86,14 @@
                 const assignments = service.assignments.filter((assignment) => ids.has(assignment.position_id));
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
                 const pair = pairState(service, position.id);
+                const incomplete = pair?.active.length === 1 && pairState(service, pair.group.pairs[pair.active[0]][0])?.incomplete;
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), statusBadge(assignment.status),
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
-                    pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : pair?.incomplete ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
+                    pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
                     !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id)
                         ? assignmentPicker(service, position, positions.length > 1 ? positions : null, name) : null);
             }));
