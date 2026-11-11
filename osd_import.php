@@ -34,7 +34,7 @@ try {
                 respond(['songs' => []]);
             }
             $songs = osdSearch($query, 20, $wantedLangs, $uiLang);
-            $local = $db->prepare('SELECT source_song_id, id FROM songs WHERE source_origin = ? AND source_song_id = ?');
+            $local = $db->prepare('SELECT id FROM songs WHERE source_origin = ? AND source_song_id = ?');
             foreach ($songs as &$song) {
                 $local->execute([osdOrigin(), $song['source_song_id']]);
                 $song['local_id'] = ($id = $local->fetchColumn()) === false ? null : (int) $id;
