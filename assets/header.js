@@ -1,9 +1,9 @@
 // Shared header behaviour: translated labels, sign-in state, visible links and the account disclosure.
 (() => {
     const labels = {
-        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', suggestions: 'Suggestions', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
-        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', suggestions: 'ข้อเสนอแก้ไข', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
-        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', suggestions: 'အကြံပြုချက်များ', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
+        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
+        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
+        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
     };
     let user = null;
     let offlineIdentity = false;
@@ -33,7 +33,6 @@
         document.getElementById('orgSettingsMenu')?.classList.toggle('hidden', !admin);
         if (!admin) document.getElementById('orgSettingsMenu')?.removeAttribute('open');
     }
-    let pendingCount = null;
     let alertCount = null;
     Object.assign(labels.en, { alertUnavailable: 'Operational alerts unavailable', operationalAlerts: 'Operational alerts' });
     Object.assign(labels.th, { alertUnavailable: 'ไม่สามารถโหลดการแจ้งเตือนระบบ', operationalAlerts: 'การแจ้งเตือนระบบ' });
@@ -86,11 +85,6 @@
                 admin.title = text('operationalAlerts');
             }
         }
-        const reviewer = !offlineIdentity && !!user && ['admin', 'editor'].includes(user.role);
-        document.getElementById('suggestLink')?.classList.toggle('hidden', !reviewer);
-        if (reviewer && pendingCount === null) { pendingCount = 0; fetch('suggest.php?action=count', { credentials: 'same-origin' }).then((r) => r.json()).then((c) => { pendingCount = c.pending || 0; paint(); }).catch(() => {}); }
-        const link = document.getElementById('suggestLink');
-        if (link && pendingCount) link.textContent += ` (${pendingCount})`;
     }
 
     function setOpen(open) {
@@ -144,7 +138,7 @@
     function loadUser() {
         const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
         session.then(async (me) => {
-            user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; pendingCount = null; alertCount = null;
+            user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; alertCount = null;
             if (!user || offlineIdentity) organizations = [];
             paint(); loadAlerts();
             if (user && !offlineIdentity) {

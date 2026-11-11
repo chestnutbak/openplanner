@@ -1,6 +1,8 @@
 # Split plan: opensongdatabase + openplanner
 
-Status: proposal. Nothing has been moved yet.
+Historical proposal: the split has since happened, and several decisions below
+changed. This document describes the original plan, not the current file map or
+implementation. See the README and AGENTS.md for current Planner behavior.
 
 ## Target repos
 

@@ -8,11 +8,6 @@ return [
     // Public account/church signup and self-service organization creation are disabled by default.
     // Invitation signup and site-admin account/organization creation remain available.
     // 'public_registration' => true,
-    // Optional absolute public URL (no trailing slash), used for canonical links and the sitemap.
-    // 'site_url' => 'https://your-site.example',
-    // Defaults to false on stg/staging/dev/test hosts and localhost; true elsewhere.
-    // Set false on any other non-production deployment to keep it out of search results.
-    // 'search_indexing' => false,
     // Enables https://your-site/migrate.php. Use a long random string (24+ chars), e.g. php -r "echo bin2hex(random_bytes(24));"
     'migrate_token' => '',
     // Song source defaults to https://worshipdb.asia. Optional server override (HTTPS, or HTTP for localhost) and token:
