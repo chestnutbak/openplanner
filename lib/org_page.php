@@ -303,6 +303,10 @@ if ($pageForbidden) http_response_code(403);
     };
     const atLeast = (need) => ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(need);
     const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
+    const disabledTeamLeader = (position) => {
+        const team = data.teams.find((item) => item.id === position.team_id);
+        return !!team && team.leader_position_id === position.id && !team.leader_enabled;
+    };
     function teamPositions(team, byPriority = false) {
         return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
             Number(b.id === team.leader_position_id) - Number(a.id === team.leader_position_id)
@@ -472,6 +476,8 @@ if ($pageForbidden) http_response_code(403);
         messages.th.noOrg = 'คุณยังไม่ได้อยู่ในองค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
     }
     Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
+    Object.assign(messages.en, { teamLeaderEnabled: 'Use team leader position', teamLeaderDisabled: 'Team leader position disabled', teamLeaderEnabledHelp: 'When disabled, no new leader assignments are scheduled. Existing assignments, skills and settings are kept for re-enabling. Remove the leader from any alternative pair before disabling.', optionalLeaderMigration: 'Run migration 018_optional_team_leaders to enable the team leader switch.' });
+    Object.assign(messages.th, { teamLeaderEnabled: 'ใช้ตำแหน่งหัวหน้าทีม', teamLeaderDisabled: 'ปิดตำแหน่งหัวหน้าทีม', teamLeaderEnabledHelp: 'เมื่อปิดจะไม่มอบหมายหัวหน้าทีมใหม่ แต่ยังเก็บเวร ทักษะ และการตั้งค่าที่มีไว้เพื่อเปิดใช้อีกครั้ง หากตำแหน่งนี้อยู่ในคู่ทางเลือก ให้ลบออกจากคู่ก่อนปิด', optionalLeaderMigration: 'รัน migration 018_optional_team_leaders เพื่อเปิดใช้สวิตช์หัวหน้าทีม' });
     Object.assign(messages.en, { pairGroups: 'Alternative position pairs', pairHelp: 'Choose four different positions in this team, each needing one person. Only one pair of different people can serve at a service. Auto-scheduling fills a complete pair; manual scheduling can temporarily leave a pair incomplete.', pairFirstA: 'First pair: position 1', pairFirstB: 'First pair: position 2', pairSecondA: 'Second pair: position 1', pairSecondB: 'Second pair: position 2', pairSave: 'Save pairs', pairRemove: 'Remove pairs', pairChoose: 'Choose a position', pairIncomplete: 'Paired position is not assigned', pairConflict: 'Conflicting pair assignments; choose one pair with one different person per position.', pairInactive: 'Other pair selected', pairMigration: 'Run migration 017_position_pair_groups to enable alternative position pairs.' });
     Object.assign(messages.th, { pairGroups: 'คู่ตำแหน่งทางเลือก', pairHelp: 'เลือกสี่ตำแหน่งที่ต่างกันในทีมนี้ โดยแต่ละตำแหน่งต้องการหนึ่งคน แต่ละการนมัสการใช้ได้เพียงหนึ่งคู่และต้องเป็นคนละคน ระบบจัดเวรอัตโนมัติจะจัดให้ครบคู่ ส่วนการจัดด้วยตนเองอาจยังไม่ครบคู่ชั่วคราว', pairFirstA: 'คู่แรก: ตำแหน่ง 1', pairFirstB: 'คู่แรก: ตำแหน่ง 2', pairSecondA: 'คู่ที่สอง: ตำแหน่ง 1', pairSecondB: 'คู่ที่สอง: ตำแหน่ง 2', pairSave: 'บันทึกคู่', pairRemove: 'ลบคู่', pairChoose: 'เลือกตำแหน่ง', pairIncomplete: 'ยังไม่ได้มอบหมายตำแหน่งคู่', pairConflict: 'การมอบหมายคู่ขัดแย้งกัน กรุณาเลือกหนึ่งคู่และใช้คนละคนในแต่ละตำแหน่ง', pairInactive: 'เลือกอีกคู่แล้ว', pairMigration: 'รัน migration 017_position_pair_groups เพื่อเปิดใช้คู่ตำแหน่งทางเลือก' });
     Object.assign(messages.en, { pairUnavailable: 'No complete eligible pair is available' });

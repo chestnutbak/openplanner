@@ -4,7 +4,7 @@
                 const positions = teamPositions(team);
                 return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => {
                     const state = pairState(service, p.id);
-                    return h('option', { value: p.id, text: p.name, disabled: !!(state?.blocked || state?.conflict) });
+                    return h('option', { value: p.id, text: p.name, disabled: disabledTeamLeader(p) || !!(state?.blocked || state?.conflict) });
                 })) : null;
             }));
         const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });

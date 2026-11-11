@@ -23,7 +23,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
         return ['assignments' => [], 'unfilled' => []];
     }
 
-    $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0
+    $positions = array_values(array_filter(schedulingPositions($db, $orgId), static fn ($p) => (int) $p['slots'] > 0 && !disabledLeaderPosition($p)
         && ($teamIds === null || in_array((int) $p['team_id'], $teamIds, true))));
     $positionsById = array_column($positions, null, 'id');
     $groupByPosition = [];

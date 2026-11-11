@@ -83,6 +83,18 @@ function teamLeadersReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME IN ('leader_position_id', 'allow_leader_double_booking')")->fetchColumn() === 2;
 }
 
+function optionalTeamLeadersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME = 'leader_enabled'")->fetchColumn() === 1;
+}
+
+function disabledLeaderPosition(array $position): bool
+{
+    return (int) ($position['leader_position_id'] ?? 0) === (int) $position['id']
+        && empty($position['leader_enabled']);
+}
+
 function fiveLevelPriorityReady(PDO $db): bool
 {
     static $ready;
@@ -191,6 +203,7 @@ function serviceUnavailability(PDO $db, int $orgId): array
 function schedulingPositions(PDO $db, int $orgId): array
 {
     $leaderFields = teamLeadersReady($db) ? 't.leader_position_id, t.allow_leader_double_booking' : 'NULL AS leader_position_id, 0 AS allow_leader_double_booking';
+    $leaderFields .= optionalTeamLeadersReady($db) ? ', t.leader_enabled' : ', 1 AS leader_enabled';
     $statement = $db->prepare("SELECT p.*, t.name AS team, $leaderFields FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY t.position_order, p.name, p.id");
     $statement->execute([$orgId]);
     return $statement->fetchAll();
@@ -275,6 +288,7 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services): array
         $result[(int) $service['id']] = [];
         foreach ($positions as $position) {
             $result[(int) $service['id']][(int) $position['id']] = [];
+            if (disabledLeaderPosition($position)) continue;
             foreach ($people as $personId) {
                 if (isset($unavailable[(int) $service['id']][$personId])) continue;
                 foreach ($busy[$personId] ?? [] as $assignment) {

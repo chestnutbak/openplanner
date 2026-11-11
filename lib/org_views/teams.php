@@ -19,6 +19,18 @@
                     catch (error) { toggle.checked = !!team.song_access; throw error; }
                     finally { toggle.disabled = false; }
                 }) }), t('songAccess')) : null,
+                data.optional_team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
+                    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.leader_enabled, onchange: inlineAction(async (event) => {
+                        const toggle = event.currentTarget;
+                        toggle.disabled = true;
+                        try {
+                            await post('team_leader_enabled', { id: team.id, enabled: toggle.checked });
+                            team.leader_enabled = toggle.checked ? 1 : 0;
+                            await render();
+                        } catch (error) { toggle.checked = !!team.leader_enabled; throw error; }
+                        finally { toggle.disabled = false; }
+                    }) }), t('teamLeaderEnabled')),
+                    h('p', { class: 'muted', text: t('teamLeaderEnabledHelp') })) : null,
                 !data.position_leader_booking_ready && data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
                     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.allow_leader_double_booking, onchange: inlineAction(async (event) => {
                         const toggle = event.currentTarget;
@@ -35,7 +47,8 @@
                         h('colgroup', {}, h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'peopleNeeded', 'settings'].map((key) => h('th', { scope: 'col', text: t(key) })))),
                         h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row' },
-                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name })),
+                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name }),
+                    disabledTeamLeader(p) ? h('div', { class: 'muted', text: t('teamLeaderDisabled') }) : null),
                     h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: inlineAction(async (e) => {
                         const input = e.target; input.disabled = true;
                         try { await post('position_slots', { id: p.id, slots: +input.value }); p.slots = +input.value; }
@@ -100,5 +113,6 @@
             !data.position_leader_booking_ready ? h('p', { class: 'message error', text: t('leaderBookingMigration') }) : null,
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
             !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,
+            !data.optional_team_leaders_ready ? h('p', { class: 'message error', text: t('optionalLeaderMigration') }) : null,
             !data.position_pair_groups_ready ? h('p', { class: 'message error', text: t('pairMigration') }) : null, nodes);
     }

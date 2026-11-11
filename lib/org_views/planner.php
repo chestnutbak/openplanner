@@ -29,7 +29,8 @@
             h('option', { value: '', text: t('allTeams') }),
             data.teams.map((team) => h('option', { value: team.id, text: team.name, selected: String(team.id) === plannerTeam })));
         const visibleTeams = data.teams.filter((team) => !plannerTeam || String(team.id) === plannerTeam);
-        const visiblePositions = visibleTeams.flatMap((team) => teamPositions(team, true));
+        const visiblePositions = visibleTeams.flatMap((team) => teamPositions(team, true)).filter((position) =>
+            !disabledTeamLeader(position) || services.some((service) => service.assignments.some((assignment) => assignment.position_id === position.id)));
         const navigation = h('div', { class: 'planner-toolbar' },
             h('strong', { text: monthLabel }),
             h('div', { class: 'row' },
@@ -51,6 +52,7 @@
             const assignments = service.assignments.filter((assignment) => positionIds.has(assignment.position_id));
             const countedGroups = new Set();
             for (const position of visiblePositions) {
+                if (disabledTeamLeader(position)) continue;
                 const state = pairState(service, position.id);
                 if (state) {
                     if (countedGroups.has(state.group.team_id)) continue;
@@ -63,8 +65,8 @@
         }
         const summary = h('p', { class: 'planner-summary', role: 'status' },
             ...[[openSlots, 'openSlots'], [pending, 'pendingResponses'], [conflicts, 'conflicts']].map(([count, label]) => h('span', { text: `${t(label)}: ${count}` })));
-        const rows = visibleTeams.flatMap((team) => teamPositions(team, true).map((position) => h('tr', {},
-            h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: team.name })),
+        const rows = visiblePositions.map((position) => h('tr', {},
+            h('th', { scope: 'row' }, h('div', { class: 'name', text: position.name }), h('div', { class: 'muted', text: data.teams.find((team) => team.id === position.team_id)?.name || '' }), disabledTeamLeader(position) ? h('div', { class: 'muted', text: t('teamLeaderDisabled') }) : null),
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => assignment.position_id === position.id);
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
@@ -75,8 +77,8 @@
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : pair?.incomplete ? h('p', { class: 'message error', text: t('pairIncomplete') }) : pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
-                    !pair?.blocked && !pair?.conflict && filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
-            }))));
+                    !disabledTeamLeader(position) && !pair?.blocked && !pair?.conflict && filledSlots < position.slots && canPlanTeam(position.team_id) ? assignmentPicker(service, position) : null);
+            })));
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
                 h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
