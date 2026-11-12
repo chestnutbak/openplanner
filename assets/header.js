@@ -1,5 +1,11 @@
 // Shared header behaviour: translated labels, sign-in state, visible links and the account disclosure.
 (() => {
+    document.addEventListener('pointerdown', (event) => {
+        document.documentElement.dataset.inputMethod = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer';
+    }, true);
+    document.addEventListener('keydown', (event) => {
+        if (!event.metaKey && !event.ctrlKey && !event.altKey) document.documentElement.dataset.inputMethod = 'keyboard';
+    }, true);
     const labels = {
         en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
         th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },

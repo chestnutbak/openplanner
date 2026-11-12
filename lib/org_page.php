@@ -236,6 +236,7 @@ if ($pageForbidden) http_response_code(403);
     let plannerMonth = null;
     let plannerDraft = null;
     let plannerLeaseToken = '';
+    let beforeOrgNavigation = null;
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
     let mySettingsOpen = false;
@@ -423,11 +424,19 @@ if ($pageForbidden) http_response_code(403);
     window.addEventListener('pageshow', () => { allowUnload = false; });
     window.addEventListener('beforeunload', (event) => { if (!allowUnload && hasDirty()) { event.preventDefault(); event.returnValue = ''; } });
     window.addEventListener('wl-before-update', (event) => { if (hasDirty()) event.preventDefault(); });
-    document.addEventListener('click', (event) => {
+    document.addEventListener('click', async (event) => {
         const link = event.target.closest('a[href]');
-        if (link && !event.defaultPrevented && !link.target && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (link && !event.defaultPrevented && !link.target && !link.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
             if (!canLeave()) event.preventDefault();
-            else allowUnload = true;
+            else {
+                allowUnload = true;
+                const target = new URL(link.href, location.href);
+                if (beforeOrgNavigation && ['http:', 'https:'].includes(target.protocol) && (target.origin !== location.origin || target.pathname !== location.pathname || target.search !== location.search)) {
+                    event.preventDefault();
+                    try { await beforeOrgNavigation(); location.href = target.href; }
+                    catch (error) { allowUnload = false; say(error.message); }
+                }
+            }
         }
     });
     function showDialog(title, content) {
@@ -654,6 +663,7 @@ if ($pageForbidden) http_response_code(403);
         if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
         const picker = h('select', { id: 'organizationPicker', 'aria-label': t('switchOrg'), onchange: act(async (e) => {
             if (!canLeave()) { e.target.value = String(orgId); return; }
+            if (beforeOrgNavigation) await beforeOrgNavigation();
             allowUnload = true;
             location.href = `${pageConfig.file}?org=${encodeURIComponent(e.target.value)}`;
         }) },

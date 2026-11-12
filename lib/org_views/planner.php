@@ -7,13 +7,27 @@
     let leasePending = null;
     let leaseTimer = null;
     let leaseNotice = null;
+    let leaseLeaving = false;
+    let leaseResuming = null;
+
+    function pausePlannerLease() {
+        leaseActive = false;
+        clearTimeout(leaseTimer);
+        root.inert = true;
+        root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = true; });
+    }
+
+    function enablePlannerLease() {
+        root.inert = false;
+        root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = false; });
+    }
 
     async function acquirePlannerLease() {
         if (leasePending) return leasePending;
         leasePending = post('planner_lease', { token: plannerLeaseToken }).then(() => {
+            if (leaseLeaving || document.hidden) { pausePlannerLease(); return; }
             leaseActive = true;
-            root.inert = false;
-            root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = false; });
+            if (!leaseResuming) enablePlannerLease();
             leaseNotice?.remove(); leaseNotice = null;
             clearTimeout(leaseTimer);
             leaseTimer = setTimeout(renewPlannerLease, 30000);
@@ -21,10 +35,7 @@
         return leasePending;
     }
     function showPlannerLeaseError(error) {
-        leaseActive = false;
-        clearTimeout(leaseTimer);
-        root.inert = true;
-        root.querySelectorAll('dialog').forEach((dialog) => { dialog.inert = true; });
+        pausePlannerLease();
         if (!leaseNotice) {
             leaseNotice = h('div', { class: 'card stack', role: 'alert', style: 'position:fixed;z-index:10000;top:1rem;left:1rem;right:1rem;max-width:40rem;margin:auto' });
             document.body.append(leaseNotice);
@@ -32,26 +43,61 @@
         leaseNotice.replaceChildren(h('p', { text: `${t('plannerLocked')} ${error.message}` }),
             h('button', { type: 'button', class: 'button button-primary', text: t('plannerRetry'), onclick: async (event) => {
                 event.currentTarget.disabled = true;
-                try { await acquirePlannerLease(); await render(); }
+                try { await resumePlannerLease(); }
                 catch (nextError) { showPlannerLeaseError(nextError); }
             } }));
     }
     async function renewPlannerLease() {
+        if (leaseLeaving || document.hidden) return;
         try { await acquirePlannerLease(); }
         catch (error) { showPlannerLeaseError(error); }
     }
+    async function resumePlannerLease() {
+        if (leaseResuming || leaseLeaving || document.hidden || !orgId || !auth.user) return leaseResuming;
+        pausePlannerLease();
+        leaseResuming = (async () => {
+            if (leasePending) await leasePending;
+            await acquirePlannerLease();
+            if (!leaseActive) return;
+            await render();
+            if (leaseActive && !leaseLeaving && !document.hidden) enablePlannerLease();
+        })().catch(showPlannerLeaseError).finally(() => { leaseResuming = null; });
+        return leaseResuming;
+    }
+    beforeOrgNavigation = async () => {
+        leaseLeaving = true;
+        pausePlannerLease();
+        try {
+            if (leasePending) await leasePending;
+            await post('planner_lease', { token: plannerLeaseToken, release: true });
+        } catch (error) {
+            leaseLeaving = false;
+            showPlannerLeaseError(error);
+            throw error;
+        }
+    };
     window.addEventListener('pagehide', () => {
-        clearTimeout(leaseTimer);
-        leaseActive = false;
+        leaseLeaving = true;
+        pausePlannerLease();
         const release = () => fetch('org.php?action=planner_lease', {
             method: 'POST', credentials: 'same-origin', keepalive: true,
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf },
             body: JSON.stringify({ org: orgId, token: plannerLeaseToken, release: true }),
+        }).then((response) => {
+            if (!response.ok) throw new Error(`Planner lease release failed (${response.status}).`);
         }).catch((error) => console.warn('Planner lease release failed.', error));
         if (leasePending) leasePending.finally(release).catch(() => {});
         else release();
     });
-    window.addEventListener('pageshow', (event) => { if (event.persisted) renewPlannerLease(); });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) { leaseLeaving = false; void resumePlannerLease(); }
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pausePlannerLease();
+        else void resumePlannerLease();
+    });
+    window.addEventListener('focus', () => { void resumePlannerLease(); });
+    window.addEventListener('online', () => { void resumePlannerLease(); });
 
     let draftBusy = false;
     async function updatePlannerDraft(next, commit = false) {
@@ -123,7 +169,11 @@
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
         plannerMonth = month;
         const changeMonth = (value) => act(async () => { if (!canLeave()) return; plannerDraft = null; plannerMonth = value; writeRoute(); await render(); });
-        const teamFilter = h('select', { 'aria-label': t('teams'), onchange: () => { plannerTeam = teamFilter.value; render().catch((error) => say(error.message)); } },
+        const teamFilter = h('select', { 'aria-label': t('teams'), onchange: () => {
+            plannerTeam = teamFilter.value;
+            if (document.documentElement.dataset.inputMethod === 'touch') teamFilter.blur();
+            render().catch((error) => say(error.message));
+        } },
             h('option', { value: '', text: t('allTeams') }),
             data.teams.map((team) => h('option', { value: team.id, text: team.name, selected: String(team.id) === plannerTeam })));
         const visibleTeams = data.teams.filter((team) => !plannerTeam || String(team.id) === plannerTeam);
