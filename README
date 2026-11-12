@@ -247,6 +247,8 @@ Every page links `manifest.webmanifest` and registers `sw.js`, so the site can b
 
 Push uses Web Push with VAPID. The key pair is generated automatically on first use and stored in `app_settings` (requires PHP's openssl extension); optionally set `notify.vapid_subject` (a `mailto:` or https URL) in `config.local.php`. Pushes carry no content: the service worker fetches the pending message from `push.php?action=inbox` after waking up. iOS delivers web push only to apps added to the home screen (iOS 16.4+). The site must be served over HTTPS.
 
+Subscriptions accept only HTTPS endpoints on the supported Google/FCM, Mozilla, Apple and Windows push-service hosts, with no URL credentials, fragments or nonstandard ports. Delivery rechecks stored endpoints and never follows redirects, preventing subscriptions from directing the notification worker to arbitrary or internal services. Previously stored unsupported endpoints are logged by numeric subscription ID and removed; affected devices must enable notifications again. Adding another browser push provider requires updating the shared endpoint validator.
+
 ### Pretty URLs
 Pages are served without the extension (/songs, /song?id=1, /plan, /team, /login, /signup) and the home page lives at the bare domain; /songs.php and /index.php redirect permanently. The rules are in .htaccess (Apache mod_rewrite, `RewriteBase /`). API endpoints such as uth.php and org.php keep their names. If nginx serves the site directly it needs the equivalent: `location / { try_files $uri $uri.php $uri/ =404; }` for the page names.
 

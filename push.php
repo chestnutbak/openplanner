@@ -30,8 +30,8 @@ try {
     $input = jsonBody();
 
     if ($action === 'subscribe') {
-        $endpoint = (string) ($input['endpoint'] ?? '');
-        if (!preg_match('#^https://[^\s]{10,1000}$#', $endpoint)) {
+        $endpoint = $input['endpoint'] ?? null;
+        if (!is_string($endpoint) || !validPushEndpoint($endpoint)) {
             fail('invalid', 'Invalid subscription.');
         }
         $db->prepare('INSERT INTO push_subscriptions (user_id, endpoint_hash, endpoint, user_agent) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), endpoint = VALUES(endpoint)')
