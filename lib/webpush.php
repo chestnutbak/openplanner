@@ -16,8 +16,8 @@ function validPushEndpoint(string $endpoint): bool
         return false;
     }
     $host = strtolower($parts['host'] ?? '');
-    return in_array($host, ['fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'], true)
-        || preg_match('/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.notify\.windows\.com$/', $host) === 1;
+    return in_array($host, ['fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com'], true)
+        || preg_match('/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:push\.apple\.com|notify\.windows\.com)$/', $host) === 1;
 }
 
 function b64url(string $data): string
