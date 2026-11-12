@@ -66,6 +66,16 @@
         filter();
         const name = h('input', { maxlength: 120, required: true });
         const add = h('details', { class: 'card section-details' }, h('summary', { text: t('addPerson') }),
-            h('form', { class: 'stack', 'data-form-key': 'add-person', onsubmit: act(async (e) => { e.preventDefault(); await post('person_save', { name: name.value }, e.currentTarget); await render(); }) }, field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
+            h('form', { class: 'stack', 'data-form-key': 'add-person', onsubmit: act(async (e) => {
+                e.preventDefault();
+                const person = await post('person_save', { name: name.value }, e.currentTarget);
+                peopleQuery = ''; peopleTeam = '';
+                await render();
+                const card = root.querySelector(`details[data-person-id="${person.id}"]`);
+                if (!card) throw new Error(t('requestFailed'));
+                card.open = true;
+                card.querySelector('summary').focus({ preventScroll: true });
+                card.scrollIntoView({ block: 'start' });
+            }) }, field(t('name'), name), h('button', { class: 'button button-primary', text: t('add') })));
         return h('div', {}, h('p', { class: 'muted', text: t('peopleAutoSaveHelp') }), h('div', { class: 'row filterbar' }, field(t('searchPeople'), search), field(t('teams'), teamFilter)), nodes, empty, add);
     }
