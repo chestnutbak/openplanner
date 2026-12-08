@@ -13,7 +13,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, mbstring, simplexml, curl
+          extensions: pdo_mysql, mbstring, simplexml, curl, zip
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -21,3 +21,5 @@ jobs:
         run: |
           find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
           node tests/check-js.cjs
+          php tests/releases.php
+          php tests/update-installer.php

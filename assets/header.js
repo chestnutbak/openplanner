@@ -38,8 +38,11 @@
         if (!admin) document.getElementById('orgSettingsMenu')?.removeAttribute('open');
     }
     let alertCount = null;
+    let updateAvailable = null;
     Object.assign(labels.en, { alertUnavailable: 'Operational alerts unavailable', operationalAlerts: 'Operational alerts' });
     Object.assign(labels.th, { alertUnavailable: 'ไม่สามารถโหลดการแจ้งเตือนระบบ', operationalAlerts: 'การแจ้งเตือนระบบ' });
+    Object.assign(labels.en, { updateAvailable: 'OpenPlanner update available' });
+    Object.assign(labels.th, { updateAvailable: 'มี OpenPlanner เวอร์ชันใหม่' });
     labels.en.skipContent = 'Skip to content';
     labels.th.skipContent = 'ข้ามไปยังเนื้อหา';
     const text = (key) => ((labels[window.WL?.ui] || labels.en)[key]) ?? labels.en[key];
@@ -80,13 +83,17 @@
         contentPicker?.classList.toggle('hidden', !canAccessSongs || contentPicker.dataset.context !== 'songs');
         const admin = document.getElementById('adminLink');
         if (admin && user?.role === 'admin') {
-            admin.href = alertCount ? 'admin#system' : 'admin';
+            admin.href = alertCount || updateAvailable ? 'admin#system' : 'admin';
             if (alertCount === 'error') {
                 admin.textContent += ' (!)';
                 admin.title = text('alertUnavailable');
             } else {
                 admin.textContent += alertCount ? ` (${alertCount})` : '';
                 admin.title = text('operationalAlerts');
+            }
+            if (updateAvailable) {
+                admin.textContent += ' ↑';
+                admin.title = `${text('updateAvailable')}: ${updateAvailable}`;
             }
         }
     }
@@ -132,7 +139,9 @@
         try {
             const response = await fetch('monitoring.php?action=count', { credentials: 'same-origin' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            alertCount = (await response.json()).pending;
+            const data = await response.json();
+            alertCount = data.pending;
+            updateAvailable = data.update_available || null;
         } catch (error) {
             alertCount = 'error';
             console.error('Operational alerts unavailable:', error);
@@ -142,7 +151,7 @@
     function loadUser() {
         const session = window.WL?.sessionInfo ? WL.sessionInfo() : fetch('auth.php?action=me', { credentials: 'same-origin' }).then(r => r.json());
         session.then(async (me) => {
-            user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; alertCount = null;
+            user = me.user || null; offlineIdentity = me.offline === true; canAccessSongs = me.can_access_songs === true; alertCount = null; updateAvailable = null;
             if (!user || offlineIdentity) organizations = [];
             paint(); loadAlerts();
             if (user && !offlineIdentity) {

@@ -89,6 +89,22 @@
         Object.assign(messages.th, { lvl_viewer: 'ผู้ชม (ดูอย่างเดียว)', lvl_song_plan: 'ผู้วางแผนเพลง' });
         Object.assign(messages.en, { allRoles: 'All roles', allStatuses: 'All statuses', cancel: 'Cancel', noUsers: 'No matching users.', appearanceLanguages: 'Appearance and languages', operationsMaintenance: 'Operations and maintenance' });
         Object.assign(messages.th, { allRoles: 'ทุกสิทธิ์', allStatuses: 'ทุกสถานะ', cancel: 'ยกเลิก', noUsers: 'ไม่พบผู้ใช้ที่ตรงกัน', appearanceLanguages: 'รูปแบบหน้าจอและภาษา', operationsMaintenance: 'การทำงานและบำรุงรักษาระบบ' });
+        Object.assign(messages.en, { softwareUpdates: 'Software updates', checkUpdates: 'Check for updates', updateInstalled: 'Installed release',
+            updateAvailable: 'Update available', updateNone: 'No newer release detected.', updateUnversioned: 'This installation has no release version. Install an official release package to enable update detection.',
+            updateFailed: 'The last automatic check failed. Check server logs.', updateRelease: 'View release', updateInstall: 'Install update',
+            updateSkip: 'Skip the built-in backup for this update', updateConfirm: 'Install this release? Users will be locked out during maintenance.',
+            updateConfirmSkip: 'The built-in backup will be skipped. Confirm that you have a verified external database and files backup, or accept the risk of data loss.',
+            updateHelp: 'A database and files backup is created in the private update directory unless skipped. Failed migrations may require restoring both backups before maintenance can be cleared.',
+            updateNeedsConfig: 'To install updates, enable PHP ZIP and cURL and configure a writable private update directory outside the web root.',
+            updateSuccess: 'Update installed. Reload this page. Backup directory:', updateNoBackup: 'No built-in backup was created.' });
+        Object.assign(messages.th, { softwareUpdates: 'อัปเดตซอฟต์แวร์', checkUpdates: 'ตรวจสอบอัปเดต', updateInstalled: 'เวอร์ชันที่ติดตั้ง',
+            updateAvailable: 'มีเวอร์ชันใหม่', updateNone: 'ไม่พบเวอร์ชันใหม่', updateUnversioned: 'การติดตั้งนี้ไม่มีหมายเลขรุ่น ติดตั้งแพ็กเกจทางการเพื่อเปิดการตรวจสอบอัปเดต',
+            updateFailed: 'การตรวจสอบอัตโนมัติล่าสุดล้มเหลว โปรดดูบันทึกเซิร์ฟเวอร์', updateRelease: 'ดูรุ่นที่เผยแพร่', updateInstall: 'ติดตั้งอัปเดต',
+            updateSkip: 'ข้ามการสำรองข้อมูลในตัวสำหรับอัปเดตนี้', updateConfirm: 'ติดตั้งรุ่นนี้หรือไม่? ผู้ใช้จะเข้าใช้งานไม่ได้ระหว่างบำรุงรักษา',
+            updateConfirmSkip: 'จะข้ามการสำรองข้อมูลในตัว ยืนยันว่ามีข้อมูลสำรองฐานข้อมูลและไฟล์ภายนอกที่ตรวจสอบแล้ว หรือยอมรับความเสี่ยงข้อมูลสูญหาย',
+            updateHelp: 'ระบบสำรองฐานข้อมูลและไฟล์ในโฟลเดอร์อัปเดตส่วนตัว เว้นแต่เลือกข้าม หากการอัปเดตฐานข้อมูลล้มเหลวอาจต้องกู้คืนทั้งสองส่วนก่อนปิดโหมดบำรุงรักษา',
+            updateNeedsConfig: 'เปิดส่วนขยาย PHP ZIP และ cURL และกำหนดโฟลเดอร์อัปเดตส่วนตัวที่เขียนได้และอยู่นอกเว็บรูทก่อนติดตั้ง',
+            updateSuccess: 'ติดตั้งอัปเดตแล้ว กรุณาโหลดหน้านี้ใหม่ โฟลเดอร์สำรอง:', updateNoBackup: 'ไม่ได้สร้างข้อมูลสำรองในตัว' });
         let lang = WL.ui;
         let me = null;
         let csrf = '';
@@ -307,7 +323,47 @@
             };
             return h('div', {},
                 group('appearanceLanguages', brandingCard(), phoneticsCard()),
-                group('operationsMaintenance', alertsCard(), h('details', { class: 'card' }, h('summary', { text: t('migrations') }), migrationsCard())));
+                group('operationsMaintenance', updatesCard(), alertsCard(), h('details', { class: 'card' }, h('summary', { text: t('migrations') }), migrationsCard())));
+        }
+
+        function updatesCard() {
+            const content = h('div', { class: 'stack', 'aria-live': 'polite' });
+            const box = h('p', { class: 'message', role: 'alert' });
+            const skip = h('input', { type: 'checkbox', id: 'updateSkipBackup' });
+            const button = h('button', { type: 'button', class: 'button', text: t('checkUpdates'), onclick: async () => {
+                button.disabled = true;
+                try { show(await call('release_updates.php?action=check', {})); window.dispatchEvent(new Event('wl-alerts')); }
+                catch (error) { showMessage(box, error.message); }
+                finally { button.disabled = false; }
+            } });
+            function show(status) {
+                box.textContent = '';
+                const parts = [h('p', { text: `${t('updateInstalled')}: ${status.installed || '—'}` })];
+                if (!status.installed) parts.push(h('p', { text: t('updateUnversioned') }));
+                else if (status.available) {
+                    parts.push(h('p', { text: `${t('updateAvailable')}: ${status.available}` }));
+                    parts.push(h('a', { class: 'button', href: `https://github.com/chestnutbak/openplanner/releases/tag/${encodeURIComponent(status.available)}`, target: '_blank', rel: 'noopener noreferrer', text: t('updateRelease') }));
+                    const install = h('button', { class: 'button button-primary', type: 'button', text: t('updateInstall'), onclick: async () => {
+                        if (!window.confirm(t('updateConfirm')) || (skip.checked && !window.confirm(t('updateConfirmSkip')))) return;
+                        install.disabled = true; button.disabled = true; box.textContent = '';
+                        try {
+                            const result = await call('release_updates.php?action=install', { tag: status.available, skip_backup: skip.checked });
+                            content.replaceChildren(h('p', { text: `${t('updateSuccess')} ${result.backup || t('updateNoBackup')}` }));
+                            showMessage(box, t('updateSuccess'), 'ok');
+                        } catch (error) {
+                            showMessage(box, error.message);
+                            install.disabled = false;
+                        } finally { button.disabled = false; }
+                    } });
+                    if (status.install_ready) parts.push(h('label', {}, skip, document.createTextNode(` ${t('updateSkip')}`)), install);
+                } else parts.push(h('p', { text: t('updateNone') }));
+                if (status.error) parts.push(h('p', { class: 'message error', text: t('updateFailed') }));
+                if (!status.install_ready) parts.push(h('p', { class: 'message error', text: t('updateNeedsConfig') }));
+                parts.push(h('p', { class: 'muted', text: t('updateHelp') }));
+                content.replaceChildren(...parts);
+            }
+            call('release_updates.php?action=status').then(show).catch((error) => showMessage(box, error.message));
+            return h('section', { class: 'card stack' }, h('h2', { text: t('softwareUpdates') }), content, button, box);
         }
 
         function phoneticsCard() {

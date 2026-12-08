@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Web push subscription management and the inbox the service worker reads when a push arrives.
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/notify.php';
+require_once __DIR__ . '/lib/releases.php';
 
 try {
     $db = db();
@@ -20,7 +21,9 @@ try {
         $lang = $db->prepare('SELECT ui_lang FROM users WHERE id = ?');
         $lang->execute([$user['id']]);
         $lang = $lang->fetchColumn() === 'th' ? 'th' : 'en';
-        respond(['items' => notificationInbox($db, $user['id'], $lang), 'brand_name' => siteBranding()['name']]);
+        $items = notificationInbox($db, $user['id'], $lang);
+        $items = array_merge($items, releaseNoticeInbox($db, (int) $user['id'], $lang, __DIR__));
+        respond(['items' => $items, 'brand_name' => siteBranding()['name']]);
     }
 
     if ($method !== 'POST') {

@@ -23,6 +23,9 @@ function config(): array
     return $config ??= require __DIR__ . '/../config.php';
 }
 
+require_once __DIR__ . '/update_maintenance.php';
+enterApplicationGate();
+
 function publicRegistrationEnabled(): bool
 {
     return (config()['public_registration'] ?? false) === true;
