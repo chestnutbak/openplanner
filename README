@@ -18,6 +18,12 @@ generic offline notifications and the authenticator issuer remain OpenPlanner.
 
 A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a song library imported from opensongdatabase and editable locally by site admins/editors. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
 
+## License
+
+OpenPlanner is licensed under the GNU Affero General Public License, version 3
+or (at your option) any later version. See [LICENSE](LICENSE). Third-party
+components and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ### Local song edits and phonetics
 
 Apply **008_local_song_edits** through Admin > System before saving local edits.
