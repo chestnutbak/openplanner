@@ -1,7 +1,7 @@
 Options -Indexes
 
 # Never serve configuration, source helpers, SQL or stored files directly (Apache; nginx needs equivalent rules, see README).
-<FilesMatch "^(config(\.local)?\.php|config\.local\.php\.example|schema\.sql|.*\.sql|.*\.md|README.*)$">
+<FilesMatch "^(\.openplanner-(maintenance|update\.lock)|config(\.local)?\.php|config\.local\.php\.example|schema\.sql|.*\.sql|.*\.md|README.*)$">
     Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>
