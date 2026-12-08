@@ -18,14 +18,6 @@ generic offline notifications and the authenticator issuer remain OpenPlanner.
 
 A PHP and MySQL worship planning tool: service plans, teams and scheduling, with a song library imported from opensongdatabase and editable locally by site admins/editors. Each chart is stored in its original key. The browser transposes chord markers for display without changing the saved song.
 
-## Public product website
-
-The standalone static landing page is in `website/`. Publish that directory as
-the document root for `https://openplanner.asia/`; it has no PHP, database or
-build-step requirement. Keep it on the public domain separately from the
-members-only planner application. Access to planner accounts remains
-invitation-based.
-
 ### Local song edits and phonetics
 
 Apply **008_local_song_edits** through Admin > System before saving local edits.
