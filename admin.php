@@ -94,17 +94,17 @@
             updateFailed: 'The last automatic check failed. Check server logs.', updateRelease: 'View release', updateInstall: 'Install update',
             updateSkip: 'Skip the built-in backup for this update', updateConfirm: 'Install this release? Users will be locked out during maintenance.',
             updateConfirmSkip: 'The built-in backup will be skipped. Confirm that you have a verified external database and files backup, or accept the risk of data loss.',
-            updateHelp: 'A database and files backup is created in the private update directory unless skipped. Failed migrations may require restoring both backups before maintenance can be cleared.',
-            updateNeedsConfig: 'To install updates, enable PHP ZIP and cURL and configure a writable private update directory outside the web root.',
-            updateSuccess: 'Update installed. Reload this page. Backup directory:', updateNoBackup: 'No built-in backup was created.' });
+            updateHelp: 'A temporary database and files backup is created unless skipped, then deleted after verification. Failed migrations may require restoring both backups before maintenance can be cleared.',
+            updateNeedsConfig: 'To install updates, enable PHP ZIP and cURL and allow access to writable application files and a private system temporary directory outside the web root.',
+            updateSuccess: 'Update installed and verified. Reload this page.', updateCleanupFailed: 'The update succeeded, but temporary files could not be removed. Check the private server logs.' });
         Object.assign(messages.th, { softwareUpdates: 'อัปเดตซอฟต์แวร์', checkUpdates: 'ตรวจสอบอัปเดต', updateInstalled: 'เวอร์ชันที่ติดตั้ง',
             updateAvailable: 'มีเวอร์ชันใหม่', updateNone: 'ไม่พบเวอร์ชันใหม่', updateUnversioned: 'การติดตั้งนี้ไม่มีหมายเลขรุ่น ติดตั้งแพ็กเกจทางการเพื่อเปิดการตรวจสอบอัปเดต',
             updateFailed: 'การตรวจสอบอัตโนมัติล่าสุดล้มเหลว โปรดดูบันทึกเซิร์ฟเวอร์', updateRelease: 'ดูรุ่นที่เผยแพร่', updateInstall: 'ติดตั้งอัปเดต',
             updateSkip: 'ข้ามการสำรองข้อมูลในตัวสำหรับอัปเดตนี้', updateConfirm: 'ติดตั้งรุ่นนี้หรือไม่? ผู้ใช้จะเข้าใช้งานไม่ได้ระหว่างบำรุงรักษา',
             updateConfirmSkip: 'จะข้ามการสำรองข้อมูลในตัว ยืนยันว่ามีข้อมูลสำรองฐานข้อมูลและไฟล์ภายนอกที่ตรวจสอบแล้ว หรือยอมรับความเสี่ยงข้อมูลสูญหาย',
-            updateHelp: 'ระบบสำรองฐานข้อมูลและไฟล์ในโฟลเดอร์อัปเดตส่วนตัว เว้นแต่เลือกข้าม หากการอัปเดตฐานข้อมูลล้มเหลวอาจต้องกู้คืนทั้งสองส่วนก่อนปิดโหมดบำรุงรักษา',
-            updateNeedsConfig: 'เปิดส่วนขยาย PHP ZIP และ cURL และกำหนดโฟลเดอร์อัปเดตส่วนตัวที่เขียนได้และอยู่นอกเว็บรูทก่อนติดตั้ง',
-            updateSuccess: 'ติดตั้งอัปเดตแล้ว กรุณาโหลดหน้านี้ใหม่ โฟลเดอร์สำรอง:', updateNoBackup: 'ไม่ได้สร้างข้อมูลสำรองในตัว' });
+            updateHelp: 'ระบบสำรองฐานข้อมูลและไฟล์ชั่วคราวเว้นแต่เลือกข้าม และลบหลังตรวจสอบสำเร็จ หากการอัปเดตล้มเหลวอาจต้องกู้คืนทั้งสองส่วนก่อนปิดโหมดบำรุงรักษา',
+            updateNeedsConfig: 'เปิดส่วนขยาย PHP ZIP และ cURL และอนุญาตให้เขียนไฟล์แอปและโฟลเดอร์ชั่วคราวส่วนตัวนอกเว็บรูท',
+            updateSuccess: 'ติดตั้งและตรวจสอบอัปเดตแล้ว กรุณาโหลดหน้านี้ใหม่', updateCleanupFailed: 'อัปเดตสำเร็จแต่ลบไฟล์ชั่วคราวไม่ได้ โปรดดูบันทึกเซิร์ฟเวอร์ส่วนตัว' });
         let lang = WL.ui;
         let me = null;
         let csrf = '';
@@ -348,8 +348,8 @@
                         install.disabled = true; button.disabled = true; box.textContent = '';
                         try {
                             const result = await call('release_updates.php?action=install', { tag: status.available, skip_backup: skip.checked });
-                            content.replaceChildren(h('p', { text: `${t('updateSuccess')} ${result.backup || t('updateNoBackup')}` }));
-                            showMessage(box, t('updateSuccess'), 'ok');
+                            content.replaceChildren(h('p', { text: t('updateSuccess') }));
+                            showMessage(box, result.cleanup_warning ? t('updateCleanupFailed') : t('updateSuccess'), result.cleanup_warning ? 'error' : 'ok');
                         } catch (error) {
                             showMessage(box, error.message);
                             install.disabled = false;

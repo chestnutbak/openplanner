@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function updatePrivateDirectory(): ?string
+function updateLegacyDirectory(): ?string
 {
     $configured = (string) (config()['updates']['private_dir'] ?? (getenv('UPDATE_PRIVATE_DIR') ?: ''));
     if ($configured === '') return null;
@@ -16,6 +16,24 @@ function updatePrivateDirectory(): ?string
         $publicPath = PHP_OS_FAMILY === 'Windows' ? strtolower($publicPath) : $publicPath;
         if ($candidate === $publicPath || str_starts_with($candidate . DIRECTORY_SEPARATOR, $publicPath . DIRECTORY_SEPARATOR)) {
             throw new RuntimeException('The update private directory must be outside the web and application roots.');
+        }
+    }
+    return $path;
+}
+
+function updateTempDirectory(string $root): string
+{
+    $path = realpath(sys_get_temp_dir());
+    $applicationRoot = realpath($root);
+    $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    if ($path === false || $applicationRoot === false || !is_dir($path) || !is_writable($path)) {
+        throw new RuntimeException('The system temporary directory is unavailable.');
+    }
+    foreach (array_filter([$applicationRoot, $documentRoot]) as $publicPath) {
+        $candidate = PHP_OS_FAMILY === 'Windows' ? strtolower($path) : $path;
+        $publicPath = PHP_OS_FAMILY === 'Windows' ? strtolower($publicPath) : $publicPath;
+        if ($candidate === $publicPath || str_starts_with($candidate . DIRECTORY_SEPARATOR, $publicPath . DIRECTORY_SEPARATOR)) {
+            throw new RuntimeException('The system temporary directory must be outside the web and application roots.');
         }
     }
     return $path;
@@ -41,17 +59,39 @@ function updateMaintenanceResponse(): never
     exit;
 }
 
-function enterApplicationGate(): void
+function enterApplicationGate(?string $root = null): void
 {
     try {
-        $directory = updatePrivateDirectory();
-        if ($directory === null) return;
-        $lock = fopen($directory . DIRECTORY_SEPARATOR . 'openplanner-update.lock', 'c+');
+        $legacy = updateLegacyDirectory();
+        if ($legacy !== null) {
+            $legacyLock = fopen($legacy . DIRECTORY_SEPARATOR . 'openplanner-update.lock', 'c+');
+            if ($legacyLock === false || !flock($legacyLock, LOCK_SH | LOCK_NB)) {
+                if (is_resource($legacyLock)) fclose($legacyLock);
+                updateMaintenanceResponse();
+            }
+            if (is_file($legacy . DIRECTORY_SEPARATOR . 'openplanner-maintenance')) {
+                flock($legacyLock, LOCK_UN);
+                fclose($legacyLock);
+                updateMaintenanceResponse();
+            }
+            $GLOBALS['openplanner_legacy_update_lock'] = $legacyLock;
+        }
+        $root ??= dirname(__DIR__);
+        $marker = $root . DIRECTORY_SEPARATOR . '.openplanner-maintenance';
+        $path = $root . DIRECTORY_SEPARATOR . '.openplanner-update.lock';
+        if (is_link($marker) || is_file($marker)) updateMaintenanceResponse();
+        if (is_link($path)) throw new RuntimeException('The update lock cannot be a symbolic link.');
+        $lock = @fopen($path, 'c+');
+        if ($lock === false && is_file($path)) $lock = @fopen($path, 'r');
+        if ($lock === false && !file_exists($path) && !is_file($marker)) {
+            error_log('The application update lock is unavailable; installing updates is disabled.');
+            return;
+        }
         if ($lock === false || !flock($lock, LOCK_SH | LOCK_NB)) {
             if (is_resource($lock)) fclose($lock);
             updateMaintenanceResponse();
         }
-        if (is_file($directory . DIRECTORY_SEPARATOR . 'openplanner-maintenance')) {
+        if (is_link($marker) || is_file($marker)) {
             flock($lock, LOCK_UN);
             fclose($lock);
             updateMaintenanceResponse();
@@ -63,14 +103,19 @@ function enterApplicationGate(): void
     }
 }
 
-function beginUpdateMaintenance(string $directory): void
+function beginUpdateMaintenance(string $root, ?string $workName = null): void
 {
-    $marker = $directory . DIRECTORY_SEPARATOR . 'openplanner-maintenance';
+    if ($workName !== null && !preg_match('/^openplanner-update-[a-f0-9]{32}$/D', $workName)) {
+        throw new RuntimeException('Invalid temporary update directory.');
+    }
+    $marker = $root . DIRECTORY_SEPARATOR . '.openplanner-maintenance';
     $handle = @fopen($marker, 'x');
     if ($handle === false) throw new RuntimeException('An update or recovery is already in progress.');
-    $written = fwrite($handle, "Update in progress. Restore the backup before removing this marker after a failure.\n");
+    $message = "Update in progress. Restore the backup before removing this marker after a failure.\n";
+    if ($workName !== null) $message .= "Temporary work directory: $workName\n";
+    $written = fwrite($handle, $message);
     $closed = fclose($handle);
-    if ($written === false || !$closed) {
+    if ($written !== strlen($message) || !$closed) {
         if (!unlink($marker)) error_log('Could not clear the incomplete maintenance marker.');
         throw new RuntimeException('Could not write the maintenance marker.');
     }
@@ -89,9 +134,9 @@ function beginUpdateMaintenance(string $directory): void
     throw new RuntimeException('Existing requests did not finish in time. Try again.');
 }
 
-function finishUpdateMaintenance(string $directory): void
+function finishUpdateMaintenance(string $root): void
 {
-    $marker = $directory . DIRECTORY_SEPARATOR . 'openplanner-maintenance';
+    $marker = $root . DIRECTORY_SEPARATOR . '.openplanner-maintenance';
     if (!unlink($marker)) throw new RuntimeException('Could not clear the maintenance marker.');
     $lock = $GLOBALS['openplanner_update_lock'] ?? null;
     if (is_resource($lock)) flock($lock, LOCK_UN);

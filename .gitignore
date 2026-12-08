@@ -1,2 +1,4 @@
 config.local.php
 /storage/
+/.openplanner-update.lock
+/.openplanner-maintenance

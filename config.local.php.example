@@ -17,6 +17,5 @@ return [
     // 'captcha' => ['provider' => 'hcaptcha', 'site_key' => '', 'secret' => ''],
     // Web push contact (optional): 'notify' => ['vapid_subject' => 'mailto:you@example.com'],
     // Scheduled release checks: send this secret in the X-OpenPlanner-Update-Token header (32+ random characters).
-    // The private directory must exist, be writable by PHP, and be outside all public web paths.
-    // 'updates' => ['check_token' => '', 'private_dir' => '/path/outside-web-root/openplanner-updates'],
+    // 'updates' => ['check_token' => ''],
 ];

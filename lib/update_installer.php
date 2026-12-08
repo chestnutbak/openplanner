@@ -8,7 +8,7 @@ function updatePath(string $path): bool
     if ($path === '' || strlen($path) > 240 || !preg_match('#^[A-Za-z0-9._/-]+$#D', $path)
         || str_starts_with($path, '/') || str_ends_with($path, '/')) return false;
     foreach (explode('/', $path) as $part) if ($part === '' || $part === '.' || $part === '..') return false;
-    return !in_array($path, ['config.local.php', 'release-manifest.json'], true)
+    return !in_array($path, ['config.local.php', 'release-manifest.json', '.openplanner-update.lock', '.openplanner-maintenance'], true)
         && !str_starts_with($path, 'storage/') && !str_starts_with($path, '.git/');
 }
 
@@ -275,6 +275,7 @@ function updateFilesBackup(string $root, string $path): void
         foreach ($iterator as $entry) {
             $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($entry->getPathname(), strlen($root) + 1));
             if ($relative === '.git' || str_starts_with($relative, '.git/')) continue;
+            if (in_array($relative, ['.openplanner-update.lock', '.openplanner-maintenance'], true)) continue;
             if ($entry->isLink()) throw new RuntimeException('The built-in files backup does not support symbolic links.');
             if ($entry->isDir()) {
                 if (!$zip->addEmptyDir($relative)) throw new RuntimeException('Could not back up a directory.');
@@ -316,6 +317,29 @@ function updateVerifyReleaseMigrations(array $applied, array $files): void
     }
 }
 
+function updateVerifyInstalledFiles(string $root, string $stage, array $old, array $new): void
+{
+    foreach ($new['files'] as $path => $hash) {
+        $target = updateSafePath($root, $path);
+        if (!is_file($target) || !hash_equals($hash, (string) hash_file('sha256', $target))) {
+            throw new RuntimeException('Installed release file verification failed: ' . $path);
+        }
+    }
+    foreach (array_diff_key($old['files'], $new['files']) as $path => $_) {
+        if (file_exists(updateSafePath($root, $path))) throw new RuntimeException('An obsolete release file remains: ' . $path);
+    }
+    $installed = $root . DIRECTORY_SEPARATOR . 'release-manifest.json';
+    $expected = $stage . DIRECTORY_SEPARATOR . 'release-manifest.json';
+    if (is_link($installed) || !is_file($installed) || !is_file($expected)) {
+        throw new RuntimeException('Installed release manifest verification failed.');
+    }
+    $expectedHash = hash_file('sha256', $expected);
+    $installedHash = hash_file('sha256', $installed);
+    if (!is_string($expectedHash) || !is_string($installedHash) || !hash_equals($expectedHash, $installedHash)) {
+        throw new RuntimeException('Installed release manifest verification failed.');
+    }
+}
+
 function updateRemoveWork(string $directory): void
 {
     if (!is_dir($directory) || is_link($directory)) throw new RuntimeException('Invalid update work directory.');
@@ -348,12 +372,21 @@ function updateReplaceFile(string $source, string $target): void
 function installRelease(PDO $db, string $root, string $requestedTag, bool $skipBackup): array
 {
     if (!extension_loaded('zip') || !extension_loaded('curl')) throw new RuntimeException('The ZIP and cURL extensions are required.');
-    $private = updatePrivateDirectory();
-    if ($private === null) throw new RuntimeException('Configure an update private directory outside the web root first.');
+    $temporary = updateTempDirectory($root);
     $latest = fetchLatestRelease();
     if ($latest === null || $latest['tag'] !== $requestedTag) throw new RuntimeException('The requested release is no longer the latest stable release.');
-    $work = $private . DIRECTORY_SEPARATOR . 'update-' . bin2hex(random_bytes(16));
-    if (!mkdir($work, 0700)) throw new RuntimeException('Could not create a private update directory.');
+    $work = $temporary . DIRECTORY_SEPARATOR . 'openplanner-update-' . bin2hex(random_bytes(16));
+    $oldUmask = umask(0077);
+    try {
+        if (!mkdir($work, 0700)) throw new RuntimeException('Could not create a private temporary update directory.');
+    } finally {
+        umask($oldUmask);
+    }
+    $permissions = fileperms($work);
+    if ($permissions === false || (PHP_OS_FAMILY !== 'Windows' && (($permissions & 0077) !== 0))) {
+        if (!rmdir($work)) error_log('Could not remove an unsafe temporary update directory.');
+        throw new RuntimeException('The temporary update directory is not private.');
+    }
     $stage = $work . DIRECTORY_SEPARATOR . 'stage';
     try {
         if (!mkdir($stage, 0700)) throw new RuntimeException('Could not create a release staging directory.');
@@ -363,21 +396,19 @@ function installRelease(PDO $db, string $root, string $requestedTag, bool $skipB
         try { updateRemoveWork($work); } catch (Throwable $cleanup) { error_log($cleanup->__toString()); }
         throw $error;
     }
-    return applyStagedRelease($db, $root, $private, $work, $new, $skipBackup);
+    return applyStagedRelease($db, $root, $work, $new, $skipBackup);
 }
 
-function applyStagedRelease(PDO $db, string $root, string $private, string $work, array $new, bool $skipBackup): array
+function applyStagedRelease(PDO $db, string $root, string $work, array $new, bool $skipBackup): array
 {
     $stage = $work . DIRECTORY_SEPARATOR . 'stage';
-    $archive = $work . DIRECTORY_SEPARATOR . 'release.zip';
     $maintenance = false;
     $mutating = false;
-    $keepBackup = false;
     $oldUmask = umask(0077);
     try {
         updateVerifyInstallation($root, $new);
         updateVerifySchema($db, $root, $new);
-        beginUpdateMaintenance($private);
+        beginUpdateMaintenance($root, basename($work));
         $maintenance = true;
         $old = updateVerifyInstallation($root, $new);
         updateVerifySchema($db, $root, $new);
@@ -385,7 +416,6 @@ function applyStagedRelease(PDO $db, string $root, string $private, string $work
             try {
                 updateDatabaseBackup($db, $work . DIRECTORY_SEPARATOR . 'database.sql');
                 updateFilesBackup($root, $work . DIRECTORY_SEPARATOR . 'files.zip');
-                $keepBackup = true;
             } catch (Throwable $error) {
                 error_log('Pre-update backup failed: ' . $error->__toString());
                 throw new UpdateBackupException('The built-in backup failed. Create a verified external backup before retrying or explicitly skip it.', 0, $error);
@@ -406,20 +436,25 @@ function applyStagedRelease(PDO $db, string $root, string $private, string $work
         runMigrations($db, $root . '/migrations', static function (string $line) use (&$log): void { $log[] = $line; });
         updateReplaceFile($stage . DIRECTORY_SEPARATOR . 'release-manifest.json', $root . DIRECTORY_SEPARATOR . 'release-manifest.json');
         $db->exec("UPDATE release_update_state SET available_tag = '', last_error = '', checked_at = NULL WHERE id = 1");
-        finishUpdateMaintenance($private);
-        $maintenance = false;
-        if (is_file($archive) && !unlink($archive)) error_log('Could not remove the downloaded release archive.');
-        try {
-            updateRemoveWork($stage);
-            if (!$keepBackup && !rmdir($work)) error_log('Could not remove the empty update work directory.');
-        } catch (Throwable $cleanup) {
-            error_log('Could not remove temporary update files: ' . $cleanup->getMessage());
+        updateVerifyInstalledFiles($root, $stage, $old, $new);
+        updateVerifySchema($db, $root, $new);
+        if ((int) $db->query('SELECT COUNT(*) FROM release_update_state WHERE id = 1')->fetchColumn() !== 1) {
+            throw new RuntimeException('Database verification failed.');
         }
-        return ['version' => $new['version'], 'backup' => $keepBackup ? $work : null, 'migrations' => $log];
+        finishUpdateMaintenance($root);
+        $maintenance = false;
+        $cleanupWarning = false;
+        try {
+            updateRemoveWork($work);
+        } catch (Throwable $cleanup) {
+            $cleanupWarning = true;
+            error_log('Could not remove temporary update files from ' . $work . ': ' . $cleanup->getMessage());
+        }
+        return ['version' => $new['version'], 'cleanup_warning' => $cleanupWarning, 'migrations' => $log];
     } catch (Throwable $error) {
         if ($maintenance && !$mutating) {
             try {
-                finishUpdateMaintenance($private);
+                finishUpdateMaintenance($root);
                 $maintenance = false;
             } catch (Throwable $cleanup) {
                 error_log($cleanup->__toString());

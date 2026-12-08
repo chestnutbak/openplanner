@@ -5,8 +5,15 @@ require_once __DIR__ . '/lib/releases.php';
 
 function updateEnvironment(array $status): array
 {
+    try {
+        updateTempDirectory(__DIR__);
+        $temporaryReady = true;
+    } catch (RuntimeException $error) {
+        error_log('Update temporary storage unavailable: ' . $error->getMessage());
+        $temporaryReady = false;
+    }
     $status['install_ready'] = extension_loaded('zip') && extension_loaded('curl')
-        && updatePrivateDirectory() !== null && is_resource($GLOBALS['openplanner_update_lock'] ?? null);
+        && $temporaryReady && is_writable(__DIR__) && is_resource($GLOBALS['openplanner_update_lock'] ?? null);
     return $status;
 }
 
@@ -49,8 +56,7 @@ try {
             fail('backup_failed', $error->getMessage(), 409);
         } catch (Throwable $error) {
             error_log('Release installation failed: ' . $error->__toString());
-            $private = updatePrivateDirectory();
-            if ($private !== null && is_file($private . DIRECTORY_SEPARATOR . 'openplanner-maintenance')) {
+            if (is_file(__DIR__ . DIRECTORY_SEPARATOR . '.openplanner-maintenance')) {
                 fail('recovery_required', 'Update interrupted after changes began. Restore the database and application files before clearing maintenance; check private server logs.', 500);
             }
             fail('install_failed', 'Update could not be installed. Check the private server logs.', 500);
