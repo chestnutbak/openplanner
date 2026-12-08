@@ -83,6 +83,24 @@ function teamLeadersReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME IN ('leader_position_id', 'allow_leader_double_booking')")->fetchColumn() === 2;
 }
 
+function optionalTeamLeadersReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME = 'leader_enabled'")->fetchColumn() === 1;
+}
+
+function teamAutoScheduleReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME = 'auto_schedule_enabled'")->fetchColumn() === 1;
+}
+
+function disabledLeaderPosition(array $position): bool
+{
+    return (int) ($position['leader_position_id'] ?? 0) === (int) $position['id']
+        && empty($position['leader_enabled']);
+}
+
 function fiveLevelPriorityReady(PDO $db): bool
 {
     static $ready;
@@ -105,6 +123,62 @@ function positionLeaderBookingReady(PDO $db): bool
 {
     static $ready;
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME = 'allow_team_lead'")->fetchColumn() === 1;
+}
+
+function positionPairGroupsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'position_pair_groups'")->fetchColumn() === 1;
+}
+
+function positionPairGroups(PDO $db, int $orgId): array
+{
+    if (!positionPairGroupsReady($db)) return [];
+    $statement = $db->prepare('SELECT g.* FROM position_pair_groups g JOIN teams t ON t.id = g.team_id WHERE t.org_id = ?');
+    $statement->execute([$orgId]);
+    $groups = [];
+    foreach ($statement->fetchAll() as $row) {
+        $groups[] = ['team_id' => (int) $row['team_id'], 'pairs' => [
+            [(int) $row['first_a'], (int) $row['first_b']],
+            [(int) $row['second_a'], (int) $row['second_b']],
+        ]];
+    }
+    return $groups;
+}
+
+function pairGroupState(array $group, array $assignedPositions): array
+{
+    $active = [];
+    foreach ($group['pairs'] as $index => $pair) {
+        if (array_intersect($pair, $assignedPositions)) $active[] = $index;
+    }
+    return $active;
+}
+
+function pairPositionConflict(array $groups, int $positionId, array $assignedPositions): bool
+{
+    foreach ($groups as $group) {
+        foreach ($group['pairs'] as $index => $pair) {
+            if (!in_array($positionId, $pair, true)) continue;
+            $active = pairGroupState($group, $assignedPositions);
+            return in_array($positionId, $assignedPositions, true) || ($active && $active !== [$index]);
+        }
+    }
+    return false;
+}
+
+function pairPersonConflict(array $groups, int $positionId, int $personId, array $assignments): bool
+{
+    foreach ($groups as $group) {
+        foreach ($group['pairs'] as $pair) {
+            if (!in_array($positionId, $pair, true)) continue;
+            $partner = $pair[0] === $positionId ? $pair[1] : $pair[0];
+            foreach ($assignments as $assignment) {
+                if ((int) $assignment['position_id'] === $partner && (int) $assignment['person_id'] === $personId) return true;
+            }
+        }
+    }
+    return false;
 }
 
 function serviceAvailabilityReady(PDO $db): bool
@@ -135,6 +209,8 @@ function serviceUnavailability(PDO $db, int $orgId): array
 function schedulingPositions(PDO $db, int $orgId): array
 {
     $leaderFields = teamLeadersReady($db) ? 't.leader_position_id, t.allow_leader_double_booking' : 'NULL AS leader_position_id, 0 AS allow_leader_double_booking';
+    $leaderFields .= optionalTeamLeadersReady($db) ? ', t.leader_enabled' : ', 1 AS leader_enabled';
+    $leaderFields .= teamAutoScheduleReady($db) ? ', t.auto_schedule_enabled' : ', 1 AS auto_schedule_enabled';
     $statement = $db->prepare("SELECT p.*, t.name AS team, $leaderFields FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY t.position_order, p.name, p.id");
     $statement->execute([$orgId]);
     return $statement->fetchAll();
@@ -201,10 +277,11 @@ function schedulablePeople(PDO $db, int $orgId): array
     return $statement->fetchAll();
 }
 
-function eligibleServicePeople(PDO $db, int $orgId, array $services): array
+function eligibleServicePeople(PDO $db, int $orgId, array $services, ?int $positionId = null): array
 {
     $unavailable = serviceUnavailability($db, $orgId);
     $positions = schedulingPositions($db, $orgId);
+    if ($positionId !== null) $positions = array_values(array_filter($positions, static fn ($position) => (int) $position['id'] === $positionId));
     $people = array_map('intval', array_column(schedulablePeople($db, $orgId), 'id'));
     $busy = [];
     foreach (schedulingAssignments($db, $orgId, $services) as $assignment) {
@@ -219,6 +296,7 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services): array
         $result[(int) $service['id']] = [];
         foreach ($positions as $position) {
             $result[(int) $service['id']][(int) $position['id']] = [];
+            if (disabledLeaderPosition($position)) continue;
             foreach ($people as $personId) {
                 if (isset($unavailable[(int) $service['id']][$personId])) continue;
                 foreach ($busy[$personId] ?? [] as $assignment) {
@@ -241,6 +319,29 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services): array
 function lockOrgSchedule(PDO $db, int $orgId): void
 {
     $db->prepare('SELECT id FROM organizations WHERE id = ? FOR UPDATE')->execute([$orgId]);
+}
+
+function plannerLeaseReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'planner_leases'")->fetchColumn() === 1;
+}
+
+function requirePlannerLease(PDO $db, int $orgId, int $userId, bool $required): void
+{
+    if (!plannerLeaseReady($db)) {
+        if ($required) fail('migration_required', 'Run migration 020_planner_leases before using the master planner.', 409);
+        return;
+    }
+    $query = $db->prepare('SELECT user_id, token_hash FROM planner_leases WHERE org_id = ? AND expires_at > NOW()');
+    $query->execute([$orgId]);
+    $lease = $query->fetch();
+    $token = (string) ($_SERVER['HTTP_X_PLANNER_TOKEN'] ?? '');
+    if (!$lease && !$required && $token === '') return;
+    if (!$lease || (int) $lease['user_id'] !== $userId || !preg_match('/^[a-f0-9]{64}$/', $token)
+        || !hash_equals($lease['token_hash'], hash('sha256', $token))) {
+        fail('planner_locked', 'The master planner is in use or your planner session has expired.', 409);
+    }
 }
 
 // Caller owns the transaction so organization, membership and roster creation stay atomic.

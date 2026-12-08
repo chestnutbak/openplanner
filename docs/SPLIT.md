@@ -2,7 +2,7 @@
 
 Historical proposal: the split has since happened, and several decisions below
 changed. This document describes the original plan, not the current file map or
-implementation. See the README and AGENTS.md for current Planner behavior.
+implementation. See the wiki and AGENTS.md for current Planner behavior.
 
 ## Target repos
 

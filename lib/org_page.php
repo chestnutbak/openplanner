@@ -76,6 +76,11 @@ if ($pageForbidden) http_response_code(403);
         .message.error { color: var(--crimson); }
         .message.ok { color: #1f7a3d; }
         .save-state { margin: 0; color: var(--muted); font-size: 13px; }
+        .team-drafts { margin-bottom: 14px; padding: 12px; border: 2px solid #a35400; border-radius: 8px; }
+        .team-drafts[hidden] { display: none; }
+        .team-drafts h2 { margin: 0; }
+        .team-draft { outline: 2px solid #a35400; outline-offset: 4px; border-radius: 4px; }
+        details.team-draft-container > summary::after { content: ' •'; color: #a35400; }
         .service-card.is-past { border-style: dashed; }
         .service-month { margin: 24px 0 12px; }
         .planner-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; }
@@ -213,8 +218,12 @@ if ($pageForbidden) http_response_code(403);
         },
     };
     const auth = { user: null, csrf: '' };
-    messages.en.autoHelp = 'Fill positions from Highest to Lowest priority for each upcoming service. Balance service workloads first, then prefer higher skill levels, rotate positions and balance position usage. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Availability, conflicts and monthly limits still apply.';
-    messages.th.autoHelp = 'จัดตำแหน่งตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
+    messages.en.autoHelp = 'Fill positions in teams enabled for auto-scheduling from Highest to Lowest priority for each upcoming service. Balance service workloads first, then prefer higher skill levels, rotate positions and balance position usage. Equally suitable choices are shuffled consistently so an unchanged preview matches confirmation. Availability, conflicts and monthly limits still apply.';
+    messages.th.autoHelp = 'จัดตำแหน่งในทีมที่เปิดการจัดตารางอัตโนมัติตามความสำคัญจากสูงสุดไปต่ำสุดในแต่ละการนมัสการ แบ่งจำนวนครั้งรับใช้ให้สมดุลก่อน แล้วเลือกระดับทักษะที่สูงกว่า สลับตำแหน่งและกระจายงาน ตัวเลือกที่เหมาะสมเท่ากันจะสลับลำดับแบบคงที่เพื่อให้ตัวอย่างตรงกับการยืนยันเมื่อข้อมูลไม่เปลี่ยนแปลง ยังคำนึงถึงวันว่าง เวลาซ้ำ และจำนวนครั้งรับใช้ต่อเดือน';
+    Object.assign(messages.en, { teamAutoSchedule: 'Include this team in auto-scheduling', teamAutoScheduleHelp: 'Turning this off excludes the team from auto-scheduling. Manual scheduling and existing assignments are unchanged.', teamAutoScheduleMigration: 'Run migration 019_team_auto_schedule to configure auto-scheduling for teams.' });
+    Object.assign(messages.th, { teamAutoSchedule: 'รวมทีมนี้ในการจัดตารางอัตโนมัติ', teamAutoScheduleHelp: 'เมื่อปิด ระบบจะไม่จัดตารางทีมนี้โดยอัตโนมัติ การจัดด้วยตนเองและเวรที่มีอยู่ยังคงเดิม', teamAutoScheduleMigration: 'รัน migration 019_team_auto_schedule เพื่อตั้งค่าการจัดตารางอัตโนมัติสำหรับทีม' });
+    Object.assign(messages.en, { peopleAutoSaveHelp: 'Changes to existing people and their serving limits save automatically when you leave a field or change a position or skill.', personInvalid: 'Enter a name and a valid email address before saving.', limitsInvalid: 'Enter whole-number limits from 0 to 100, or leave them blank.', retrySave: 'Retry save' });
+    Object.assign(messages.th, { peopleAutoSaveHelp: 'การแก้ไขบุคคลและจำนวนครั้งรับใช้จะบันทึกอัตโนมัติเมื่อออกจากช่องหรือเปลี่ยนตำแหน่งหรือทักษะ', personInvalid: 'กรุณาระบุชื่อและอีเมลที่ถูกต้องก่อนบันทึก', limitsInvalid: 'กรุณาระบุจำนวนเต็มตั้งแต่ 0 ถึง 100 หรือเว้นว่างไว้', retrySave: 'ลองบันทึกอีกครั้ง' });
     Object.assign(messages.en, { skillLevel: 'Skill level', skillBeginner: 'Beginner', skillIntermediate: 'Intermediate', skillAdvanced: 'Advanced', skillHelp: 'Choose a skill level for each selected position. With equal service workloads, auto-scheduling prefers Advanced, then Intermediate, then Beginner, before position rotation.', skillMigration: 'Run migration 011_position_skill_levels in Admin → System to enable position skill levels.' });
     Object.assign(messages.th, { skillLevel: 'ระดับทักษะ', skillBeginner: 'เริ่มต้น', skillIntermediate: 'ปานกลาง', skillAdvanced: 'ชำนาญ', skillHelp: 'เลือกระดับทักษะสำหรับแต่ละตำแหน่ง เมื่อจำนวนครั้งรับใช้เท่ากัน ระบบจะเลือกชำนาญ ตามด้วยปานกลาง และเริ่มต้น ก่อนพิจารณาสลับตำแหน่ง', skillMigration: 'รัน migration 011_position_skill_levels ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ระดับทักษะรายตำแหน่ง' });
     Object.assign(messages.en, { accountLinked: 'Account linked', inviteInvalid: 'This invitation is invalid, expired or already used. Ask an organization admin for a new link.', invitePerson: 'The person on this invitation no longer exists. Ask an organization admin for a new invitation.', inviteLinked: 'This person is already linked to another account. Sign in with the correct account or contact an organization admin.', inviteRoster: 'Your account is already linked to a different person in this organization. Ask an organization admin to review the roster before accepting this invitation.' });
@@ -225,6 +234,9 @@ if ($pageForbidden) http_response_code(403);
     const pageConfig = JSON.parse(document.getElementById('orgPageConfig').textContent);
     let lang = WL.ui, orgs = [], orgId = 0, data = null, tab = pageConfig.page, editId = null;
     let plannerMonth = null;
+    let plannerDraft = null;
+    let plannerLeaseToken = '';
+    let beforeOrgNavigation = null;
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
     let mySettingsOpen = false;
@@ -248,6 +260,7 @@ if ($pageForbidden) http_response_code(403);
             else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
                 if (node.dataset.saving === 'true') { event.preventDefault(); return; }
                 node.dataset.saving = 'true';
+                updateTeamDrafts();
                 const submittedSnapshot = formSnapshot(node);
                 const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
                 const disabled = buttons.map((button) => button.disabled);
@@ -269,6 +282,7 @@ if ($pageForbidden) http_response_code(403);
                 } finally {
                     delete node.dataset.saving;
                     buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+                    updateTeamDrafts();
                 }
             });
             else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
@@ -281,7 +295,7 @@ if ($pageForbidden) http_response_code(403);
     }
     async function call(path, options = {}) {
         let response;
-        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf } }); }
+        try { response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf, ...(plannerLeaseToken ? { 'X-Planner-Token': plannerLeaseToken } : {}) } }); }
         catch (error) { throw new Error(t('networkError')); }
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -303,11 +317,30 @@ if ($pageForbidden) http_response_code(403);
     };
     const atLeast = (need) => ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(data?.level) >= ['viewer', 'member', 'song_plan', 'scheduler', 'admin', 'owner'].indexOf(need);
     const canPlanTeam = (teamId) => atLeast('admin') || (data?.planner_team_ids || []).includes(teamId);
+    const disabledTeamLeader = (position) => {
+        const team = data.teams.find((item) => item.id === position.team_id);
+        return !!team && team.leader_position_id === position.id && !team.leader_enabled;
+    };
     function teamPositions(team, byPriority = false) {
         return data.positions.filter((position) => position.team_id === team.id).sort((a, b) =>
             Number(b.id === team.leader_position_id) - Number(a.id === team.leader_position_id)
             || (byPriority ? b.priority - a.priority : 0)
             || a.name.localeCompare(b.name, lang) || a.id - b.id);
+    }
+    function pairState(service, positionId) {
+        const group = (data.position_pair_groups || []).find((g) => g.pairs.some((pair) => pair.includes(positionId)));
+        if (!group) return null;
+        const assigned = new Set(service.assignments.filter((a) => a.status !== 'declined').map((a) => a.position_id));
+        const active = group.pairs.map((pair, index) => pair.some((id) => assigned.has(id)) ? index : -1).filter((index) => index >= 0);
+        const index = group.pairs.findIndex((pair) => pair.includes(positionId));
+        const selected = active.length === 1 ? group.pairs[active[0]] : [];
+        const first = service.assignments.filter((a) => a.status !== 'declined' && a.position_id === selected[0]);
+        const second = service.assignments.filter((a) => a.status !== 'declined' && a.position_id === selected[1]);
+        const conflict = active.length > 1 || first.length > 1 || second.length > 1 || first.some((a) => second.some((b) => a.person_id === b.person_id));
+        const partner = group.pairs[index].find((id) => id !== positionId);
+        const partnerPeople = service.assignments.filter((a) => a.status !== 'declined' && a.position_id === partner).map((a) => a.person_id);
+        return { blocked: active.length > 0 && !active.includes(index), conflict, partnerPeople,
+            incomplete: active.length === 1 && active[0] === index && group.pairs[index].some((id) => !assigned.has(id)), group, active };
     }
     let fieldId = 0;
     const field = (label, input) => {
@@ -339,10 +372,37 @@ if ($pageForbidden) http_response_code(403);
     const trackedControls = new WeakMap();
     const formControls = (form) => trackedControls.get(form) || [...form.querySelectorAll('input:not([readonly]):not(.dp-native), select, textarea')];
     const formSnapshot = (form) => JSON.stringify(formControls(form).map((input) => input.type === 'checkbox' || input.type === 'radio' ? input.checked : input.value));
-    const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && form.dataset.baseline !== formSnapshot(form);
-    const hasDirty = () => [...root.querySelectorAll('form')].some(isDirty);
+    const isDirty = (form) => form.dataset.edited === 'true' && form.dataset.baseline !== undefined && (form.dataset.saveFailed === 'true' || form.dataset.baseline !== formSnapshot(form));
+    const hasDirty = () => !!plannerDraft || peopleSaves.size > 0 || [...root.querySelectorAll('form')].some(isDirty);
     const canLeave = () => !hasDirty() || confirm(t('discardChanges'));
-    const canLeaveOtherForm = (current) => ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form)) || confirm(t('discardChanges'));
+    const canLeaveOtherForm = (current) => (!peopleSaves.size && ![...root.querySelectorAll('form')].some((form) => form !== current && isDirty(form))) || confirm(t('discardChanges'));
+    function updateTeamDrafts() {
+        const notice = root.querySelector('[data-team-drafts]');
+        if (!notice) return;
+        const forms = [...root.querySelectorAll('form[data-team-draft-label]')];
+        root.querySelectorAll('.team-draft, .team-draft-container').forEach((node) => node.classList.remove('team-draft', 'team-draft-container'));
+        const dirty = forms.filter(isDirty);
+        notice.hidden = !dirty.length;
+        const list = notice.querySelector('[data-team-draft-list]');
+        list.replaceChildren(...dirty.map((form) => {
+            form.classList.add('team-draft');
+            for (let parent = form.parentElement; parent && parent !== root; parent = parent.parentElement) {
+                if (parent.tagName === 'DETAILS') parent.classList.add('team-draft-container');
+            }
+            const submit = form.querySelector('button[type="submit"], button:not([type])');
+            return h('div', { class: 'row between' },
+                h('span', { text: form.dataset.teamDraftLabel }),
+                h('button', { type: 'button', class: 'button small', text: form.dataset.saving === 'true' ? t('saving') : t('save'),
+                    disabled: !submit || submit.disabled || form.dataset.saving === 'true',
+                    onclick: () => {
+                        for (let parent = form.parentElement; parent && parent !== root; parent = parent.parentElement) {
+                            if (parent.tagName === 'DETAILS') parent.open = true;
+                        }
+                        form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        form.requestSubmit(submit);
+                    } }));
+        }));
+    }
     function prepareForms(scope) {
         for (const form of scope.querySelectorAll('form')) {
             if (form.dataset.baseline !== undefined) continue;
@@ -354,6 +414,7 @@ if ($pageForbidden) http_response_code(403);
                 if (formControls(form).includes(event.target)) form.dataset.edited = 'true';
                 state.textContent = isDirty(form) ? t('unsaved') : '';
                 form.querySelector(':scope > .message.error')?.replaceChildren();
+                updateTeamDrafts();
             };
             form.addEventListener('input', update);
             form.addEventListener('change', update);
@@ -363,11 +424,19 @@ if ($pageForbidden) http_response_code(403);
     window.addEventListener('pageshow', () => { allowUnload = false; });
     window.addEventListener('beforeunload', (event) => { if (!allowUnload && hasDirty()) { event.preventDefault(); event.returnValue = ''; } });
     window.addEventListener('wl-before-update', (event) => { if (hasDirty()) event.preventDefault(); });
-    document.addEventListener('click', (event) => {
+    document.addEventListener('click', async (event) => {
         const link = event.target.closest('a[href]');
-        if (link && !event.defaultPrevented && !link.target && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (link && !event.defaultPrevented && !link.target && !link.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
             if (!canLeave()) event.preventDefault();
-            else allowUnload = true;
+            else {
+                allowUnload = true;
+                const target = new URL(link.href, location.href);
+                if (beforeOrgNavigation && ['http:', 'https:'].includes(target.protocol) && (target.origin !== location.origin || target.pathname !== location.pathname || target.search !== location.search)) {
+                    event.preventDefault();
+                    try { await beforeOrgNavigation(); location.href = target.href; }
+                    catch (error) { allowUnload = false; say(error.message); }
+                }
+            }
         }
     });
     function showDialog(title, content) {
@@ -457,6 +526,14 @@ if ($pageForbidden) http_response_code(403);
         messages.th.noOrg = 'คุณยังไม่ได้อยู่ในองค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
     }
     Object.assign(messages.en, { priority: 'Priority', priorityHighest: 'Highest', priorityHigh: 'High', priorityNormal: 'Normal', priorityLow: 'Low', priorityLowest: 'Lowest', priorityHelp: 'Auto-scheduling fills higher priority positions first. Within each priority, scarce skills and fair workload still apply.', priorityMigration: 'Run migration 004_five_level_priority in Admin → System to enable five priority levels.' });
+    Object.assign(messages.en, { teamLeaderEnabled: 'Use team leader position', teamLeaderDisabled: 'Team leader position disabled', teamLeaderEnabledHelp: 'When disabled, no new leader assignments are scheduled. Existing assignments, skills and settings are kept for re-enabling. Remove the leader from any alternative pair before disabling.', optionalLeaderMigration: 'Run migration 018_optional_team_leaders to enable the team leader switch.' });
+    Object.assign(messages.th, { teamLeaderEnabled: 'ใช้ตำแหน่งหัวหน้าทีม', teamLeaderDisabled: 'ปิดตำแหน่งหัวหน้าทีม', teamLeaderEnabledHelp: 'เมื่อปิดจะไม่มอบหมายหัวหน้าทีมใหม่ แต่ยังเก็บเวร ทักษะ และการตั้งค่าที่มีไว้เพื่อเปิดใช้อีกครั้ง หากตำแหน่งนี้อยู่ในคู่ทางเลือก ให้ลบออกจากคู่ก่อนปิด', optionalLeaderMigration: 'รัน migration 018_optional_team_leaders เพื่อเปิดใช้สวิตช์หัวหน้าทีม' });
+    Object.assign(messages.en, { leaderName: 'Team leader position name', leaderNameHelp: 'Changing the name does not change leader scheduling rules or existing assignments.' });
+    Object.assign(messages.th, { leaderName: 'ชื่อตำแหน่งหัวหน้าทีม', leaderNameHelp: 'การเปลี่ยนชื่อไม่เปลี่ยนกฎการจัดตารางหัวหน้าทีมหรือเวรที่มีอยู่' });
+    Object.assign(messages.en, { pairGroups: 'Alternative position pairs', pairHelp: 'Choose four different positions in this team, each needing one person. Position 1 in each pair shares a planner row, as does position 2. Use names such as MC (EN) and MC (TH) to show a common row name. Only one pair of different people can serve at a service. Auto-scheduling fills a complete pair; manual scheduling can temporarily leave a pair incomplete.', pairFirstA: 'First pair: position 1', pairFirstB: 'First pair: position 2', pairSecondA: 'Second pair: position 1', pairSecondB: 'Second pair: position 2', pairSave: 'Save pairs', pairRemove: 'Remove pairs', pairChoose: 'Choose a position', pairIncomplete: 'Paired position is not assigned', pairConflict: 'Conflicting pair assignments; choose one pair with one different person per position.', pairInactive: 'Other pair selected', pairMigration: 'Run migration 017_position_pair_groups to enable alternative position pairs.' });
+    Object.assign(messages.th, { pairGroups: 'คู่ตำแหน่งทางเลือก', pairHelp: 'เลือกสี่ตำแหน่งที่ต่างกันในทีมนี้ โดยแต่ละตำแหน่งต้องการหนึ่งคน ตำแหน่ง 1 ของทั้งสองคู่จะแสดงในแถวเดียวกันในตาราง เช่นเดียวกับตำแหน่ง 2 ใช้ชื่อเช่น MC (EN) และ MC (TH) เพื่อแสดงชื่อแถวร่วมกัน แต่ละการนมัสการใช้ได้เพียงหนึ่งคู่และต้องเป็นคนละคน ระบบจัดเวรอัตโนมัติจะจัดให้ครบคู่ ส่วนการจัดด้วยตนเองอาจยังไม่ครบคู่ชั่วคราว', pairFirstA: 'คู่แรก: ตำแหน่ง 1', pairFirstB: 'คู่แรก: ตำแหน่ง 2', pairSecondA: 'คู่ที่สอง: ตำแหน่ง 1', pairSecondB: 'คู่ที่สอง: ตำแหน่ง 2', pairSave: 'บันทึกคู่', pairRemove: 'ลบคู่', pairChoose: 'เลือกตำแหน่ง', pairIncomplete: 'ยังไม่ได้มอบหมายตำแหน่งคู่', pairConflict: 'การมอบหมายคู่ขัดแย้งกัน กรุณาเลือกหนึ่งคู่และใช้คนละคนในแต่ละตำแหน่ง', pairInactive: 'เลือกอีกคู่แล้ว', pairMigration: 'รัน migration 017_position_pair_groups เพื่อเปิดใช้คู่ตำแหน่งทางเลือก' });
+    Object.assign(messages.en, { pairUnavailable: 'No complete eligible pair is available' });
+    Object.assign(messages.th, { pairUnavailable: 'ไม่มีคู่ที่มีคุณสมบัติครบและพร้อมรับใช้' });
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
@@ -483,6 +560,51 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.en, { songAccess: 'Allow this team to view songs and service song plans', songAccessMigration: 'Run migration 007_team_song_access in Admin → System to configure song-enabled teams.', noServiceSongs: 'No songs scheduled.', songKey: 'Key' });
     Object.assign(messages.th, { songAccess: 'อนุญาตทีมนี้ดูเพลงและแผนเพลงการนมัสการ', songAccessMigration: 'รัน migration 007_team_song_access ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมที่เข้าถึงเพลงได้', noServiceSongs: 'ยังไม่มีเพลงในแผน', songKey: 'คีย์' });
     let renderVersion = 0;
+    const peopleSaves = new Set();
+    let peopleSaveVersion = 0;
+    function autoSavePersonForm(form, errorBox, action, values, valid, invalidMessage, onSaved = () => {}) {
+        let saving = false, queued = false;
+        const retry = h('button', { type: 'button', class: 'button small', text: t('retrySave'), hidden: true, onclick: () => requestSave() });
+        form.append(retry);
+        form.dataset.autoSave = 'true';
+        async function save() {
+            saving = true;
+            try {
+                do {
+                    queued = false;
+                    if (!isDirty(form)) break;
+                    const state = form.querySelector(':scope > .save-state');
+                    if (!valid() || !form.checkValidity()) {
+                        errorBox.textContent = t(invalidMessage); retry.hidden = false;
+                        if (state) state.textContent = t('unsaved');
+                        break;
+                    }
+                    const body = values(), snapshot = formSnapshot(form);
+                    if (state) state.textContent = t('saving');
+                    errorBox.textContent = ''; retry.hidden = true;
+                    await post(action, body);
+                    delete form.dataset.saveFailed;
+                    form.dataset.baseline = snapshot;
+                    onSaved(body);
+                    if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+                } while (queued);
+            } finally { saving = false; }
+        }
+        function requestSave() {
+            if (saving) { queued = true; return; }
+            peopleSaveVersion++;
+            const promise = save().catch((error) => {
+                form.dataset.saveFailed = 'true';
+                errorBox.textContent = error.message; retry.hidden = false;
+                const state = form.querySelector(':scope > .save-state');
+                if (state) state.textContent = t('unsaved');
+            });
+            peopleSaves.add(promise);
+            promise.finally(() => peopleSaves.delete(promise));
+        }
+        form.addEventListener('change', (event) => { if (event.isTrusted) queueMicrotask(requestSave); });
+        form.addEventListener('submit', (event) => { event.preventDefault(); requestSave(); });
+    }
     function createOrgForm() {
         const name = h('input', { id: 'newOrgName', required: true, maxlength: 150, autocomplete: 'organization' });
         const submit = h('button', { type: 'submit', class: 'button button-primary', text: t('create') });
@@ -513,13 +635,11 @@ if ($pageForbidden) http_response_code(403);
     }
     async function render() {
         const version = ++renderVersion;
+        if (peopleSaves.size) await Promise.all([...peopleSaves]);
+        if (version !== renderVersion) return;
+        const saveVersion = peopleSaveVersion;
         const view = `${orgId}:${tab}:${editId}`;
         const preserve = displayedView === view;
-        const disclosures = preserve ? new Map([...root.querySelectorAll('details')].map((node) => [disclosureKey(node), node.open])) : new Map();
-        const drafts = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].filter(isDirty).map((form) => [form.dataset.formKey, { baseline: form.dataset.baseline, values: JSON.parse(formSnapshot(form)) }])) : new Map();
-        const saveStates = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].map((form) => [form.dataset.formKey, form.querySelector(':scope > .save-state')?.textContent])) : new Map();
-        const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
-        const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
         if (!auth.user) { renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
         document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
@@ -543,12 +663,19 @@ if ($pageForbidden) http_response_code(403);
         if (hm && editId === null && atLeast('scheduler')) { editId = hm[1] === 'new' ? 'new' : +hm[1]; tab = 'services'; }
         const picker = h('select', { id: 'organizationPicker', 'aria-label': t('switchOrg'), onchange: act(async (e) => {
             if (!canLeave()) { e.target.value = String(orgId); return; }
+            if (beforeOrgNavigation) await beforeOrgNavigation();
             allowUnload = true;
             location.href = `${pageConfig.file}?org=${encodeURIComponent(e.target.value)}`;
         }) },
             orgs.map((o) => h('option', { value: o.id, text: o.name, selected: o.id === orgId })));
         const body = await <?= $orgPages[$orgPage]['view'] ?>();
         if (version !== renderVersion) return;
+        if (saveVersion !== peopleSaveVersion || peopleSaves.size) return render();
+        const disclosures = preserve ? new Map([...root.querySelectorAll('details')].map((node) => [disclosureKey(node), node.open])) : new Map();
+        const drafts = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].filter(isDirty).map((form) => [form.dataset.formKey, { baseline: form.dataset.baseline, values: JSON.parse(formSnapshot(form)), error: form.querySelector(':scope > .message.error')?.textContent, saveFailed: form.dataset.saveFailed }])) : new Map();
+        const saveStates = preserve ? new Map([...root.querySelectorAll('form[data-form-key]')].map((form) => [form.dataset.formKey, form.querySelector(':scope > .save-state')?.textContent])) : new Map();
+        const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+        const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
         root.classList.toggle('master-planner', tab === 'planner');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
         root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: t(tab === 'planner' ? 'masterPlanner' : tab) })),
@@ -569,10 +696,17 @@ if ($pageForbidden) http_response_code(403);
                 });
                 form.dataset.baseline = draft.baseline;
                 form.dataset.edited = 'true';
+                if (draft.saveFailed) form.dataset.saveFailed = draft.saveFailed;
                 for (const input of formControls(form).filter((input) => input.type === 'checkbox')) input.dispatchEvent(new Event('change'));
                 form.dispatchEvent(new Event('input'));
+                if (form.dataset.autoSave === 'true') {
+                    const retry = form.querySelector(':scope > button[type="button"]');
+                    if (retry) retry.hidden = false;
+                    if (draft.error) form.querySelector(':scope > .message.error').textContent = draft.error;
+                }
             } else if (saveStates.get(form.dataset.formKey)) form.querySelector(':scope > .save-state').textContent = saveStates.get(form.dataset.formKey);
         }
+        updateTeamDrafts();
         for (const [index, control] of [...root.querySelectorAll('input, select, textarea, button, summary, a')].entries()) {
             const form = control.closest('form[data-form-key]');
             control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}` : `control-${index}`;
@@ -645,6 +779,8 @@ foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $v
     WL.mountContentPicker(document.getElementById('contentLangPicker'));
     window.addEventListener('popstate', () => {
         if (!canLeave()) { history.pushState(null, '', displayedUrl); return; }
+        if (tab === 'planner' && +(new URLSearchParams(location.search).get('org') || 0) !== orgId) { location.reload(); return; }
+        plannerDraft = null;
         readRoute(); displayedView = ''; render().catch((error) => say(error.message));
     });
     WL.onChange(() => { lang = WL.ui; render().catch((error) => say(error.message)); });

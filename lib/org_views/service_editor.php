@@ -18,6 +18,13 @@
         if (!isNew) {
             const card = h('div', { class: 'card stack' }, h('h2', { text: t('whoServes') }));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
+            for (const group of data.position_pair_groups || []) {
+                const state = pairState(s, group.pairs[0][0]);
+                if (state?.conflict || (state?.active.length === 1 && pairState(s, group.pairs[state.active[0]][0])?.incomplete)) {
+                    const team = data.teams.find((item) => item.id === group.team_id);
+                    card.append(h('p', { class: 'message error', text: `${team?.name || ''}: ${t(state.conflict ? 'pairConflict' : 'pairIncomplete')}` }));
+                }
+            }
             for (const a of s.assignments) {
                 card.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${a.team} – ${a.position}: ${a.person}` }), statusBadge(a.status),
                     a.decline_note ? h('span', { class: 'muted', text: a.decline_note }) : null,

@@ -16,4 +16,7 @@ return [
     // provider: 'hcaptcha', 'recaptcha' (v2 checkbox) or 'turnstile'. Without it the honeypot, speed check and spam filter still apply.
     // 'captcha' => ['provider' => 'hcaptcha', 'site_key' => '', 'secret' => ''],
     // Web push contact (optional): 'notify' => ['vapid_subject' => 'mailto:you@example.com'],
+    // Scheduled release checks: send this secret in the X-OpenPlanner-Update-Token header (32+ random characters).
+    // The private directory must exist, be writable by PHP, and be outside all public web paths.
+    // 'updates' => ['check_token' => '', 'private_dir' => '/path/outside-web-root/openplanner-updates'],
 ];

@@ -10,6 +10,9 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .skip-link { position: fixed; top: 8px; left: 8px; z-index: 1000; padding: 12px 18px; border-radius: 5px; background: white; color: #252b49; transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--crimson, #a91b30) !important; outline-offset: 3px; }
+@media (max-width: 1250px), (pointer: coarse) {
+    html[data-input-method="touch"] body :is(input, select, textarea):focus { outline: none !important; box-shadow: none !important; }
+}
 .topbar :is(a, button):focus-visible { outline-color: white !important; }
 body .muted, body .source-meta { color: #626262; }
 body .button {

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/releases.php';
 
 try {
     requireAdmin();
@@ -27,7 +28,19 @@ try {
     session_write_close();
     $db->exec('DELETE FROM operational_alerts WHERE last_seen < NOW() - INTERVAL 30 DAY');
     $count = (int) $db->query('SELECT COUNT(*) FROM operational_alerts WHERE acknowledged_at IS NULL')->fetchColumn();
-    if (($_GET['action'] ?? '') === 'count') respond(['pending' => $count]);
+    if (($_GET['action'] ?? '') === 'count') {
+        $update = null;
+        if (releaseUpdatesReady($db)) {
+            try {
+                $update = checkReleaseUpdates($db, __DIR__, true)['available'];
+            } catch (Throwable $error) {
+                error_log('Release update check failed: ' . $error->__toString());
+                recordOperationalAlert('updates', 'check_failed');
+                $update = releaseStatus($db, __DIR__)['available'];
+            }
+        }
+        respond(['pending' => $count, 'update_available' => $update]);
+    }
     $rows = $db->query('SELECT id, source, code, reference_id, occurrences, first_seen, last_seen, acknowledged_at
         FROM operational_alerts ORDER BY acknowledged_at IS NOT NULL, last_seen DESC, id DESC LIMIT 50')->fetchAll();
     respond(['alerts' => $rows, 'pending' => $count]);

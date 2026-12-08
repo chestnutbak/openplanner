@@ -5,15 +5,48 @@
         const nodes = data.teams.map((team) => {
             const pos = h('input', { id: `new-position-${team.id}`, maxlength: 100, placeholder: t('position1'), required: true });
             const addPosition = h('button', { class: 'button small button-primary', text: t('add') });
+            const group = (data.position_pair_groups || []).find((g) => g.team_id === team.id);
+            const pairValues = group ? group.pairs.flat() : [];
+            const leader = data.positions.find((p) => p.id === team.leader_position_id);
+            const leaderName = leader ? h('input', { value: leader.name, maxlength: 100, required: true }) : null;
+            const pairSelects = ['pairFirstA', 'pairFirstB', 'pairSecondA', 'pairSecondB'].map((key, index) =>
+                field(t(key), h('select', { required: true }, h('option', { value: '', text: t('pairChoose') }),
+                    teamPositions(team).map((p) => h('option', { value: p.id, text: p.name, selected: p.id === pairValues[index] })))));
             return h('details', { class: 'card section-details', 'data-team-id': team.id },
                 h('summary', { class: 'compact-summary' }, h('span', { class: 'name', text: team.name }),
                     h('span', { class: 'muted', text: `${teamPositions(team).length} ${t('positionsCount')}` })),
+                data.team_auto_schedule_ready ? h('div', { class: 'stack' },
+                    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.auto_schedule_enabled, onchange: inlineAction(async (event) => {
+                        const toggle = event.currentTarget; toggle.disabled = true;
+                        try { await post('team_auto_schedule', { id: team.id, enabled: toggle.checked }); team.auto_schedule_enabled = toggle.checked ? 1 : 0; }
+                        catch (error) { toggle.checked = !!team.auto_schedule_enabled; throw error; }
+                        finally { toggle.disabled = false; }
+                    }) }), t('teamAutoSchedule')),
+                    h('p', { class: 'muted', text: t('teamAutoScheduleHelp') })) : null,
                 data.team_song_access_ready ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.song_access, onchange: inlineAction(async (event) => {
                     const toggle = event.currentTarget; toggle.disabled = true;
                     try { await post('team_song_access', { id: team.id, enabled: toggle.checked }); team.song_access = toggle.checked ? 1 : 0; }
                     catch (error) { toggle.checked = !!team.song_access; throw error; }
                     finally { toggle.disabled = false; }
                 }) }), t('songAccess')) : null,
+                data.optional_team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
+                    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.leader_enabled, onchange: inlineAction(async (event) => {
+                        const toggle = event.currentTarget;
+                        toggle.disabled = true;
+                        try {
+                            await post('team_leader_enabled', { id: team.id, enabled: toggle.checked });
+                            team.leader_enabled = toggle.checked ? 1 : 0;
+                            await render();
+                        } catch (error) { toggle.checked = !!team.leader_enabled; throw error; }
+                        finally { toggle.disabled = false; }
+                    }) }), t('teamLeaderEnabled')),
+                    h('p', { class: 'muted', text: t('teamLeaderEnabledHelp') })) : null,
+                leader ? h('form', { class: 'stack', 'data-form-key': `leader-name-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('leaderName')}`, onsubmit: act(async (event) => {
+                    event.preventDefault();
+                    await post('team_leader_name', { id: team.id, name: leaderName.value }, event.currentTarget);
+                    await render();
+                }) }, field(t('leaderName'), leaderName), h('p', { class: 'muted', text: t('leaderNameHelp') }),
+                    h('button', { class: 'button', text: t('save') })) : null,
                 !data.position_leader_booking_ready && data.team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
                     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.allow_leader_double_booking, onchange: inlineAction(async (event) => {
                         const toggle = event.currentTarget;
@@ -30,7 +63,9 @@
                         h('colgroup', {}, h('col'), h('col'), h('col')),
                         h('thead', {}, h('tr', {}, ['positionHeader', 'peopleNeeded', 'settings'].map((key) => h('th', { scope: 'col', text: t(key) })))),
                         h('tbody', {}, teamPositions(team).map((p) => h('tr', {}, h('th', { scope: 'row' },
-                    h('div', { text: p.id === team.leader_position_id ? t('teamLeader') : p.name })),
+                    h('div', { text: p.name }),
+                    p.id === team.leader_position_id ? h('div', { class: 'muted', text: t('teamLeader') }) : null,
+                    disabledTeamLeader(p) ? h('div', { class: 'muted', text: t('teamLeaderDisabled') }) : null),
                     h('td', {}, h('input', { type: 'number', min: 0, max: 20, value: p.slots, 'aria-label': `${p.name}: ${t('slots')}`, title: t('slots'), style: 'width:80px', onchange: inlineAction(async (e) => {
                         const input = e.target; input.disabled = true;
                         try { await post('position_slots', { id: p.id, slots: +input.value }); p.slots = +input.value; }
@@ -58,7 +93,7 @@
                         if (!confirm(t('confirm'))) return;
                         await post('position_delete', { id: p.id }); render();
                     }) }))))))))),
-                h('form', { class: 'row', 'data-form-key': `add-position-${team.id}`, style: 'margin-top:10px', onsubmit: act(async (e) => {
+                h('form', { class: 'row', 'data-form-key': `add-position-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('position1')}`, style: 'margin-top:10px', onsubmit: act(async (e) => {
                     e.preventDefault();
                     const savedOrg = orgId;
                     addPosition.disabled = true; pos.disabled = true;
@@ -72,15 +107,32 @@
                         }
                     } finally { addPosition.disabled = false; pos.disabled = false; }
                 }) }, h('div', { class: 'grow' }, pos), addPosition),
+                data.position_pair_groups_ready ? h('details', { class: 'section-details' }, h('summary', { text: t('pairGroups') }),
+                    h('p', { class: 'muted', text: t('pairHelp') }),
+                    h('form', { class: 'stack', 'data-form-key': `pairs-${team.id}`, 'data-team-draft-label': `${team.name} – ${t('pairGroups')}`, onsubmit: act(async (event) => {
+                        event.preventDefault();
+                        const ids = pairSelects.map((node) => +node.querySelector('select').value);
+                        await post('position_pair_group', { team_id: team.id, positions: ids }, event.currentTarget);
+                        await render();
+                    }) }, ...pairSelects, h('button', { class: 'button button-primary', text: t('pairSave') })),
+                    group ? h('button', { class: 'button button-danger', type: 'button', text: t('pairRemove'), onclick: act(async () => {
+                        if (!confirm(t('confirm'))) return;
+                        await post('position_pair_group', { team_id: team.id, positions: [] }); await render();
+                    }) }) : null) : null,
                 h('details', { class: 'section-details' }, h('summary', { text: t('moreActions') }),
                     h('button', { class: 'button small button-danger', text: t('del'), onclick: act(async () => { if (confirm(t('confirm'))) { await post('team_delete', { id: team.id }); render(); } }) })));
         });
         const name = h('input', { maxlength: 100, required: true });
-        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }, e.currentTarget); await render(); }) },
+        nodes.push(h('details', { class: 'card section-details' }, h('summary', { text: t('addTeam') }), h('form', { class: 'stack', 'data-form-key': 'add-team', 'data-team-draft-label': t('addTeam'), onsubmit: act(async (e) => { e.preventDefault(); await post('team_save', { name: name.value }, e.currentTarget); await render(); }) },
             !data.team_leaders_ready ? h('p', { class: 'message error', text: t('leaderMigration') }) : null,
             field(t('team1'), name), h('button', { class: 'button button-primary', text: t('addTeam'), disabled: !data.team_leaders_ready }))));
-        return h('div', {}, h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
+        return h('div', {}, h('div', { class: 'team-drafts stack', 'data-team-drafts': '', hidden: true, role: 'region', 'aria-label': t('unsaved') },
+                h('h2', { text: t('unsaved') }), h('div', { class: 'stack', 'data-team-draft-list': '' })),
+            h('p', { class: 'muted', text: t('autoSaved') }), !data.five_level_priority_ready ? h('p', { class: 'message error', text: t('priorityMigration') }) : null,
             !data.position_leader_booking_ready ? h('p', { class: 'message error', text: t('leaderBookingMigration') }) : null,
             !data.position_leader_restrictions_ready ? h('p', { class: 'message error', text: t('leaderRestrictionMigration') }) : null,
-            !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null, nodes);
+            !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,
+            !data.optional_team_leaders_ready ? h('p', { class: 'message error', text: t('optionalLeaderMigration') }) : null,
+            !data.team_auto_schedule_ready ? h('p', { class: 'message error', text: t('teamAutoScheduleMigration') }) : null,
+            !data.position_pair_groups_ready ? h('p', { class: 'message error', text: t('pairMigration') }) : null, nodes);
     }

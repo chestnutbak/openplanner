@@ -1,0 +1,65 @@
+name: Create release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: openplanner-release
+  cancel-in-progress: false
+jobs:
+  package:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, simplexml, curl, zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check release source
+        run: |
+          find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+          node tests/check-js.cjs
+          php tests/releases.php
+          php tests/update-installer.php
+      - name: Choose UTC release tag
+        id: tag
+        shell: bash
+        run: |
+          day="$(date -u +%F)"
+          git fetch --tags origin
+          latest=0
+          while IFS= read -r existing; do
+            if [ "$existing" = "$day" ]; then
+              if (( latest < 1 )); then latest=1; fi
+            elif [[ "$existing" =~ ^${day}\.([2-9]|[1-9][0-9]{1,5})$ ]]; then
+              number="${BASH_REMATCH[1]}"
+              if (( number > latest )); then latest="$number"; fi
+            fi
+          done < <(git tag --list "$day*")
+          if [ "$latest" -eq 0 ]; then
+            tag="$day"
+          elif [ "$latest" -lt 999999 ]; then
+            tag="$day.$((latest + 1))"
+          else
+            echo "No supported release tag remains for today." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Build release archive
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: python3 .github/package-release.py
+      - name: Create tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git tag "$RELEASE_TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          gh release create "$RELEASE_TAG" "openplanner-$RELEASE_TAG.zip" --title "$RELEASE_TAG" --generate-notes --latest --verify-tag

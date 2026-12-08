@@ -1,14 +1,18 @@
-    function assignmentPicker(service, position) {
+    function assignmentPicker(service, position, alternatives = null, displayName = null, draftAdd = null) {
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
             data.teams.filter((team) => canPlanTeam(team.id)).map((team) => {
-                const positions = teamPositions(team);
-                return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => h('option', { value: p.id, text: p.name }))) : null;
+                const positions = teamPositions(team).filter((p) => !disabledTeamLeader(p));
+                return positions.length ? h('optgroup', { label: team.name }, positions.map((p) => {
+                    const state = pairState(service, p.id);
+                    return h('option', { value: p.id, text: p.name, disabled: !!(state?.blocked || state?.conflict) });
+                })) : null;
             }));
-        const who = h('select', { 'aria-label': position ? `${service.title} – ${position.name}: ${t('people')}` : t('people') });
+        const who = h('select', { 'aria-label': position ? `${service.title} – ${displayName || position.name}: ${t('people')}` : t('people') });
         const errorBox = h('p', { class: 'message error', role: 'alert' });
         who.addEventListener('change', async () => {
             if (!who.value) return;
-            const positionId = position?.id || +pos.value;
+            const [selectedPosition, selectedPerson] = who.value.split(':').map(Number);
+            const positionId = selectedPosition;
             if (!positionId) { errorBox.textContent = t('pickBoth'); who.value = ''; return; }
             errorBox.textContent = '';
             who.disabled = true;
@@ -16,7 +20,11 @@
             errorBox.textContent = t('saving');
             if (pos) pos.disabled = true;
             try {
-                const body = { service_id: service.id, person_id: +who.value, position_id: positionId };
+                const body = { service_id: service.id, person_id: selectedPerson, position_id: positionId };
+                if (draftAdd) {
+                    await draftAdd(body);
+                    return;
+                }
                 for (;;) {
                     try { await post('assign', body); break; }
                     catch (error) {
@@ -35,13 +43,20 @@
             finally { if (errorBox.textContent === t('saving')) errorBox.textContent = ''; who.value = ''; who.disabled = false; if (pos) pos.disabled = false; }
         });
         const fill = () => {
-            const positionId = position?.id || +pos.value;
-            const eligible = new Set(service.eligible_people_by_position?.[positionId] || []);
-            const people = data.people.filter((p) => p.active && eligible.has(p.id) && (!positionId || p.position_ids.includes(positionId)));
-            who.replaceChildren(h('option', { value: '', text: people.length ? t('pickPerson') : t('noAvailablePeople') }),
-                ...people.map((p) => h('option', { value: p.id, text: data.position_skill_levels_ready
-                    ? `${p.name} (${t({ 1: 'skillBeginner', 2: 'skillIntermediate', 3: 'skillAdvanced' }[p.position_levels?.[positionId] ?? 2])})` : p.name })));
-            who.disabled = !people.length || !positionId;
+            const positions = alternatives || (position ? [position] : data.positions.filter((p) => p.id === +pos.value));
+            const choices = positions.flatMap((p) => {
+                const state = pairState(service, p.id);
+                if (alternatives && (state?.blocked || state?.conflict || service.assignments.some((a) => a.position_id === p.id && a.status !== 'declined'))) return [];
+                const eligible = new Set(service.eligible_people_by_position?.[p.id] || []);
+                const partnerPeople = new Set(state?.partnerPeople || []);
+                return data.people.filter((person) => person.active && eligible.has(person.id) && !partnerPeople.has(person.id) && person.position_ids.includes(p.id))
+                    .map((person) => {
+                        const skill = data.position_skill_levels_ready ? ` (${t({ 1: 'skillBeginner', 2: 'skillIntermediate', 3: 'skillAdvanced' }[person.position_levels?.[p.id] ?? 2])})` : '';
+                        return h('option', { value: `${p.id}:${person.id}`, text: `${person.name}${alternatives ? ` – ${p.name}` : ''}${skill}` });
+                    });
+            });
+            who.replaceChildren(h('option', { value: '', text: choices.length ? t('pickPerson') : t('noAvailablePeople') }), ...choices);
+            who.disabled = !choices.length;
         };
         pos?.addEventListener('change', fill); fill();
         return h('div', { class: 'stack item' }, pos, who, errorBox);

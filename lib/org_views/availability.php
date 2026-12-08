@@ -12,6 +12,16 @@
         const total = makeInput(limits.total, t('totalServing'));
         const teams = data.teams.map((team) => ({ team, input: makeInput(limits.teams?.[team.id], team.name) }));
         const errorBox = h('p', { class: 'message error', role: 'alert' });
+        if (personId !== undefined) {
+            const form = h('form', { class: 'stack availability-editor', 'data-form-key': `limits-${personId}` },
+                h('p', { class: 'muted', text: t('servingLimitsHelp') }),
+                field(t('totalServing'), total), teams.map(({ team, input }) => field(team.name, input)), errorBox);
+            autoSavePersonForm(form, errorBox, 'serving_limits_save', () => ({ person_id: personId,
+                total: total.value === '' ? null : Number(total.value),
+                teams: Object.fromEntries(teams.map(({ team, input }) => [team.id, input.value === '' ? null : Number(input.value)])) }),
+                () => true, 'limitsInvalid');
+            return form;
+        }
         const save = h('button', { class: 'button button-primary', type: 'submit', text: t('save') });
         return h('form', { class: 'stack availability-editor', 'data-form-key': `limits-${personId ?? 'self'}`, onsubmit: async (event) => {
             event.preventDefault(); save.disabled = true; errorBox.textContent = '';
