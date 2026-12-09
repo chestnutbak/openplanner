@@ -89,6 +89,10 @@
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
         .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
+        .service-details { position: relative; padding-right: 48px; }
+        .service-details .plan-settings > summary { position: absolute; top: 0; right: 0; display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; margin: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--white); list-style: none; }
+        .service-details .plan-settings > summary::-webkit-details-marker { display: none; }
+        .service-details .plan-settings > summary:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         .service-information { margin: 0; display: grid; gap: 6px; }
         .service-information dt { color: var(--muted); font-size: 13px; font-weight: 600; }
         .service-information dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -183,8 +187,8 @@
     Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).' });
     Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)' });
-    Object.assign(messages.en, { runningOrder: 'Add a service item', addItem: 'Add order item', editItem: 'Edit item', sermon: 'Sermon', announcement: 'Announcement', prayer: 'Prayer', other: 'Other / note', itemTitle: 'Title', itemNotes: 'Notes', responsible: 'Responsible person', duration: 'Duration (seconds)', moveUp: 'Move up', moveDown: 'Move down', removeItem: 'Remove item', itemRequired: 'Enter a title for this running-order item.' });
-    Object.assign(messages.th, { runningOrder: 'เพิ่มรายการนมัสการ', addItem: 'เพิ่มรายการ', editItem: 'แก้ไขรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
+    Object.assign(messages.en, { runningOrder: 'Add a service item', addItem: 'Add item', itemType: 'Item type', songType: 'Song', editDetails: 'Edit service details', editItem: 'Edit item', sermon: 'Sermon', announcement: 'Announcement', prayer: 'Prayer', other: 'Other / note', itemTitle: 'Title', itemNotes: 'Notes', responsible: 'Responsible person', duration: 'Duration (seconds)', moveUp: 'Move up', moveDown: 'Move down', removeItem: 'Remove item', itemRequired: 'Enter a title for this running-order item.' });
+    Object.assign(messages.th, { runningOrder: 'เพิ่มรายการนมัสการ', addItem: 'เพิ่มรายการ', itemType: 'ประเภทรายการ', songType: 'เพลง', editDetails: 'แก้ไขรายละเอียดการนมัสการ', editItem: 'แก้ไขรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
     Object.assign(messages.en, { orderConflict: 'This service has inconsistent song and order records. Contact an administrator to repair them before editing.' });
     Object.assign(messages.th, { orderConflict: 'ข้อมูลเพลงและลำดับการนมัสการไม่ตรงกัน กรุณาติดต่อผู้ดูแลเพื่อแก้ไขข้อมูลก่อนแก้ไขรายการ' });
     Object.assign(messages.en, { listenHere: 'Listen in app', openProvider: (name) => `Open in ${name}`, playerHelp: 'Playback is provided by this service and may require sign-in, allow only a preview, or be unavailable for this recording. Use the external link if needed. Closing this window stops playback.', playerUnavailable: 'This link cannot be embedded. Open it in the provider to listen.' });
@@ -494,11 +498,10 @@
         const manageService = !offline && !plan.order_conflict && (plan.id ? !!plan.can_manage_service : canEdit);
         const message = h('p', { class: view?.messageClass || 'message', role: 'alert', text: view?.message || '' });
         const setlist = h('div');
-        let runningType = 'sermon';
-        const runningTypeSelect = h('select', { 'aria-label': t('runningOrder') },
-            ...['sermon', 'announcement', 'prayer', 'other'].map((type) => h('option', { value: type, text: t(type) })));
-        runningTypeSelect.addEventListener('change', () => { runningType = runningTypeSelect.value; });
-        const runningTitle = h('input', { maxlength: 200, placeholder: t('itemTitle'), 'aria-label': t('itemTitle') });
+        const runningTypeSelect = h('select', { id: 'serviceItemType' },
+            h('option', { value: 'song', text: t('songType') }),
+            ...(manageService ? ['sermon', 'announcement', 'prayer', 'other'].map((type) => h('option', { value: type, text: t(type) })) : []));
+        const runningTitle = h('input', { maxlength: 200, required: true, placeholder: t('itemTitle'), 'aria-label': t('itemTitle'), oninput: (event) => event.target.setCustomValidity('') });
         const runningNotes = h('textarea', { maxlength: 2000, placeholder: t('itemNotes'), 'aria-label': t('itemNotes') });
         const runningResponsible = h('input', { maxlength: 200, placeholder: t('responsible'), 'aria-label': t('responsible') });
         const runningDuration = h('input', { type: 'number', min: 0, max: 86400, step: 1, placeholder: t('duration'), 'aria-label': t('duration') });
@@ -508,11 +511,38 @@
         const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
         const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
         const dialogMessage = h('p', { class: 'message dialog-message', role: 'status', 'aria-live': 'polite' });
+        const songPanel = h('div', { class: 'stack' }, search, results);
+        const itemForm = h('form', { class: 'stack hidden', onsubmit: (event) => {
+            event.preventDefault();
+            if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
+            plan.items.push({ id: null, item_type: runningTypeSelect.value, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value !== '' ? Number(runningDuration.value) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
+            runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
+            renderSetlist();
+            dialogMessage.className = 'message ok dialog-message';
+            dialogMessage.textContent = t('added');
+            runningTitle.focus();
+        } },
+            h('div', { class: 'field' }, h('label', { text: t('itemTitle') }), runningTitle),
+            h('div', { class: 'field' }, h('label', { text: t('itemNotes') }), runningNotes),
+            h('div', { class: 'form-grid' },
+                h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
+                h('div', { class: 'field' }, h('label', { text: t('duration') }), runningDuration)),
+            h('div', { class: 'form-grid' },
+                h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
+                h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
+            h('button', { class: 'button button-primary', type: 'submit', text: `+ ${t('addItem')}` }));
+        runningTypeSelect.addEventListener('change', () => {
+            const song = runningTypeSelect.value === 'song';
+            songPanel.classList.toggle('hidden', !song);
+            itemForm.classList.toggle('hidden', song);
+            dialogMessage.textContent = '';
+            (song ? search : runningTitle).focus();
+        });
         const addDialog = h('dialog', { class: 'add-songs-dialog', 'aria-labelledby': 'addSongsDialogTitle' },
             h('div', { class: 'dialog-head' },
-                h('h2', { id: 'addSongsDialogTitle', text: t('addSongs') }),
+                h('h2', { id: 'addSongsDialogTitle', text: t('runningOrder') }),
                 h('button', { class: 'button small', type: 'button', text: `× ${t('close')}`, 'aria-label': t('close'), onclick: () => addDialog.close() })),
-            h('div', { class: 'dialog-body' }, search, results, dialogMessage));
+            h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage));
         addDialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -644,19 +674,22 @@
             if (playlist) playlist.scrollTop = scrollTop;
         }
 
-        const addToPlan = (song) => { plan.items.push({ id: null, item_type: 'song', item_title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); syncSongs(); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
+        const addToPlan = (song) => { plan.items.push({ id: null, item_type: 'song', item_title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); syncSongs(); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); renderNav(); };
         const editSetlistButton = editable ? h('button', { class: 'button small', type: 'button', 'aria-pressed': String(setlistEditing), text: t(setlistEditing ? 'doneEditing' : 'editSetlist'), onclick: () => {
             setlistEditing = !setlistEditing;
             editSetlistButton.setAttribute('aria-pressed', String(setlistEditing));
             editSetlistButton.textContent = t(setlistEditing ? 'doneEditing' : 'editSetlist');
             renderSetlist();
         } }) : null;
-        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', text: `+ ${t('addSongs')}`, onclick: () => {
+        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', text: `+ ${t('runningOrder')}`, onclick: () => {
             searchGeneration++;
             clearTimeout(timer);
             search.value = '';
             results.replaceChildren();
             results.classList.add('hidden');
+            runningTypeSelect.value = 'song';
+            songPanel.classList.remove('hidden');
+            itemForm.classList.add('hidden');
             dialogMessage.className = 'message dialog-message';
             dialogMessage.textContent = '';
             addDialog.showModal();
@@ -750,26 +783,16 @@
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
             h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
-        const runningOrderCard = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? false },
-            h('summary', { text: t('runningOrder') }),
+        const dateDisplay = h('dd', { text: dateDraft || '–' });
+        const notesDisplay = h('dd', { text: plan.notes || '–' });
+        const heading = h('h1', { text: plan.id ? plan.title : t('newPlan') });
+        const detailsEditor = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
+            h('summary', { title: t('editDetails'), 'aria-label': t('editDetails'), text: '✎' }),
             h('div', { class: 'stack' },
                 h('div', { class: 'form-grid' },
-                    h('div', { class: 'field' }, h('label', { text: t('itemTitle') }), runningTitle),
-                    h('div', { class: 'field' }, h('label', { text: t('runningOrder') }), runningTypeSelect)),
-                h('div', { class: 'field' }, h('label', { text: t('itemNotes') }), runningNotes),
-                h('div', { class: 'form-grid' },
-                    h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
-                    h('div', { class: 'field' }, h('label', { text: t('duration') }), runningDuration)),
-                h('div', { class: 'form-grid' },
-                    h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
-                    h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
-                h('button', { class: 'button', type: 'button', text: `+ ${t('addItem')}`, onclick: () => {
-                    if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
-                    runningTitle.setCustomValidity('');
-                    plan.items.push({ id: null, item_type: runningType, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value ? Number(runningDuration.value) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
-                    runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
-                    renderSetlist();
-                } }))) : null;
+                    h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title })),
+                    h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft }))),
+                h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || '')))) : null;
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault();
             if (saving) return;
@@ -801,18 +824,12 @@
         } },
             offline ? h('p', { role: 'status', text: lang === 'th' ? 'ออฟไลน์ — ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — saved service, read-only.' }) : null,
             plan.order_conflict ? h('p', { class: 'message error', role: 'alert', text: t('orderConflict') }) : null,
+            h('div', { class: 'service-details' },
+                h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
+                    h('dt', { text: t('date') }), dateDisplay,
+                    h('dt', { text: t('notes') }), notesDisplay),
+                detailsEditor),
             planActions,
-            manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
-                h('summary', { text: t('planDetails') }),
-                h('div', { class: 'stack' },
-                    h('div', { class: 'form-grid' },
-                        h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !manageService })),
-                        h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft, disabled: !manageService }))),
-                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || ''))))
-                : h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
-                    plan.service_date ? [h('dt', { text: t('date') }), h('dd', { text: dateDraft })] : null,
-                    plan.notes ? [h('dt', { text: t('notes') }), h('dd', { text: plan.notes })] : null),
-            runningOrderCard,
             setlistToolbar, setlist,
             !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
             h('div', { class: 'row' },
@@ -828,13 +845,13 @@
             location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
         } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
         root.replaceChildren(h('div', { class: 'plan-layout' },
-            h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, h('h1', { text: plan.id ? plan.title : t('newPlan') }), form),
+            h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, heading, form),
             workspace), addDialog);
         form.addEventListener('input', (event) => {
             if (!manageService) return;
-            if (event.target.name === 'title') plan.title = event.target.value;
-            else if (event.target.name === 'notes') plan.notes = event.target.value;
-            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); }
+            if (event.target.name === 'title') { plan.title = event.target.value; heading.textContent = plan.title || t('unnamed'); }
+            else if (event.target.name === 'notes') { plan.notes = event.target.value; notesDisplay.textContent = plan.notes || '–'; }
+            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); dateDisplay.textContent = dateDraft || '–'; }
             refreshSaveState();
         });
         form.addEventListener('invalid', (event) => {
