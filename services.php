@@ -491,8 +491,8 @@ try {
         if (runningOrderReady($db)) {
             $db->prepare('UPDATE services SET plan_revision = plan_revision + 1 WHERE id = ?')->execute([$id]);
         }
-        $db->commit();
         $revision = runningOrderReady($db) ? (int) $db->query("SELECT plan_revision FROM services WHERE id = " . (int) $id)->fetchColumn() : null;
+        $db->commit();
         respond(['ok' => true, 'plan_revision' => $revision, 'item_ids' => $itemIds ?? null]);
     }
 

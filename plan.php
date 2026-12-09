@@ -190,8 +190,8 @@
     const keys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
     Object.assign(messages.en, { osdPreview: 'Preview selected languages', osdPreviewLoading: 'Loading preview…' });
     Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
-    Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).' });
-    Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)' });
+    Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', retry: 'Retry', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).', invalidTitle: 'Enter a service name.' });
+    Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', retry: 'ลองอีกครั้ง', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)', invalidTitle: 'กรุณาระบุชื่อการนมัสการ' });
     Object.assign(messages.en, { runningOrder: 'Add a service item', addItem: 'Add item', itemType: 'Item type', songType: 'Song', editDetails: 'Edit service details', editItem: 'Edit item', sermon: 'Sermon', announcement: 'Announcement', prayer: 'Prayer', other: 'Other / note', itemTitle: 'Title', itemNotes: 'Notes', responsible: 'Responsible person', duration: 'Duration (seconds)', moveUp: 'Move up', moveDown: 'Move down', removeItem: 'Remove item', itemRequired: 'Enter a title for this running-order item.' });
     Object.assign(messages.th, { runningOrder: 'เพิ่มรายการนมัสการ', addItem: 'เพิ่มรายการ', itemType: 'ประเภทรายการ', songType: 'เพลง', editDetails: 'แก้ไขรายละเอียดการนมัสการ', editItem: 'แก้ไขรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
     Object.assign(messages.en, { orderConflict: 'This service has inconsistent song and order records. Contact an administrator to repair them before editing.' });
@@ -212,6 +212,7 @@
     let orgs = [];
     let canEdit = false;
     let baseline = null, dateDraft = '', saving = false, navigationApproved = false;
+    let saveTimer = null, saveFailure = '', saveFailedRequest = false, saveCurrentPlan = () => {};
     let editorView = null, playReturnView = null;
     let refreshSaveState = () => {};
 
@@ -302,16 +303,17 @@
         });
     };
     const isDirty = () => baseline !== null && snapshot() !== baseline;
+    const hasPendingChanges = () => isDirty() || saving || saveFailedRequest;
     function approveNavigation() {
-        if (isDirty() && !window.confirm(t('discard'))) return false;
+        if (hasPendingChanges() && !window.confirm(t('discard'))) return false;
         navigationApproved = true;
         setTimeout(() => { navigationApproved = false; }, 1000);
         return true;
     }
     window.addEventListener('beforeunload', (event) => {
-        if (!navigationApproved && isDirty()) { event.preventDefault(); event.returnValue = ''; }
+        if (!navigationApproved && hasPendingChanges()) { event.preventDefault(); event.returnValue = ''; }
     });
-    window.addEventListener('wl-before-update', (event) => { if (isDirty() || saving) event.preventDefault(); });
+    window.addEventListener('wl-before-update', (event) => { if (hasPendingChanges()) event.preventDefault(); });
     document.addEventListener('click', (event) => {
         const link = event.target.closest?.('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
@@ -493,8 +495,8 @@
                 id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '',
                 song_id: song.song_id, key: song.key || '',
             }))).map((item) => item.item_type === 'song'
-                ? { ...item, item_title: item.item_title ?? item.title ?? '', ...source.songs[songIndex++], id: item.id, item_type: 'song' }
-                : { ...item }) };
+                ? Object.assign(item, { item_title: item.item_title ?? item.title ?? '', ...source.songs[songIndex++], id: item.id, item_type: 'song' })
+                : item) };
         const syncSongs = () => { plan.songs = plan.items.filter((item) => item.item_type === 'song'); };
         syncSongs();
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
@@ -516,6 +518,7 @@
         const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
         const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
         const dialogMessage = h('p', { class: 'message dialog-message', role: 'status', 'aria-live': 'polite' });
+        const dialogRetry = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
         const songPanel = h('div', { class: 'stack' }, search, results);
         const itemForm = h('form', { class: 'stack hidden', onsubmit: (event) => {
             event.preventDefault();
@@ -523,6 +526,7 @@
             plan.items.push({ id: null, item_type: runningTypeSelect.value, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value !== '' ? Number(runningDuration.value) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
             runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
             renderSetlist();
+            changed();
             dialogMessage.className = 'message ok dialog-message';
             dialogMessage.textContent = t('added');
             runningTitle.focus();
@@ -547,7 +551,7 @@
             h('div', { class: 'dialog-head' },
                 h('h2', { id: 'addSongsDialogTitle', text: t('runningOrder') }),
                 h('button', { class: 'button small', type: 'button', 'aria-label': t('close'), onclick: () => addDialog.close() }, WLIcons.create('x'), t('close'))),
-            h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage));
+            h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage, dialogRetry));
         addDialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -587,6 +591,7 @@
             syncSongs();
             renderSetlist();
             renderNav();
+            changed();
             const row = setlist.querySelector(`[data-order-index="${index + direction}"]`);
             (row?.querySelector(`[data-action="${direction < 0 ? 'up' : 'down'}"]:not(:disabled)`)
                 || row?.querySelector('[data-action="up"]:not(:disabled), [data-action="down"]:not(:disabled)'))?.focus({ preventScroll: true });
@@ -607,13 +612,13 @@
                             manageService && setlistEditing ? h('details', {},
                                 h('summary', { text: t('editItem') }),
                                 h('div', { class: 'stack' },
-                                    h('input', { value: song.title, required: true, maxlength: 200, 'aria-label': t('itemTitle'), oninput: (event) => { song.title = event.target.value; refreshSaveState(); } }),
-                                    h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; refreshSaveState(); } }, song.notes || ''),
-                                    h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; refreshSaveState(); } }),
-                                    h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); refreshSaveState(); } }))) : null),
+                                    h('input', { value: song.title, required: true, maxlength: 200, 'aria-label': t('itemTitle'), oninput: (event) => { song.title = event.target.value; changed(); } }),
+                                    h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; changed(); } }, song.notes || ''),
+                                    h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; changed(); } }),
+                                    h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); changed(); } }))) : null),
                         manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', 'aria-label': `${t('up')}: ${song.title}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
                         manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', 'aria-label': `${t('down')}: ${song.title}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
-                        manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); } }, WLIcons.create('x')) : null);
+                        manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); changed(); } }, WLIcons.create('x')) : null);
                 }
                 const index = plan.songs.indexOf(song);
                 return h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-order-index': orderIndex, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button, input, textarea, details')) select(song, true); } },
@@ -627,11 +632,11 @@
                     manageService && setlistEditing ? h('details', {},
                         h('summary', { text: t('editItem') }),
                         h('div', { class: 'stack' },
-                            h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; refreshSaveState(); } }, song.notes || ''),
-                            h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; refreshSaveState(); } }),
-                            h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); refreshSaveState(); } }))) : null,
+                            h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; changed(); } }, song.notes || ''),
+                            h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; changed(); } }),
+                            h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); changed(); } }))) : null,
                     song.media?.length ? h('div', { class: 'listen' }, song.media.map((media) => listenButton(song, media))) : null),
-                editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; refreshSaveState(); if (song === currentSong) loadFrame(); } },
+                editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; changed(); if (song === currentSong) loadFrame(); } },
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
                     keys.map((k) => h('option', { value: k, text: k, selected: song.key === k })))
                     : h('span', { class: 'planned-key', text: `${t('key')}: ${song.key || song.original_key || '–'}` }),
@@ -654,13 +659,13 @@
                     song.bpm = event.target.value ? Number(event.target.value) : null;
                     const item = song;
                     if (item) item.bpm = song.bpm;
-                    refreshSaveState();
+                    changed();
                 } }) : null,
                 editable && setlistEditing ? h('input', { type: 'number', min: 1, max: 12, value: song.beats_per_bar || '', 'aria-label': `${t('beatsPerBar')}: ${songTitle(song)}`, onchange: (event) => {
                     song.beats_per_bar = event.target.value ? Number(event.target.value) : null;
                     const item = song;
                     if (item) item.beats_per_bar = song.beats_per_bar;
-                    refreshSaveState();
+                    changed();
                 } }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
@@ -671,6 +676,7 @@
                     if (song === currentSong) { currentSong = plan.songs[next] || null; loadFrame(); }
                     renderSetlist({ index: next, action: 'remove' });
                     renderNav();
+                    changed();
                 } }, WLIcons.create('x')) : null,
             );
             }) : [h('p', { class: 'muted', text: t('noSongs') })]));
@@ -679,7 +685,7 @@
             if (playlist) playlist.scrollTop = scrollTop;
         }
 
-        const addToPlan = (song) => { plan.items.push({ id: null, item_type: 'song', item_title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); syncSongs(); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); renderNav(); };
+        const addToPlan = (song) => { plan.items.push({ id: null, item_type: 'song', item_title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); syncSongs(); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); renderNav(); changed(); };
         const editSetlistButton = editable ? h('button', { class: 'button small', type: 'button', 'aria-pressed': String(setlistEditing), text: t(setlistEditing ? 'doneEditing' : 'editSetlist'), onclick: () => {
             setlistEditing = !setlistEditing;
             editSetlistButton.setAttribute('aria-pressed', String(setlistEditing));
@@ -782,10 +788,11 @@
             }), 200);
         });
 
-        const saveButton = editable ? h('button', { class: 'button button-primary', type: 'submit', text: t('save') }) : null;
         const saveStatus = h('span', { class: 'save-status', role: 'status', 'aria-live': 'polite' });
+        const saveError = h('p', { class: 'message error', role: 'alert' });
+        const retryButton = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
         const playButton = plan.id && plan.can_use_worship_mode ? h('button', { class: 'button button-primary', type: 'button', onclick: () => showPlay(plan) }, playbackIcon('play'), h('span', { text: t('play') })) : null;
-        const planActions = h('div', { class: 'row plan-actions' }, playButton, saveButton, editable ? saveStatus : null, message);
+        const planActions = h('div', { class: 'row plan-actions' }, playButton, editable ? saveStatus : null, retryButton, saveError, message);
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
             h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
@@ -804,35 +811,7 @@
                     h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title })),
                     h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft }))),
                 h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || '')))) : null;
-        const form = h('form', { class: 'stack', onsubmit: async (event) => {
-            event.preventDefault();
-            if (saving) return;
-            if (!editable) { message.className = 'message error'; message.textContent = t('readOnly'); return; }
-            const sentSnapshot = snapshot();
-            const values = JSON.parse(sentSnapshot);
-            const sentItems = plan.items.slice();
-            if (manageService && dmyToIso(dateDraft) === null) { message.className = 'message error'; message.textContent = t('invalidDate'); return; }
-            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
-            saving = true;
-            message.textContent = '';
-            refreshSaveState();
-            try {
-                if (plan.id) {
-                    const saved = await send('PUT', { ...payload, id: plan.id });
-                    if (saved.plan_revision) plan.plan_revision = Number(saved.plan_revision);
-                    if (Array.isArray(saved.item_ids)) {
-                        saved.item_ids.forEach((id, index) => {
-                            sentItems[index].id = Number(id);
-                            values.items[index].id = Number(id);
-                        });
-                    }
-                } else plan.id = (await send('POST', payload)).id;
-                values.plan_revision = Number(plan.plan_revision || 0);
-                baseline = JSON.stringify(values);
-                if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
-            } catch (error) { editorView?.error?.(error.message); }
-            finally { saving = false; refreshSaveState(); }
-        } },
+        const form = h('form', { class: 'stack', onsubmit: (event) => { event.preventDefault(); retrySave(); } },
             h('div', { class: 'service-details' },
                 h('p', { class: 'muted service-organization', text: orgs.find((o) => +o.id === +orgId)?.name || '' }),
                 orgs.length > 1 ? picker : null,
@@ -849,9 +828,59 @@
                 manageService && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
                     if (saving) return;
                     if (!window.confirm(t('confirmDelete'))) return;
+                    clearTimeout(saveTimer);
                     try { await send('DELETE', { id: plan.id }); baseline = null; showList(); } catch (error) { editorView?.error?.(error.message); }
                 } }) : null,
                 h('button', { class: 'button', type: 'button', onclick: () => showList() }, WLIcons.create('arrow-left'), t('cancel'))));
+
+        function scheduleSave() {
+            clearTimeout(saveTimer);
+            if (editable && isDirty() && !saving && !saveFailure) {
+                saveTimer = setTimeout(() => saveCurrentPlan(), 400);
+            }
+        }
+        function changed() {
+            if (!saveFailedRequest) saveFailure = '';
+            refreshSaveState();
+            scheduleSave();
+        }
+        function retrySave() {
+            clearTimeout(saveTimer);
+            saveFailure = '';
+            saveCurrentPlan();
+        }
+        saveCurrentPlan = async () => {
+            if (saving || !editable || (!isDirty() && !saveFailedRequest)) { refreshSaveState(); return; }
+            const sentSnapshot = snapshot();
+            const values = JSON.parse(sentSnapshot);
+            const sentItems = plan.items.slice();
+            const invalidControl = [...form.elements].find((control) => control.willValidate && !control.validity.valid);
+            if (manageService && dmyToIso(dateDraft) === null) saveFailure = t('invalidDate');
+            else if (manageService && !values.title) saveFailure = t('invalidTitle');
+            else if (values.items.some((item) => item.item_type !== 'song' && !item.title.trim())) saveFailure = t('itemRequired');
+            else if (invalidControl) saveFailure = invalidControl.validationMessage;
+            if (saveFailure) { refreshSaveState(); return; }
+            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
+            saving = true;
+            refreshSaveState();
+            try {
+                if (plan.id) {
+                    const saved = await send('PUT', { ...payload, id: plan.id });
+                    if (saved.plan_revision) plan.plan_revision = Number(saved.plan_revision);
+                    if (Array.isArray(saved.item_ids)) {
+                        saved.item_ids.forEach((id, index) => {
+                            sentItems[index].id = Number(id);
+                            values.items[index].id = Number(id);
+                        });
+                    }
+                } else plan.id = (await send('POST', payload)).id;
+                values.plan_revision = Number(plan.plan_revision || 0);
+                baseline = JSON.stringify(values);
+                saveFailedRequest = false;
+                if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
+            } catch (error) { saveFailure = error.message; saveFailedRequest = true; }
+            finally { saving = false; refreshSaveState(); scheduleSave(); }
+        };
         root.className = 'wide';
         root.replaceChildren(h('div', { class: 'plan-layout' },
             h('aside', { class: 'playlist card' }, form),
@@ -861,7 +890,8 @@
             if (event.target.name === 'title') { plan.title = event.target.value; heading.textContent = plan.title || t('unnamed'); }
             else if (event.target.name === 'notes') { plan.notes = event.target.value; notesDisplay.textContent = plan.notes || '–'; }
             else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); dateDisplay.textContent = formatServiceDate(); }
-            refreshSaveState();
+            else return;
+            changed();
         });
         form.addEventListener('invalid', (event) => {
             const settings = form.querySelector('.plan-settings');
@@ -870,10 +900,16 @@
             message.textContent = event.target.validationMessage;
         }, true);
         refreshSaveState = () => {
-            if (saveButton) saveButton.disabled = saving;
-            saveStatus.textContent = t(saving ? 'saving' : isDirty() ? 'unsaved' : 'saved');
+            saveStatus.textContent = t(saving ? 'saving' : hasPendingChanges() ? 'unsaved' : 'saved');
+            saveError.textContent = saveFailure;
+            retryButton.classList.toggle('hidden', !saveFailure);
+            dialogRetry.classList.toggle('hidden', !saveFailure);
+            if (addDialog.open && (saving || saveFailure || !hasPendingChanges())) {
+                dialogMessage.className = `message ${saveFailure ? 'error' : 'ok'} dialog-message`;
+                dialogMessage.textContent = saveFailure || t(saving ? 'saving' : 'saved');
+            }
             form.setAttribute('aria-busy', String(saving));
-            if (playButton) playButton.disabled = saving;
+            if (playButton) playButton.disabled = hasPendingChanges();
         };
         editorView = {
             capture: () => ({
@@ -888,6 +924,7 @@
         };
         renderSetlist();
         loadFrame();
+        refreshSaveState();
         if (view) {
             root.querySelector('.playlist').scrollTop = view.playlistScroll || 0;
             window.scrollTo(view.scrollX || 0, view.scrollY || 0);
