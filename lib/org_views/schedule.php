@@ -7,30 +7,34 @@
         const signup = await get('signup');
         const exchanges = await get('swap_exchange');
         const openUnavailable = (assignment) => {
-            const targetOptions = (exchanges.options || []).filter((option) => Number(option.position_id) === Number(assignment.position_id));
-            const targetSelect = h('select', { required: true, 'aria-label': t('chooseAssignment') },
+            const swapOptions = (exchanges.options || []).filter((option) => Number(option.position_id) === Number(assignment.position_id));
+            const substituteOptions = (exchanges.substitute_people || []).filter((person) => Number(person.position_id) === Number(assignment.position_id));
+            const substituteSelect = h('select', { required: true, 'aria-label': t('chooseSubstitute') },
+                h('option', { value: '', text: t('chooseSubstitute') }),
+                ...substituteOptions.map((person) => h('option', { value: person.person_id, text: person.name })));
+            const swapSelect = h('select', { required: true, 'aria-label': t('chooseAssignment') },
                 h('option', { value: '', text: t('chooseAssignment') }),
-                ...targetOptions.map((option) => h('option', {
+                ...swapOptions.map((option) => h('option', {
                     value: `${option.service_id}:${option.position_id}`,
                     text: `${option.title} · ${fmtDate(option.service_date, option.service_time)} · ${option.position} — ${option.person}`,
                 })));
             const error = h('p', { class: 'message error', role: 'alert' });
-            const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !targetOptions.length, onclick: act(async () => {
-                if (!targetSelect.value) { error.textContent = t('chooseAssignment'); return; }
-                const [targetServiceId, targetPositionId] = targetSelect.value.split(':').map(Number);
+            const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !substituteOptions.length, onclick: act(async () => {
+                if (!substituteSelect.value) { error.textContent = t('chooseSubstitute'); return; }
                 await post('swap_request', {
                     kind: 'substitute',
-                    target_service_id: targetServiceId,
-                    target_position_id: targetPositionId,
+                    target_service_id: assignment.service_id,
+                    target_position_id: assignment.position_id,
+                    target_person_id: Number(substituteSelect.value),
                     requester_service_id: assignment.service_id,
                     requester_position_id: assignment.position_id,
                 });
                 modal.close();
                 await render();
             }) });
-            const swap = h('button', { class: 'button', type: 'button', text: t('requestSwap'), disabled: !targetOptions.length, onclick: act(async () => {
-                if (!targetSelect.value) { error.textContent = t('chooseAssignment'); return; }
-                const [targetServiceId, targetPositionId] = targetSelect.value.split(':').map(Number);
+            const swap = h('button', { class: 'button', type: 'button', text: t('requestSwap'), disabled: !swapOptions.length, onclick: act(async () => {
+                if (!swapSelect.value) { error.textContent = t('chooseAssignment'); return; }
+                const [targetServiceId, targetPositionId] = swapSelect.value.split(':').map(Number);
                 await post('swap_request', {
                     kind: 'swap',
                     target_service_id: targetServiceId,
@@ -44,11 +48,12 @@
             const content = h('form', { class: 'stack', onsubmit: (event) => event.preventDefault() },
                 h('p', { class: 'muted', text: t('unavailableHelp') }),
                 h('div', { class: 'item', text: `${assignment.title} · ${fmtDate(assignment.service_date, assignment.service_time)} · ${assignment.team} – ${assignment.position}` }),
-                field(t('chooseAssignment'), targetSelect),
+                field(t('chooseSubstitute'), substituteSelect),
+                field(t('chooseAssignment'), swapSelect),
                 h('div', { class: 'row' }, substitute, swap),
                 error);
             const modal = showDialog(t('unavailable'), content);
-            targetSelect.focus();
+            substituteSelect.focus();
         };
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),

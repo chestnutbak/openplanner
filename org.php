@@ -155,6 +155,7 @@ try {
             if (!swapRequestsReady($db)) respond(['ready' => false, 'options' => [], 'incoming' => [], 'outgoing' => []]);
             $person = personForUser($db, $orgId, $user['id']);
             $options = [];
+            $substitutePeople = [];
             if ($person) {
                 $optionRows = $db->prepare(
                     'SELECT s.id AS service_id, s.title, s.service_date, s.service_time,
@@ -189,6 +190,13 @@ try {
                     }
                     if ($eligible) $options[] = $option;
                 }
+                $substituteRows = $db->prepare(
+                    'SELECT pe.id AS person_id, pe.name, pp.position_id
+                       FROM people pe JOIN person_positions pp ON pp.person_id = pe.id
+                      WHERE pe.org_id = ? AND pe.active = 1 AND pe.id <> ? ORDER BY pe.name, pp.position_id'
+                );
+                $substituteRows->execute([$orgId, $person['id']]);
+                $substitutePeople = $substituteRows->fetchAll();
             }
             $incoming = [];
             $outgoing = [];
@@ -217,7 +225,7 @@ try {
                     if ((int) $request['requester_person_id'] === (int) $person['id']) $outgoing[] = $request;
                 }
             }
-            respond(['ready' => true, 'options' => $options, 'incoming' => $incoming, 'outgoing' => $outgoing]);
+            respond(['ready' => true, 'options' => $options, 'substitute_people' => $substitutePeople, 'incoming' => $incoming, 'outgoing' => $outgoing]);
         }
 
         if ($action === 'signup') {
@@ -1275,43 +1283,50 @@ try {
             if (!$person || !$person['active']) fail('invalid', 'You are not an active organization roster member.');
             $kind = (string) ($input['kind'] ?? '');
             if (!in_array($kind, ['swap', 'substitute'], true)) fail('invalid', 'Choose swap or substitute.');
-            $targetService = orgRow($db, 'services', intParam($input, 'target_service_id'), $orgId);
-            $targetPosition = positionInOrg($db, intParam($input, 'target_position_id'), $orgId);
-            $targetAssignment = $db->prepare("SELECT person_id FROM service_assignments WHERE service_id = ? AND position_id = ? AND status = 'accepted'");
-            $targetAssignment->execute([$targetService['id'], $targetPosition['id']]);
-            $targetPersonId = $targetAssignment->fetchColumn();
-            if ($targetPersonId === false) fail('not_found', 'No accepted assignment found for this position.', 404);
-            $targetPersonId = (int) $targetPersonId;
-            if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot request an exchange for your own assignment.');
-            if (!personQualifiedForPosition($db, (int) $person['id'], (int) $targetPosition['id'])) {
-                fail('invalid', 'You are not qualified for this position.');
-            }
-            if (!personQualifiedForPosition($db, $targetPersonId, (int) $targetPosition['id'])) {
-                fail('invalid', 'The target person is not qualified for this position.');
-            }
-            if (personAssignedToService($db, (int) $person['id'], (int) $targetService['id'])) {
-                fail('invalid', 'You are already assigned at the target service.');
-            }
-            $requesterServiceId = null;
-            $requesterPositionId = null;
-            if ($kind === 'swap' || $kind === 'substitute') {
-                $requesterServiceId = intParam($input, 'requester_service_id');
-                $requesterPositionId = intParam($input, 'requester_position_id');
-                $requesterAssignment = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
-                $requesterAssignment->execute([$requesterServiceId, $requesterPositionId, $person['id']]);
-                if (!$requesterAssignment->fetchColumn()) fail('not_found', 'You do not have an accepted assignment at the selected position.', 404);
-                if ((int) $requesterPositionId !== (int) $targetPosition['id']) {
-                    fail('invalid', 'Swaps must use the same position at two different services.');
-                }
-                if ($requesterServiceId === (int) $targetService['id']) {
-                    fail('invalid', 'Swaps must use two different services.');
+            $requesterServiceId = intParam($input, 'requester_service_id');
+            $requesterPositionId = intParam($input, 'requester_position_id');
+            $requesterAssignment = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+            $requesterAssignment->execute([$requesterServiceId, $requesterPositionId, $person['id']]);
+            if (!$requesterAssignment->fetchColumn()) fail('not_found', 'You do not have an accepted assignment at the selected position.', 404);
+
+            if ($kind === 'substitute') {
+                $targetPersonId = intParam($input, 'target_person_id');
+                $targetPerson = orgRow($db, 'people', $targetPersonId, $orgId);
+                if (!(int) $targetPerson['active']) fail('invalid', 'The substitute must be active.');
+                if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot request yourself as a substitute.');
+                if (!personQualifiedForPosition($db, (int) $person['id'], $requesterPositionId)
+                    || !personQualifiedForPosition($db, $targetPersonId, $requesterPositionId)) {
+                    fail('invalid', 'Both people must be qualified for this position.');
                 }
                 if (personAssignedToService($db, $targetPersonId, $requesterServiceId)) {
-                    fail('invalid', 'The target person is already assigned at your service.');
+                    fail('invalid', 'The substitute is already assigned at this service.');
+                }
+                $targetServiceId = $requesterServiceId;
+                $targetPositionId = $requesterPositionId;
+            } else {
+                $targetServiceId = intParam($input, 'target_service_id');
+                $targetPositionId = intParam($input, 'target_position_id');
+                $targetService = orgRow($db, 'services', $targetServiceId, $orgId);
+                $targetPosition = positionInOrg($db, $targetPositionId, $orgId);
+                if ($requesterPositionId !== $targetPositionId) fail('invalid', 'Swaps must use the same position at two different services.');
+                if ($requesterServiceId === $targetServiceId) fail('invalid', 'Swaps must use two different services.');
+                $targetAssignment = $db->prepare("SELECT person_id FROM service_assignments WHERE service_id = ? AND position_id = ? AND status = 'accepted'");
+                $targetAssignment->execute([$targetServiceId, $targetPositionId]);
+                $targetPersonId = $targetAssignment->fetchColumn();
+                if ($targetPersonId === false) fail('not_found', 'No accepted assignment found for this position.', 404);
+                $targetPersonId = (int) $targetPersonId;
+                if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot swap for your own assignment.');
+                if (!personQualifiedForPosition($db, (int) $person['id'], $targetPositionId)
+                    || !personQualifiedForPosition($db, $targetPersonId, $targetPositionId)) {
+                    fail('invalid', 'Both people must be qualified for this position.');
+                }
+                if (personAssignedToService($db, (int) $person['id'], $targetServiceId)
+                    || personAssignedToService($db, $targetPersonId, $requesterServiceId)) {
+                    fail('invalid', 'One of these people is already rostered at the other service.');
                 }
             }
             $existing = $db->prepare("SELECT id FROM service_swap_requests WHERE org_id = ? AND request_kind = ? AND requester_person_id = ? AND target_service_id = ? AND target_position_id = ? AND status = 'pending'");
-            $existing->execute([$orgId, $kind, $person['id'], $targetService['id'], $targetPosition['id']]);
+            $existing->execute([$orgId, $kind, $person['id'], $targetServiceId, $targetPositionId]);
             if ($existing->fetchColumn()) {
                 fail('invalid', 'You already have a pending exchange request for this assignment.');
             }
@@ -1320,7 +1335,7 @@ try {
                 'INSERT INTO service_swap_requests
                  (org_id, request_kind, requester_person_id, target_service_id, target_position_id, target_person_id, requester_service_id, requester_position_id, status, requested_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?)'
-            )->execute([$orgId, $kind, $person['id'], $targetService['id'], $targetPosition['id'], $targetPersonId, $requesterServiceId, $requesterPositionId, $now]);
+            )->execute([$orgId, $kind, $person['id'], $targetServiceId, $targetPositionId, $targetPersonId, $requesterServiceId, $requesterPositionId, $now]);
             respond(['ok' => true], 201);
 
         case 'swap_withdraw':
@@ -1360,12 +1375,20 @@ try {
                 $db->rollBack();
                 fail('conflict', 'A person is no longer qualified for this position.', 409);
             }
-            if (personAssignedToService($db, (int) $request['requester_person_id'], (int) $request['target_service_id'])) {
+            if ($request['request_kind'] === 'substitute') {
+                if (personAssignedToService($db, (int) $request['target_person_id'], (int) $request['target_service_id'])) {
+                    $db->rollBack();
+                    fail('conflict', 'The substitute is already rostered on this service.', 409);
+                }
+            } else if (personAssignedToService($db, (int) $request['requester_person_id'], (int) $request['target_service_id'])) {
                 $db->rollBack();
                 fail('conflict', 'The requester is already rostered on the target service.', 409);
             }
+            $targetPersonForAssignment = $request['request_kind'] === 'substitute'
+                ? (int) $request['requester_person_id']
+                : (int) $request['target_person_id'];
             $target = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
-            $target->execute([$request['target_service_id'], $request['target_position_id'], $request['target_person_id']]);
+            $target->execute([$request['target_service_id'], $request['target_position_id'], $targetPersonForAssignment]);
             $targetAssignment = $target->fetch();
             if (!$targetAssignment) {
                 $db->rollBack();
@@ -1376,21 +1399,11 @@ try {
                     $db->rollBack();
                     fail('conflict', 'Substitutes must use the same position.', 409);
                 }
-                if ((int) $request['requester_service_id'] === (int) $request['target_service_id']) {
-                    $db->rollBack();
-                    fail('conflict', 'Substitutes must use two different services.', 409);
-                }
                 if (personAssignedToService($db, (int) $request['target_person_id'], (int) $request['requester_service_id'])) {
                     $db->rollBack();
                     fail('conflict', 'The target person is already rostered on the requester service.', 409);
                 }
-                $duplicate = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status <> 'declined'");
-                $duplicate->execute([$request['target_service_id'], $request['target_position_id'], $request['requester_person_id']]);
-                if ($duplicate->fetchColumn()) {
-                    $db->rollBack();
-                    fail('conflict', 'The requester is already assigned to this position.', 409);
-                }
-                $db->prepare("UPDATE service_assignments SET person_id = ?, responded_at = NOW() WHERE id = ?")->execute([$request['requester_person_id'], $targetAssignment['id']]);
+                $db->prepare("UPDATE service_assignments SET person_id = ?, responded_at = NOW() WHERE id = ?")->execute([$request['target_person_id'], $targetAssignment['id']]);
             } else {
                 if ((int) $request['requester_position_id'] !== (int) $request['target_position_id']) {
                     $db->rollBack();
