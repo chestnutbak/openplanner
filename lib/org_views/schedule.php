@@ -6,9 +6,54 @@
         const serviceAvailability = await get('service_availability');
         const signup = await get('signup');
         const exchanges = await get('swap_exchange');
+        const openUnavailable = (assignment) => {
+            const targetOptions = (exchanges.options || []).filter((option) => Number(option.position_id) === Number(assignment.position_id));
+            const targetSelect = h('select', { required: true, 'aria-label': t('chooseAssignment') },
+                h('option', { value: '', text: t('chooseAssignment') }),
+                ...targetOptions.map((option) => h('option', {
+                    value: `${option.service_id}:${option.position_id}`,
+                    text: `${option.title} · ${fmtDate(option.service_date, option.service_time)} · ${option.position} — ${option.person}`,
+                })));
+            const error = h('p', { class: 'message error', role: 'alert' });
+            const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !targetOptions.length, onclick: act(async () => {
+                if (!targetSelect.value) { error.textContent = t('chooseAssignment'); return; }
+                const [targetServiceId, targetPositionId] = targetSelect.value.split(':').map(Number);
+                await post('swap_request', {
+                    kind: 'substitute',
+                    target_service_id: targetServiceId,
+                    target_position_id: targetPositionId,
+                    requester_service_id: assignment.service_id,
+                    requester_position_id: assignment.position_id,
+                });
+                modal.close();
+                await render();
+            }) });
+            const swap = h('button', { class: 'button', type: 'button', text: t('requestSwap'), disabled: !targetOptions.length, onclick: act(async () => {
+                if (!targetSelect.value) { error.textContent = t('chooseAssignment'); return; }
+                const [targetServiceId, targetPositionId] = targetSelect.value.split(':').map(Number);
+                await post('swap_request', {
+                    kind: 'swap',
+                    target_service_id: targetServiceId,
+                    target_position_id: targetPositionId,
+                    requester_service_id: assignment.service_id,
+                    requester_position_id: assignment.position_id,
+                });
+                modal.close();
+                await render();
+            }) });
+            const content = h('form', { class: 'stack', onsubmit: (event) => event.preventDefault() },
+                h('p', { class: 'muted', text: t('unavailableHelp') }),
+                h('div', { class: 'item', text: `${assignment.title} · ${fmtDate(assignment.service_date, assignment.service_time)} · ${assignment.team} – ${assignment.position}` }),
+                field(t('chooseAssignment'), targetSelect),
+                h('div', { class: 'row' }, substitute, swap),
+                error);
+            const modal = showDialog(t('unavailable'), content);
+            targetSelect.focus();
+        };
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
+            a.status === 'accepted' ? h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'button small', type: 'button', text: t('unavailable'), onclick: () => openUnavailable(a) })) : null,
             a.status === 'pending' ? assignmentResponse(a) : null));
         let opener;
         const closeSettings = () => {
@@ -54,28 +99,6 @@
         }
         const exchangeCard = h('div', { class: 'card stack' }, h('h2', { text: t('swapSubstitute') }));
         if (exchanges.ready) {
-            const ownAssignments = me.assignments.filter((a) => a.status === 'accepted');
-            if (!exchanges.options.length) exchangeCard.append(h('p', { class: 'muted', text: t('noExchangeOptions') }));
-            for (const option of exchanges.options) {
-                const ownSelect = h('select', { 'aria-label': t('chooseOwnAssignment') },
-                    h('option', { value: '', text: t('chooseOwnAssignment') }),
-                    ...ownAssignments.map((own) => h('option', { value: `${own.service_id}:${own.position_id}`, text: `${own.title} · ${own.position}` })));
-                const row = h('div', { class: 'item stack' },
-                    h('div', { class: 'name', text: `${option.title} · ${fmtDate(option.service_date, option.service_time)} · ${option.position} — ${option.person}` }),
-                    h('div', { class: 'row' },
-                        h('button', { class: 'button small', type: 'button', text: t('requestSubstitute'), onclick: act(async () => {
-                            await post('swap_request', { kind: 'substitute', target_service_id: option.service_id, target_position_id: option.position_id });
-                            await render();
-                        }) }),
-                        ownAssignments.length ? h('button', { class: 'button small', type: 'button', text: t('requestSwap'), onclick: act(async () => {
-                            if (!ownSelect.value) { say(t('chooseOwnAssignment'), false); return; }
-                            const [requesterServiceId, requesterPositionId] = ownSelect.value.split(':').map(Number);
-                            await post('swap_request', { kind: 'swap', target_service_id: option.service_id, target_position_id: option.position_id, requester_service_id: requesterServiceId, requester_position_id: requesterPositionId });
-                            await render();
-                        }) }) : null,
-                        ownAssignments.length ? ownSelect : null));
-                exchangeCard.append(row);
-            }
             exchangeCard.append(h('h3', { text: t('incomingRequests') }));
             if (!exchanges.incoming.length) exchangeCard.append(h('p', { class: 'muted', text: t('noExchangeRequests') }));
             for (const request of exchanges.incoming) {
