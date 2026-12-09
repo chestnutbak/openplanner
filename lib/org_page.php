@@ -42,7 +42,7 @@ if ($pageForbidden) http_response_code(403);
     <meta name="robots" content="noindex">
     <title>OpenPlanner</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root { color-scheme: light; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
         * { box-sizing: border-box; }
@@ -112,6 +112,7 @@ if ($pageForbidden) http_response_code(403);
         .schedule-assignment-date, .schedule-assignment-details { min-width: 0; overflow-wrap: anywhere; }
         .schedule-assignment-date .name { display: block; }
         .schedule-assignment-details .row { align-items: baseline; }
+        .schedule-exchange-note { font-style: italic; }
         .schedule-incoming { background: #f3f6fd; box-shadow: inset 3px 0 #91a5d2; }
         html[data-theme="dark"] .schedule-incoming { background: #202c41; box-shadow: inset 3px 0 #7892c8; }
         .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
@@ -190,8 +191,52 @@ if ($pageForbidden) http_response_code(403);
         .position-options .check { flex-basis: 100%; margin: 0; font-size: 13px; }
         .position-options .message:empty { display: none; }
         .position-options .message { flex-basis: 100%; min-height: 0; }
-        .scheduling-dialog .card { margin: 0; padding: 0; border: 0; }
-        .scheduling-dialog .availability-editor { margin-top: 10px; padding-top: 0; border-top: 0; }
+        html:has(.scheduling-dialog[open]), html:has(.scheduling-dialog[open]) body { overflow: hidden; }
+        .scheduling-dialog { max-height: min(85dvh, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+        .scheduling-dialog .availability-editor { margin: 0; padding: 0; border: 0; gap: 10px; }
+        .scheduling-dialog h3, .scheduling-dialog p { margin: 0; }
+        .scheduling-dialog .dialog-heading { flex-wrap: nowrap; gap: 8px; }
+        .scheduling-dialog .dialog-heading h2 { min-width: 0; }
+        .scheduling-dialog :is(.message, .save-state):empty { display: none; }
+        .scheduling-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+        .scheduling-tabs button { flex: 1 0 auto; min-height: 44px; padding: 8px 5px; border: 0; border-bottom: 3px solid transparent; color: var(--text); background: transparent; font-size: clamp(12px, 3.5vw, 15px); font-weight: 600; white-space: nowrap; }
+        .scheduling-tabs button[aria-selected="true"] { border-color: var(--navy); color: var(--ink); }
+        .scheduling-limits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .scheduling-save { justify-self: end; }
+        .scheduling-help { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+        .scheduling-help > p { flex: 1 1 0; min-width: 0; }
+        .scheduling-info[open] { flex-basis: 100%; }
+        .scheduling-info > summary { display: grid; width: 44px; min-height: 44px; place-items: center; color: var(--link); cursor: pointer; list-style: none; }
+        .scheduling-info > summary::-webkit-details-marker { display: none; }
+        .scheduling-info-mark { display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 13px; font-weight: 600; }
+        .scheduling-info p { margin-top: 6px; }
+        .scheduling-dialog .service-availability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+        .service-availability-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 2px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+        .service-availability-row .message { grid-column: 1 / -1; }
+        .service-availability-label { min-width: 0; overflow-wrap: anywhere; }
+        .service-availability-toggle { display: flex; flex-wrap: wrap; }
+        .service-availability-toggle button { position: relative; isolation: isolate; min-height: 44px; padding: 0 10px; border: 0; color: var(--link); background: transparent; font-size: 13px; }
+        .service-availability-toggle button::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--line); background: var(--white, white); }
+        .service-availability-toggle button:first-child::before { border-radius: 6px 0 0 6px; }
+        .service-availability-toggle button:last-child { margin-left: -1px; }
+        .service-availability-toggle button:last-child::before { border-radius: 0 6px 6px 0; }
+        .service-availability-toggle button:first-child[aria-pressed="true"] { color: #1a6035; }
+        .service-availability-toggle button:first-child[aria-pressed="true"]::before { border-color: #80b894; background: #e2f4e7; }
+        .service-availability-toggle button:last-child[aria-pressed="true"] { color: #8d2638; }
+        .service-availability-toggle button:last-child[aria-pressed="true"]::before { border-color: #d8949f; background: #fbe5e8; }
+        html[data-theme="dark"] .service-availability-toggle button:first-child[aria-pressed="true"] { color: #b6efc8; }
+        html[data-theme="dark"] .service-availability-toggle button:first-child[aria-pressed="true"]::before { border-color: #4b8c68; background: #183d30; }
+        html[data-theme="dark"] .service-availability-toggle button:last-child[aria-pressed="true"] { color: #ffd1da; }
+        html[data-theme="dark"] .service-availability-toggle button:last-child[aria-pressed="true"]::before { border-color: #a65c73; background: #4a2534; }
+        .blockout-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+        .blockout-fields .field { min-width: 0; }
+        .blockout-fields .field input { min-width: 0; }
+        @media (max-width: 480px) {
+            .scheduling-dialog .service-availability-grid { grid-template-columns: 1fr; }
+            .service-availability-toggle { justify-content: flex-start; }
+            .blockout-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .blockout-fields > .row { grid-column: 1 / -1; }
+        }
         .scheduling-dialog [hidden] { display: none !important; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
         @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
@@ -257,9 +302,11 @@ if ($pageForbidden) http_response_code(403);
     let beforeOrgNavigation = null;
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
-    let mySettingsOpen = false;
+    let mySettingsOpen = false, mySettingsTab = 'availability';
     Object.assign(messages.en, { mySchedulingSettings: 'My scheduling settings' });
     Object.assign(messages.th, { mySchedulingSettings: 'การตั้งค่าตารางของฉัน' });
+    Object.assign(messages.en, { availabilityCompactHelp: 'Selections save automatically; unavailable date ranges override individual service settings.', limitsCompactHelp: 'Leave blank for no limit, or enter 0 to pause auto-scheduling.', servingLimitsTab: 'Serving limits', settingsInfo: 'More information' });
+    Object.assign(messages.th, { availabilityCompactHelp: 'บันทึกความพร้อมอัตโนมัติ ช่วงวันที่ไม่ว่างมีผลเหนือความพร้อมแต่ละการนมัสการ', limitsCompactHelp: 'เว้นว่างหากไม่จำกัด หรือใส่ 0 เพื่อหยุดการจัดเวรอัตโนมัติ', servingLimitsTab: 'จำนวนครั้งรับใช้', settingsInfo: 'ข้อมูลเพิ่มเติม' });
     Object.assign(messages.en, { attendance: 'Attendance', attendanceCount: 'Attendee count', saveAttendance: 'Save attendance', attendanceSaved: 'Attendance saved.', attendanceHistory: 'Correction history', noAttendanceHistory: 'No attendance corrections recorded.', attendanceUnrecorded: 'Not recorded', filter: 'Filter' });
     Object.assign(messages.th, { attendance: 'ผู้เข้าร่วม', attendanceCount: 'จำนวนผู้เข้าร่วม', saveAttendance: 'บันทึกผู้เข้าร่วม', attendanceSaved: 'บันทึกผู้เข้าร่วมแล้ว', attendanceHistory: 'ประวัติการแก้ไข', noAttendanceHistory: 'ยังไม่มีประวัติการแก้ไขผู้เข้าร่วม', attendanceUnrecorded: 'ยังไม่บันทึก', filter: 'กรอง' });
     Object.assign(messages.en, { templates: 'Templates', template: 'Template', saveAsTemplate: 'Save as template', templateName: 'Template name', createFromTemplate: 'Create from template', noTemplates: 'No saved templates.', templateSaved: 'Template saved.' });
@@ -382,6 +429,15 @@ if ($pageForbidden) http_response_code(403);
     const dmyToIso = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) ? iso : ''; };
     const dateInput = (props = {}) => h('input', { type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, ...props });
     const fmtDate = (d, tm) => [String(d || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), String(tm || '').slice(0, 5)].filter(Boolean).join(' ');
+    const scheduleDateParts = (dateValue, time) => {
+        const date = dateValue ? new Date(`${dateValue}T00:00:00Z`) : null;
+        const locale = lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-US';
+        const dateText = date ? date.toLocaleDateString(locale, {
+            month: 'short', day: 'numeric', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), timeZone: 'UTC',
+        }) : t('undated');
+        const dayTime = [date ? date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }) : '', String(time || '').slice(0, 5)].filter(Boolean).join(' · ');
+        return [dateText, dayTime].filter(Boolean);
+    };
     const msg = h('p', { class: 'message', role: 'status' });
     const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
     const act = (fn) => async (event) => {

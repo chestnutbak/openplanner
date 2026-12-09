@@ -32,19 +32,50 @@
                 say(t('saved'), true);
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
-        } }, h('p', { class: 'muted', text: t('servingLimitsHelp') }),
-            field(t('totalServing'), total), teams.map(({ team, input }) => field(team.name, input)), save, errorBox);
+        } }, h('div', { class: 'scheduling-help' },
+            h('p', { class: 'muted', text: t('limitsCompactHelp') }),
+            h('details', { class: 'scheduling-info' }, h('summary', { 'aria-label': t('settingsInfo') }, h('span', { class: 'scheduling-info-mark', text: '?' })),
+                h('p', { class: 'muted', text: t('servingLimitsHelp') }))),
+            h('div', { class: 'scheduling-limits-grid' }, field(t('totalServing'), total),
+                teams.map(({ team, input }) => field(team.name, input))),
+            h('div', { class: 'scheduling-save' }, save), errorBox);
     }
 
     function serviceAvailabilityEditor(availability, blockouts, personId) {
         if (!availability.ready) return h('p', { class: 'message error', text: t('serviceAvailabilityMigration') });
         const unavailable = new Set(availability.unavailable);
-        return h('div', { class: 'stack' }, h('h3', { text: t('serviceAvailability') }), h('p', { class: 'muted', text: t('serviceAvailabilityHelp') }),
-            h('p', { class: 'muted', text: t('serviceAvailabilityWindowHelp') }),
+        const compact = personId === undefined;
+        return h('div', { class: 'stack' }, h('h3', { text: t('serviceAvailability') }),
+            compact ? null : h('p', { class: 'muted', text: t('serviceAvailabilityHelp') }),
+            compact ? null : h('p', { class: 'muted', text: t('serviceAvailabilityWindowHelp') }),
             availability.services.length ? h('div', { class: 'service-availability-grid' }, availability.services.map((service) => {
                 let saved = unavailable.has(service.id) ? '0' : '1';
                 const errorBox = h('p', { class: 'message error', role: 'alert' });
                 const label = `${service.title} · ${fmtDate(service.service_date, service.service_time) || t('undated')}`;
+                const blocked = blockouts.some((block) => service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
+                if (compact) {
+                    const buttons = ['1', '0'].map((value) => h('button', {
+                        type: 'button', text: t(value === '1' ? 'available' : 'unavailable'), 'aria-pressed': String(saved === value),
+                        onclick: async () => {
+                            if (value === saved) return;
+                            buttons.forEach((button) => { button.disabled = true; });
+                            errorBox.className = 'message'; errorBox.textContent = t('saving');
+                            try {
+                                await post('service_availability_save', { service_id: service.id, available: value === '1' });
+                                saved = value;
+                                buttons.forEach((button, index) => button.setAttribute('aria-pressed', String((index === 0 ? '1' : '0') === saved)));
+                                errorBox.className = 'message ok'; errorBox.textContent = t('saved');
+                            } catch (error) { errorBox.className = 'message error'; errorBox.textContent = error.message; }
+                            finally { buttons.forEach((button) => { button.disabled = false; }); }
+                        },
+                    }));
+                    const date = scheduleDateParts(service.service_date, service.service_time).join(' · ');
+                    return h('div', { class: 'service-availability-row' },
+                        h('div', { class: 'service-availability-label' }, h('div', { class: 'name', text: service.title }),
+                            h('div', { class: 'muted', text: date }), blocked ? h('div', { class: 'muted', text: t('dateUnavailable') }) : null),
+                        h('div', { class: 'service-availability-toggle', role: 'group', 'aria-label': `${service.title} · ${date}` }, ...buttons),
+                        errorBox);
+                }
                 const select = h('select', { 'aria-label': label, onchange: async () => {
                     select.disabled = true; errorBox.className = 'message'; errorBox.textContent = t('saving');
                     try {
@@ -53,7 +84,6 @@
                     } catch (error) { select.value = saved; errorBox.className = 'message error'; errorBox.textContent = error.message; }
                     finally { select.disabled = false; }
                 } }, h('option', { value: '1', text: t('available'), selected: saved === '1' }), h('option', { value: '0', text: t('unavailable'), selected: saved === '0' }));
-                const blocked = blockouts.some((block) => service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
                 return h('div', { class: 'stack' }, field(label, select), blocked ? h('p', { class: 'muted', text: t('dateUnavailable') }) : null, errorBox);
             })) : h('p', { class: 'muted', text: t('noServices') }));
     }
@@ -61,7 +91,9 @@
     function availabilityEditor(blockouts, personId, serviceAvailability) {
         const scope = personId === undefined ? {} : { person_id: personId };
         const errorBox = h('p', { class: 'message error', role: 'alert' });
-        const start = dateInput({ required: true, 'aria-label': t('from') }), end = dateInput({ 'aria-label': t('to') });
+        const compact = personId === undefined;
+        const start = compact ? h('input', { type: 'date', required: true, 'aria-label': t('from') }) : dateInput({ required: true, 'aria-label': t('from') });
+        const end = compact ? h('input', { type: 'date', 'aria-label': t('to') }) : dateInput({ 'aria-label': t('to') });
         const refreshAvailability = async () => {
             await render();
             if (personId !== undefined) {
@@ -79,7 +111,8 @@
         } });
         const form = h('form', { class: 'stack', 'data-form-key': `blockouts-${personId ?? 'self'}`, onsubmit: async (event) => {
             event.preventDefault();
-            const from = dmyToIso(start.value), to = end.value.trim() ? dmyToIso(end.value) : from;
+            const from = compact ? start.value : dmyToIso(start.value);
+            const to = end.value.trim() ? (compact ? end.value : dmyToIso(end.value)) : from;
             errorBox.textContent = '';
             if (!from || !to || to < from) { errorBox.textContent = t('invalidDates'); return; }
             save.disabled = true;
@@ -88,14 +121,21 @@
                 await refreshAvailability();
             } catch (error) { errorBox.textContent = error.message; }
             finally { save.disabled = false; }
-        } }, field(t('from'), start), field(t('to'), end), h('div', { class: 'row' }, save, cancel), errorBox);
-        return h('section', { class: 'stack availability-editor' }, h('p', { class: 'muted', text: t('availabilityHelp') }),
+        } }, compact
+            ? h('div', { class: 'blockout-fields' }, field(t('from'), start), field(t('to'), end), h('div', { class: 'row' }, save, cancel))
+            : [field(t('from'), start), field(t('to'), end), h('div', { class: 'row' }, save, cancel)], errorBox);
+        return h('section', { class: 'stack availability-editor' }, compact
+            ? h('div', { class: 'scheduling-help' },
+                h('p', { class: 'muted', text: t('availabilityCompactHelp') }),
+                h('details', { class: 'scheduling-info' }, h('summary', { 'aria-label': t('settingsInfo') }, h('span', { class: 'scheduling-info-mark', text: '?' })),
+                    h('p', { class: 'muted', text: `${t('serviceAvailabilityHelp')} ${t('serviceAvailabilityWindowHelp')}` })))
+            : h('p', { class: 'muted', text: t('availabilityHelp') }),
             personId === undefined ? null : h('p', { class: 'muted', text: t('availabilityConflictHelp') }),
             serviceAvailabilityEditor(serviceAvailability, blockouts, personId),
             h('h3', { text: t('blockouts') }),
             blockouts.length ? blockouts.map((block) => h('div', { class: 'row between item' }, h('span', { class: 'grow', text: `${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}` }),
                 h('button', { class: 'button small', type: 'button', text: t('edit'), 'aria-label': `${t('editBlockout')}: ${fmtDate(block.start_date)} – ${fmtDate(block.end_date)}`, onclick: () => {
-                    editingId = block.id; start.value = fmtDate(block.start_date); end.value = fmtDate(block.end_date); save.textContent = t('save'); cancel.hidden = false; errorBox.textContent = ''; start.dispatchEvent(new Event('input', { bubbles: true })); start.focus();
+                    editingId = block.id; start.value = compact ? block.start_date : fmtDate(block.start_date); end.value = compact ? block.end_date : fmtDate(block.end_date); save.textContent = t('save'); cancel.hidden = false; errorBox.textContent = ''; start.dispatchEvent(new Event('input', { bubbles: true })); start.focus();
                 } }),
                 h('button', { class: 'button small button-danger', type: 'button', text: t('remove'), onclick: async (event) => {
                     const button = event.currentTarget;

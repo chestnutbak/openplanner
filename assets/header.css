@@ -3,6 +3,7 @@
 .hidden { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 @media (display-mode: standalone) {
     /* Keep the native status-area backdrop from sampling a white root canvas. */
     html { background-color: var(--navy, #252b49); }

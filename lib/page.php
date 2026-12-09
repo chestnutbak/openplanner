@@ -64,7 +64,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Sarabun:wght@400;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root {
             color-scheme: light;

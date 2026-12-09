@@ -5,7 +5,10 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'org_views', 'schedule.php'), 'utf8');
 const viewSource = source.slice(0, source.indexOf('    function assignmentResponse('));
-const h = (tag, attrs = {}, ...children) => ({ tag, ...attrs, children: children.flat().filter(Boolean) });
+const h = (tag, attrs = {}, ...children) => ({
+    tag, ...attrs, children: children.flat().filter(Boolean),
+    setAttribute(name, value) { this[name] = value; },
+});
 const assignment = (id, date, time, position) => ({
     id, service_id: id, position_id: id, service_date: date, service_time: time,
     position, status: 'accepted', title: `Service ${id}`, team: 'Team',
@@ -39,7 +42,8 @@ async function main() {
     };
     const posts = [];
     const context = {
-        h, lang: 'en', orgId: 1, mySettingsOpen: false,
+        h, lang: 'en', orgId: 1, mySettingsOpen: false, mySettingsTab: 'availability',
+        scheduleDateParts: (date, time) => [date || 'No date', time].filter(Boolean),
         t: (key) => ({
             pendingSwap: 'Pending swap', swapRequestBadge: 'Swap request', withdrawRequest: 'Withdraw request',
             exchangeOutgoingSwap: 'Waiting for {name} to swap', exchangeOutgoingSub: 'Waiting for {name} to cover',

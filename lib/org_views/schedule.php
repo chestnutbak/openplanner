@@ -7,15 +7,6 @@
         const signup = await get('signup');
         const exchanges = await get('swap_exchange');
         const assignmentDetails = (position, date, time, title) => [position, fmtDate(date, time), title].filter(Boolean).join(' · ');
-        const scheduleDateParts = (dateValue, time) => {
-            const date = dateValue ? new Date(`${dateValue}T00:00:00Z`) : null;
-            const locale = lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-US';
-            const dateText = date ? date.toLocaleDateString(locale, {
-                month: 'short', day: 'numeric', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), timeZone: 'UTC',
-            }) : t('undated');
-            const dayTime = [date ? date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }) : '', String(time || '').slice(0, 5)].filter(Boolean).join(' · ');
-            return [dateText, dayTime].filter(Boolean);
-        };
         const scheduleDate = (dateValue, time) => {
             const [dateText, dayTime] = scheduleDateParts(dateValue, time);
             return h('div', { class: 'schedule-assignment-date' }, h('span', { class: 'name', text: dateText }), dayTime ? h('span', { class: 'muted', text: dayTime }) : null);
@@ -90,7 +81,7 @@
             onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }),
         });
         const outgoingDetails = (requests) => requests.map((request) => h('div', {},
-            h('div', { class: 'muted', text: t(request.request_kind === 'swap' ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub').replace('{name}', request.target_person) }),
+            h('div', { class: 'muted schedule-exchange-note', text: t(request.request_kind === 'swap' ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub').replace('{name}', request.target_person) }),
             request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeYouTake')}: ${swapSideDetails(request, 'target')}` }) : null));
         const entries = me.assignments.map((assignment) => ({
             date: assignment.service_date, time: assignment.service_time,
@@ -136,7 +127,7 @@
                         h('div', { class: 'row' }, h('span', { class: 'name', text: request[`${side}_position`] }),
                             h('span', { class: 'badge schedule-exchange-badge', text: t('swapRequestBadge') })),
                         h('div', { class: 'muted', text: [request[`${side}_service`], request[`${side}_team`]].filter(Boolean).join(' · ') }),
-                        h('div', { class: 'muted', text: t(request.request_kind === 'swap' ? 'exchangeIncomingSwap' : 'exchangeIncomingSub').replace('{name}', request.requester_person) }),
+                        h('div', { class: 'muted schedule-exchange-note', text: t(request.request_kind === 'swap' ? 'exchangeIncomingSwap' : 'exchangeIncomingSub').replace('{name}', request.requester_person) }),
                         request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeTheyTake')}: ${swapSideDetails(request, 'target')}` }) : null),
                     h('div', { class: 'schedule-actions' },
                         h('button', { class: 'button small button-primary', type: 'button', text: t('accept'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
@@ -162,16 +153,36 @@
                 delete form.dataset.edited;
                 form.querySelector(':scope > .save-state').textContent = '';
             }
-            mySettingsOpen = false; dialog.close(); opener.focus();
+            mySettingsOpen = false; mySettingsTab = 'availability'; dialog.close(); opener.focus();
         };
+        const settingsTabs = {};
+        const settingsPanels = {};
+        const selectSettingsTab = (key) => {
+            mySettingsTab = key;
+            for (const name of ['availability', 'servingLimits']) {
+                settingsTabs[name].setAttribute('aria-selected', String(name === key));
+                settingsTabs[name].tabIndex = name === key ? 0 : -1;
+                settingsPanels[name].hidden = name !== key;
+            }
+        };
+        for (const name of ['availability', 'servingLimits']) {
+            settingsTabs[name] = h('button', { type: 'button', role: 'tab', id: `scheduling-tab-${name}`,
+                'aria-controls': `scheduling-panel-${name}`, text: t(name === 'servingLimits' ? 'servingLimitsTab' : name), onclick: () => selectSettingsTab(name) });
+            settingsPanels[name] = h('div', { id: `scheduling-panel-${name}`, role: 'tabpanel', 'aria-labelledby': `scheduling-tab-${name}` },
+                name === 'availability'
+                    ? availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] })
+                    : servingLimitsEditor(limits));
+        }
+        selectSettingsTab(mySettingsTab);
         const dialog = h('dialog', { class: 'ui-dialog scheduling-dialog', 'aria-labelledby': 'schedulingSettingsTitle',
             oncancel: (event) => { event.preventDefault(); closeSettings(); },
             onkeydown: (event) => { if (event.key === 'Escape') { event.preventDefault(); closeSettings(); } } },
             h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'schedulingSettingsTitle', text: t('mySchedulingSettings') }),
                 h('button', { class: 'button small', type: 'button', text: t('close'), onclick: closeSettings })),
-            h('div', { class: 'stack' }, schedulingSettings('servingLimits', servingLimitsEditor(limits)),
-                schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] }))));
-        opener = h('button', { class: 'button small', type: 'button', text: t('mySchedulingSettings'), onclick: () => { mySettingsOpen = true; dialog.showModal(); } });
+            h('div', { class: 'scheduling-tabs', role: 'tablist', 'aria-label': t('mySchedulingSettings') },
+                settingsTabs.availability, settingsTabs.servingLimits),
+            settingsPanels.availability, settingsPanels.servingLimits);
+        opener = h('button', { class: 'button small', type: 'button', text: t('mySchedulingSettings'), onclick: () => { selectSettingsTab('availability'); mySettingsOpen = true; dialog.showModal(); } });
         const signupServices = signup.ready ? signup.open_services.filter((service) => service.positions.length > 0) : [];
         const signupCard = signupServices.length ? h('div', { class: 'card stack' }, h('h2', { text: t('volunteerSignup') })) : null;
         if (signupCard) {
