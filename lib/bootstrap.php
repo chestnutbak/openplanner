@@ -117,6 +117,30 @@ function canAccessPlans(PDO $db, array $user, ?int $orgId = null): bool
     return (int) $statement->fetchColumn() > 0;
 }
 
+function worshipModeReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'teams' AND COLUMN_NAME = 'worship_mode_access'")->fetchColumn() === 1;
+}
+
+function canUseWorshipMode(PDO $db, array $user, ?int $orgId = null): bool
+{
+    if (!worshipModeReady($db)) return false;
+    $args = [$user['id']];
+    $scope = '';
+    if ($orgId !== null) { $scope = ' AND m.org_id = ?'; $args[] = $orgId; }
+    $statement = $db->prepare(
+        "SELECT COUNT(*) FROM org_members m
+         JOIN people p ON p.org_id = m.org_id AND p.user_id = m.user_id AND p.active = 1
+         JOIN person_positions pp ON pp.person_id = p.id
+         JOIN positions po ON po.id = pp.position_id
+         JOIN teams t ON t.id = po.team_id AND t.org_id = m.org_id
+         WHERE m.user_id = ? AND m.level <> 'viewer' AND t.worship_mode_access = 1 $scope"
+    );
+    $statement->execute($args);
+    return (int) $statement->fetchColumn() > 0;
+}
+
 function canAccessSong(PDO $db, array $user, int $songId): bool
 {
     if (canAccessSongs($db, $user)) return true;

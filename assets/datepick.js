@@ -2,7 +2,7 @@
 // the native picker is only used to choose a day.
 (() => {
     const style = document.createElement('style');
-    style.textContent = '.datepick{display:flex;gap:6px;align-items:center;width:100%}.datepick>input[type=text]{flex:1;min-width:0}.datepick .dp-open{flex:none;width:40px;height:40px;padding:0;border:1px solid #d5d8dc;border-radius:5px;background:#fff;font-size:18px;line-height:1}.datepick .dp-open:hover{border-color:#252B49}.datepick .dp-open:disabled{opacity:.5;cursor:default}.datepick .dp-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.datepick{position:relative}';
+    style.textContent = '.datepick{display:flex;gap:6px;align-items:center;width:100%}.datepick>input[type=text]{flex:1;min-width:0}.datepick .dp-open{flex:none;width:40px;height:40px;padding:0;border:1px solid #d5d8dc;border-radius:5px;background:#fff;color:#252b49;font-size:18px;line-height:1}.datepick .dp-open:hover{border-color:#252B49}.datepick .dp-open:disabled{opacity:.5;cursor:default}.datepick .dp-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.datepick{position:relative}';
     document.head.append(style);
 
     const toIso = (text) => {
@@ -24,7 +24,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'dp-open';
-        button.textContent = '📅';
+        button.append(WLIcons.create('calendar-days'));
         button.setAttribute('aria-label', 'Choose date');
         button.disabled = input.disabled;
         button.addEventListener('click', () => {

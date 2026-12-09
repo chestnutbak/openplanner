@@ -71,14 +71,14 @@
     <script>
         const messages = {
             en: {
-                admin: 'Administration', bulkImport: 'Bulk song import', rename: 'Rename', newName: 'New organization name', delete: 'Delete', confirmDeleteOrg: 'Delete this organization? Its teams, people, services, song plans and schedules are removed permanently. User accounts are kept.', users: 'Users', orgs: 'Organizations', system: 'System', orgName: 'Organization name', owner: 'Owner', members: 'Members', people: 'People', created2: 'Created', noOrgs: 'No organizations yet.', newOrg: 'New organization', createOrg: 'Create organization', orgCreated: 'Organization created.', ownerHelp: 'The owner manages the organization and can invite others.', migrations: 'Database migrations', runMigrations: 'Run migrations', pendingMigrations: 'Pending:', dbUpToDate: 'The database is up to date.', fileStorage: 'File storage', storageDriver: 'Current driver:', moveFiles: 'Move files to current driver', filesMoved: 'Files moved:', storageHelp: 'New files go to the driver set in config.local.php. Use this to move older files (database or a previous driver) onto it.', addUser: 'Add user', username: 'Username', displayName: 'Display name', password: 'Password (10+ characters)', role: 'Role', status: 'Status', actions: 'Actions',
+                admin: 'Administration', bulkImport: 'Bulk song import', rename: 'Rename', newName: 'New organization name', delete: 'Delete', confirmDeleteOrg: 'Delete this organization? Its teams, people, services, song plans and schedules are removed permanently. User accounts are kept.', users: 'Users', orgs: 'Organizations', system: 'System', orgName: 'Organization name', owner: 'Owner', members: 'Members', people: 'People', created2: 'Created', noOrgs: 'No organizations yet.', newOrg: 'New organization', createOrg: 'Create organization', orgCreated: 'Organization created.', ownerHelp: 'The owner manages the organization and can invite others.', fileStorage: 'File storage', storageDriver: 'Current driver:', moveFiles: 'Move files to current driver', filesMoved: 'Files moved:', storageHelp: 'New files go to the driver set in config.local.php. Use this to move older files (database or a previous driver) onto it.', addUser: 'Add user', username: 'Username', displayName: 'Display name', password: 'Password (10+ characters)', role: 'Role', status: 'Status', actions: 'Actions',
                 orgs: 'Organizations', lastLogin: 'Last sign-in', never: 'Never', you: '(you)', active: 'Active', disabled: 'Disabled', disable: 'Disable', enable: 'Enable', setPassword: 'Set password', reset2fa: 'Reset 2FA',
                 promptPassword: 'New password for', searchUsers: 'Search users (name, role, organization…)', usersShown: 'Showing {n} of {total} users', confirmDeleteUser: 'Permanently delete this user? Their sign-in, memberships and push subscriptions are removed. Cannot be undone:', confirmReset: 'Turn off two-factor authentication for', create: 'Create user', created: 'User created.',
                 role_admin: 'Administrator', role_editor: 'Editor', role_user: 'User', role_planner: 'User', role_org_admin: 'User', roleHelp: 'Administrator: whole system. Editor: can edit the song library. User: no site-wide rights; what they can do in an organization depends on their level there.', lvl_member: 'Member', lvl_scheduler: 'Scheduler', lvl_admin: 'Org admin', lvl_owner: 'Owner', noOrgMember: 'No organization', adminOnly: 'Only administrators can open this page.', back: 'Back to account',
                 loading: 'Loading…', network: 'Could not reach the server.', failed: 'Request failed.',
             },
             th: {
-                admin: 'การดูแลระบบ', bulkImport: 'นำเข้าเพลงจำนวนมาก', rename: 'เปลี่ยนชื่อ', newName: 'ชื่อองค์กรใหม่', delete: 'ลบ', confirmDeleteOrg: 'ลบองค์กรนี้หรือไม่? ทีม บุคลากร การนมัสการ แผนเพลง และตารางจะถูกลบถาวร บัญชีผู้ใช้จะยังคงอยู่', users: 'ผู้ใช้', orgs: 'องค์กร', system: 'ระบบ', orgName: 'ชื่อองค์กร', owner: 'เจ้าของ', members: 'สมาชิก', people: 'บุคลากร', created2: 'สร้างเมื่อ', noOrgs: 'ยังไม่มีองค์กร', newOrg: 'องค์กรใหม่', createOrg: 'สร้างองค์กร', orgCreated: 'สร้างองค์กรแล้ว', ownerHelp: 'เจ้าของจัดการองค์กรและเชิญผู้อื่นได้', migrations: 'การอัปเดตฐานข้อมูล', runMigrations: 'รันการอัปเดตฐานข้อมูล', pendingMigrations: 'รอดำเนินการ:', dbUpToDate: 'ฐานข้อมูลเป็นปัจจุบันแล้ว', fileStorage: 'ที่เก็บไฟล์', storageDriver: 'ไดรเวอร์ปัจจุบัน:', moveFiles: 'ย้ายไฟล์ไปยังไดรเวอร์ปัจจุบัน', filesMoved: 'ย้ายไฟล์แล้ว:', storageHelp: 'ไฟล์ใหม่จะถูกเก็บตามที่ตั้งไว้ใน config.local.php ใช้ปุ่มนี้เพื่อย้ายไฟล์เก่า (ในฐานข้อมูลหรือไดรเวอร์เดิม)', addUser: 'เพิ่มผู้ใช้', username: 'ชื่อผู้ใช้', displayName: 'ชื่อที่แสดง', password: 'รหัสผ่าน (อย่างน้อย 10 ตัวอักษร)', role: 'สิทธิ์', status: 'สถานะ', actions: 'การทำงาน',
+                admin: 'การดูแลระบบ', bulkImport: 'นำเข้าเพลงจำนวนมาก', rename: 'เปลี่ยนชื่อ', newName: 'ชื่อองค์กรใหม่', delete: 'ลบ', confirmDeleteOrg: 'ลบองค์กรนี้หรือไม่? ทีม บุคลากร การนมัสการ แผนเพลง และตารางจะถูกลบถาวร บัญชีผู้ใช้จะยังคงอยู่', users: 'ผู้ใช้', orgs: 'องค์กร', system: 'ระบบ', orgName: 'ชื่อองค์กร', owner: 'เจ้าของ', members: 'สมาชิก', people: 'บุคลากร', created2: 'สร้างเมื่อ', noOrgs: 'ยังไม่มีองค์กร', newOrg: 'องค์กรใหม่', createOrg: 'สร้างองค์กร', orgCreated: 'สร้างองค์กรแล้ว', ownerHelp: 'เจ้าของจัดการองค์กรและเชิญผู้อื่นได้', fileStorage: 'ที่เก็บไฟล์', storageDriver: 'ไดรเวอร์ปัจจุบัน:', moveFiles: 'ย้ายไฟล์ไปยังไดรเวอร์ปัจจุบัน', filesMoved: 'ย้ายไฟล์แล้ว:', storageHelp: 'ไฟล์ใหม่จะถูกเก็บตามที่ตั้งไว้ใน config.local.php ใช้ปุ่มนี้เพื่อย้ายไฟล์เก่า (ในฐานข้อมูลหรือไดรเวอร์เดิม)', addUser: 'เพิ่มผู้ใช้', username: 'ชื่อผู้ใช้', displayName: 'ชื่อที่แสดง', password: 'รหัสผ่าน (อย่างน้อย 10 ตัวอักษร)', role: 'สิทธิ์', status: 'สถานะ', actions: 'การทำงาน',
                 orgs: 'องค์กร', lastLogin: 'เข้าสู่ระบบล่าสุด', never: 'ไม่เคย', you: '(คุณ)', active: 'ใช้งาน', disabled: 'ปิดใช้งาน', disable: 'ปิดใช้งาน', enable: 'เปิดใช้งาน', setPassword: 'ตั้งรหัสผ่าน', reset2fa: 'รีเซ็ต 2FA',
                 promptPassword: 'รหัสผ่านใหม่สำหรับ', searchUsers: 'ค้นหาผู้ใช้ (ชื่อ สิทธิ์ องค์กร…)', usersShown: 'แสดง {n} จาก {total} ผู้ใช้', confirmDeleteUser: 'ลบผู้ใช้นี้ถาวรหรือไม่? การเข้าสู่ระบบ สมาชิกภาพ และการแจ้งเตือนจะถูกลบ ย้อนกลับไม่ได้:', confirmReset: 'ปิดการยืนยันตัวตนสองขั้นตอนของ', create: 'สร้างผู้ใช้', created: 'สร้างผู้ใช้แล้ว',
                 role_admin: 'ผู้ดูแลระบบ', role_editor: 'ผู้แก้ไข', role_user: 'ผู้ใช้', role_planner: 'ผู้ใช้', role_org_admin: 'ผู้ใช้', roleHelp: 'ผู้ดูแลระบบ: ทั้งระบบ ผู้แก้ไข: แก้ไขคลังเพลงได้ ผู้ใช้: ไม่มีสิทธิ์ระดับระบบ สิ่งที่ทำได้ในองค์กรขึ้นกับระดับของตนในองค์กรนั้น', lvl_member: 'สมาชิก', lvl_scheduler: 'ผู้จัดตาราง', lvl_admin: 'ผู้ดูแลองค์กร', lvl_owner: 'เจ้าของ', noOrgMember: 'ไม่มีองค์กร', adminOnly: 'เฉพาะผู้ดูแลระบบเท่านั้นที่เปิดหน้านี้ได้', back: 'กลับไปที่บัญชี',
@@ -323,7 +323,7 @@
             };
             return h('div', {},
                 group('appearanceLanguages', brandingCard(), phoneticsCard()),
-                group('operationsMaintenance', updatesCard(), alertsCard(), h('details', { class: 'card' }, h('summary', { text: t('migrations') }), migrationsCard())));
+                group('operationsMaintenance', updatesCard(), alertsCard()));
         }
 
         function updatesCard() {
@@ -469,25 +469,6 @@
             load();
             return h('section', { class: 'card stack' }, h('h2', { text: t('alerts') }), h('p', { class: 'muted', text: t('alertsHelp') }), h('div', { class: 'row' }, refresh), list, box);
         }
-
-        function migrationsCard() {
-            const box = h('p', { class: 'message', role: 'alert' });
-            const log = h('pre', { class: 'hidden', style: 'padding:12px;border-radius:5px;background:var(--soft);white-space:pre-wrap;font-size:13px' });
-            const status = h('p', { class: 'muted', text: t('loading') });
-            const run = h('button', { class: 'button button-primary', type: 'button', text: t('runMigrations'), onclick: async () => {
-                run.disabled = true; box.textContent = '';
-                try {
-                    const result = await call('migrate_run', {});
-                    log.textContent = result.log.join('\n'); log.classList.remove('hidden');
-                    show(result.pending);
-                } catch (error) { showMessage(box, error.message); } finally { run.disabled = false; }
-            } });
-            const show = (pending) => { status.textContent = pending.length ? `${t('pendingMigrations')} ${pending.join(', ')}` : t('dbUpToDate'); };
-            call('migrate_status', {}).then((result) => show(result.pending)).catch((error) => showMessage(box, error.message));
-            return h('div', { class: 'card stack' }, h('h2', { text: t('migrations') }), status, h('div', { class: 'row' }, run), log, box);
-        }
-
-
 
         WL.mountUiPicker(document.getElementById('uiLangPicker'));
         WL.mountContentPicker(document.getElementById('contentLangPicker'));

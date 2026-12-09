@@ -1,19 +1,32 @@
 (() => {
     'use strict';
+    function createIcon(name, size = 20, className = '') {
+        if (!/^[a-z0-9-]+$/.test(name)) throw new Error('Invalid icon name');
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [key, value] of Object.entries({
+            viewBox: '0 0 24 24', width: size, height: size, fill: 'none',
+            stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round',
+            'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false',
+            class: `wl-icon${className ? ` ${className}` : ''}`,
+        })) svg.setAttribute(key, value);
+        const use = document.createElementNS(svg.namespaceURI, 'use');
+        use.setAttribute('href', `assets/lucide.svg#${name}`);
+        svg.append(use);
+        return svg;
+    }
+    window.WLIcons = Object.freeze({ create: createIcon });
     const key = 'wl_theme';
     let theme = 'light';
     try { if (localStorage.getItem(key) === 'dark') theme = 'dark'; }
     catch (error) { console.warn('Theme preference cannot be read; using light mode.', error); }
-    const icons = {
-        light: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-theme-icon="moon"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg>',
-        dark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-theme-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>',
-    };
     function paintButton(button) {
         const label = window.WL?.ui === 'th' ? 'โหมดมืด' : 'Dark mode';
         button.setAttribute('aria-label', label);
         button.setAttribute('title', label);
         button.setAttribute('aria-pressed', String(theme === 'dark'));
-        button.innerHTML = icons[theme];
+        const icon = WLIcons.create(theme === 'dark' ? 'sun' : 'moon');
+        icon.dataset.themeIcon = theme === 'dark' ? 'sun' : 'moon';
+        button.replaceChildren(icon);
     }
     function refresh() {
         for (const button of document.querySelectorAll('[data-wl-theme]')) {

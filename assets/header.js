@@ -49,6 +49,25 @@
     const button = document.getElementById('menuBtn');
     const tools = document.getElementById('topTools');
     const personIcon = button?.querySelector('svg')?.outerHTML || '';
+    const settings = document.getElementById('orgSettingsMenu');
+    const desktopHover = window.matchMedia('(min-width: 1251px) and (hover: hover) and (pointer: fine)');
+
+    settings?.addEventListener('pointerenter', (event) => {
+        if (desktopHover.matches && event.pointerType === 'mouse') settings.open = true;
+    });
+    settings?.addEventListener('pointerleave', (event) => {
+        if (desktopHover.matches && event.pointerType === 'mouse' &&
+            (document.documentElement.dataset.inputMethod !== 'keyboard' || !settings.contains(document.activeElement))) {
+            settings.open = false;
+        }
+    });
+    settings?.querySelector('summary')?.addEventListener('click', (event) => {
+        if (desktopHover.matches && event.detail > 0 && document.documentElement.dataset.inputMethod === 'pointer') event.preventDefault();
+    });
+    settings?.addEventListener('focusout', (event) => {
+        if (desktopHover.matches && !settings.contains(event.relatedTarget)) settings.open = false;
+    });
+    desktopHover.addEventListener('change', () => { if (settings) settings.open = false; });
 
     function paint() {
         window.WLTheme?.refresh();
@@ -92,7 +111,7 @@
                 admin.title = text('operationalAlerts');
             }
             if (updateAvailable) {
-                admin.textContent += ' ↑';
+                admin.append(' ', WLIcons.create('arrow-up', 16));
                 admin.title = `${text('updateAvailable')}: ${updateAvailable}`;
             }
         }
@@ -110,7 +129,6 @@
         if (tools?.classList.contains('open') && !tools.contains(event.target) && !button?.contains(event.target)) setOpen(false);
     });
     document.addEventListener('keydown', (event) => {
-        const settings = document.getElementById('orgSettingsMenu');
         if (event.key === 'Escape' && settings?.open) { settings.open = false; settings.querySelector('summary').focus(); }
         if (event.key === 'Escape' && tools?.classList.contains('open')) { setOpen(false); button?.focus(); }
         const tab = event.target.closest?.('[role="tab"]');
@@ -169,7 +187,6 @@
     window.addEventListener('wl-auth', loadUser);
     window.addEventListener('wl-org', paintOrganizationLinks);
     document.addEventListener('click', (event) => {
-        const settings = document.getElementById('orgSettingsMenu');
         if (settings?.open && !settings.contains(event.target)) settings.open = false;
     });
     window.addEventListener('wl-alerts', loadAlerts);

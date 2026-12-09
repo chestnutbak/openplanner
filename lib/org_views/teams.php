@@ -29,6 +29,12 @@
                     catch (error) { toggle.checked = !!team.song_access; throw error; }
                     finally { toggle.disabled = false; }
                 }) }), t('songAccess')) : null,
+                data.worship_mode_ready ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.worship_mode_access, onchange: inlineAction(async (event) => {
+                    const toggle = event.currentTarget; toggle.disabled = true;
+                    try { await post('team_worship_mode_access', { id: team.id, enabled: toggle.checked }); team.worship_mode_access = toggle.checked ? 1 : 0; }
+                    catch (error) { toggle.checked = !!team.worship_mode_access; throw error; }
+                    finally { toggle.disabled = false; }
+                }) }), t('worshipModeAccess')) : null,
                 data.optional_team_leaders_ready && team.leader_position_id ? h('div', { class: 'stack' },
                     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!team.leader_enabled, onchange: inlineAction(async (event) => {
                         const toggle = event.currentTarget;

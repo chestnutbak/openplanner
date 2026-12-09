@@ -22,6 +22,60 @@ function validDate(mixed $value): ?string
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) && strtotime($text) !== false ? $text : null;
 }
 
+function serviceAttendanceReady(PDO $db): bool
+{
+    static $ready = null;
+    if ($ready !== null) return $ready;
+    $ready = false;
+    try {
+        $ready = (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_attendance'")->fetchColumn();
+    } catch (Throwable $error) {
+        $ready = false;
+    }
+    return $ready;
+}
+
+function swapRequestsReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_swap_requests'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
+function personQualifiedForPosition(PDO $db, int $personId, int $positionId): bool
+{
+    $statement = $db->prepare('SELECT COUNT(*) FROM person_positions WHERE person_id = ? AND position_id = ?');
+    $statement->execute([$personId, $positionId]);
+    return (int) $statement->fetchColumn() > 0;
+}
+
+function personAssignedToService(PDO $db, int $personId, int $serviceId): bool
+{
+    $statement = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE person_id = ? AND service_id = ? AND status <> 'declined'");
+    $statement->execute([$personId, $serviceId]);
+    return (int) $statement->fetchColumn() > 0;
+}
+
+function volunteerSignupReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_signup_settings'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
+function serviceTemplatesReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_templates'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
 function personForUser(PDO $db, int $orgId, int $userId): ?array
 {
     $statement = $db->prepare('SELECT * FROM people WHERE org_id = ? AND user_id = ?');
@@ -97,6 +151,211 @@ try {
                 'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
         }
 
+        if ($action === 'swap_exchange') {
+            if (!swapRequestsReady($db)) respond(['ready' => false, 'options' => [], 'incoming' => [], 'outgoing' => []]);
+            $person = personForUser($db, $orgId, $user['id']);
+            $options = [];
+            $substitutePeople = [];
+            if ($person) {
+                $optionRows = $db->prepare(
+                    'SELECT s.id AS service_id, s.title, s.service_date, s.service_time,
+                            po.id AS position_id, po.name AS position, pe.id AS person_id, pe.name AS person
+                       FROM service_assignments a
+                       JOIN services s ON s.id = a.service_id
+                       JOIN people pe ON pe.id = a.person_id
+                       JOIN positions po ON po.id = a.position_id
+                      WHERE s.org_id = ? AND a.status = \'accepted\' AND pe.id <> ?
+                        AND (s.service_date IS NULL OR s.service_date >= CURDATE())
+                      ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id, po.name'
+                );
+                $optionRows->execute([$orgId, $person['id']]);
+                $ownAssignments = $db->prepare("SELECT service_id, position_id FROM service_assignments WHERE person_id = ? AND status = 'accepted'");
+                $ownAssignments->execute([$person['id']]);
+                $own = $ownAssignments->fetchAll();
+                foreach ($optionRows->fetchAll() as $option) {
+                    $optionPositionId = (int) $option['position_id'];
+                    $optionServiceId = (int) $option['service_id'];
+                    $targetPersonId = (int) $option['person_id'];
+                    if (!personQualifiedForPosition($db, (int) $person['id'], $optionPositionId)) continue;
+                    if (!personQualifiedForPosition($db, $targetPersonId, $optionPositionId)) continue;
+                    if (personAssignedToService($db, (int) $person['id'], $optionServiceId)) continue;
+                    $eligible = false;
+                    foreach ($own as $ownAssignment) {
+                        $ownServiceId = (int) $ownAssignment['service_id'];
+                        $ownPositionId = (int) $ownAssignment['position_id'];
+                        if ($ownPositionId !== $optionPositionId || $ownServiceId === $optionServiceId) continue;
+                        if (personAssignedToService($db, $targetPersonId, $ownServiceId)) continue;
+                        $eligible = true;
+                        break;
+                    }
+                    if ($eligible) $options[] = $option;
+                }
+                $substituteRows = $db->prepare(
+                    'SELECT pe.id AS person_id, pe.name, pp.position_id
+                       FROM people pe JOIN person_positions pp ON pp.person_id = pe.id
+                      WHERE pe.org_id = ? AND pe.active = 1 AND pe.id <> ? ORDER BY pe.name, pp.position_id'
+                );
+                $substituteRows->execute([$orgId, $person['id']]);
+                foreach ($substituteRows->fetchAll() as $substitutePerson) {
+                    $eligible = true;
+                    foreach ($own as $ownAssignment) {
+                        if (personAssignedToService($db, (int) $substitutePerson['person_id'], (int) $ownAssignment['service_id'])) {
+                            $eligible = false;
+                            break;
+                        }
+                    }
+                    if ($eligible) $substitutePeople[] = $substitutePerson;
+                }
+            }
+            $incoming = [];
+            $outgoing = [];
+            if ($person) {
+                $requests = $db->prepare(
+                    'SELECT r.id, r.request_kind, r.requester_person_id, r.target_service_id,
+                            r.target_position_id, r.target_person_id, r.requester_service_id,
+                            r.requester_position_id, r.status, r.requested_at,
+                            ts.title AS target_service, tp.name AS target_position,
+                            rp.name AS requester_person,
+                            targetp.name AS target_person,
+                            rs.title AS requester_service, rpo.name AS requester_position
+                       FROM service_swap_requests r
+                       JOIN services ts ON ts.id = r.target_service_id
+                       JOIN positions tp ON tp.id = r.target_position_id
+                       JOIN people rp ON rp.id = r.requester_person_id
+                       JOIN people targetp ON targetp.id = r.target_person_id
+                       LEFT JOIN services rs ON rs.id = r.requester_service_id
+                       LEFT JOIN positions rpo ON rpo.id = r.requester_position_id
+                      WHERE r.org_id = ? AND (r.requester_person_id = ? OR r.target_person_id = ?)
+                        AND r.status = \'pending\' ORDER BY r.requested_at DESC'
+                );
+                $requests->execute([$orgId, $person['id'], $person['id']]);
+                foreach ($requests->fetchAll() as $request) {
+                    if ((int) $request['target_person_id'] === (int) $person['id']) $incoming[] = $request;
+                    if ((int) $request['requester_person_id'] === (int) $person['id']) $outgoing[] = $request;
+                }
+            }
+            respond(['ready' => true, 'options' => $options, 'substitute_people' => $substitutePeople, 'incoming' => $incoming, 'outgoing' => $outgoing]);
+        }
+
+        if ($action === 'signup') {
+            if (!volunteerSignupReady($db)) respond(['ready' => false, 'open_services' => [], 'requests' => []]);
+            $person = personForUser($db, $orgId, $user['id']);
+            $openServices = $db->prepare(
+                'SELECT s.id, s.title, s.service_date, s.service_time
+                   FROM service_signup_settings ss JOIN services s ON s.id = ss.service_id
+                  WHERE s.org_id = ? AND ss.signup_open = 1
+                    AND (s.service_date IS NULL OR s.service_date >= CURDATE())
+                  ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id'
+            );
+            $openServices->execute([$orgId]);
+            $services = $openServices->fetchAll();
+            $eligible = $person ? eligibleServicePeople($db, $orgId, $services) : [];
+            $positions = array_column(schedulingPositions($db, $orgId), null, 'id');
+            $qualified = [];
+            if ($person) {
+                $qualifiedRows = $db->prepare('SELECT position_id FROM person_positions WHERE person_id = ?');
+                $qualifiedRows->execute([$person['id']]);
+                $qualified = array_map('intval', $qualifiedRows->fetchAll(PDO::FETCH_COLUMN));
+            }
+            $requests = [];
+            if ($person) {
+                $requestRows = $db->prepare(
+                    'SELECT r.id, r.service_id, r.position_id, r.status
+                       FROM service_signup_requests r JOIN services s ON s.id = r.service_id
+                      WHERE s.org_id = ? AND r.person_id = ? ORDER BY r.requested_at DESC'
+                );
+                $requestRows->execute([$orgId, $person['id']]);
+                $requests = $requestRows->fetchAll();
+            }
+            foreach ($services as &$service) {
+                $service['positions'] = [];
+                if (!$person) continue;
+                foreach ($positions as $position) {
+                    $positionId = (int) $position['id'];
+                    if (!in_array($positionId, $qualified, true)) continue;
+                    if (!in_array((int) $person['id'], $eligible[(int) $service['id']][$positionId] ?? [], true)) continue;
+                    $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+                    $count->execute([$service['id'], $positionId]);
+                    $active = (int) $count->fetchColumn();
+                    if ($active >= (int) $position['slots']) continue;
+                    $request = null;
+                    foreach ($requests as $row) {
+                        if ((int) $row['service_id'] === (int) $service['id'] && (int) $row['position_id'] === $positionId) {
+                            $request = $row;
+                            break;
+                        }
+                    }
+                    $service['positions'][] = ['id' => $positionId, 'name' => $position['name'], 'slots' => (int) $position['slots'], 'active' => $active, 'request' => $request];
+                }
+            }
+            unset($service);
+            respond(['ready' => true, 'open_services' => $services, 'requests' => $requests]);
+        }
+
+        if ($action === 'signup_review_list') {
+            requireOrg($db, $user, $orgId, 'scheduler');
+            if (!volunteerSignupReady($db)) respond(['ready' => false, 'requests' => []]);
+            $rows = $db->prepare(
+                'SELECT r.id, r.service_id, r.person_id, r.position_id, r.status, r.requested_at,
+                        s.title, s.service_date, s.service_time, pe.name AS person, po.name AS position, po.team_id
+                   FROM service_signup_requests r
+                   JOIN services s ON s.id = r.service_id
+                   JOIN people pe ON pe.id = r.person_id
+                   JOIN positions po ON po.id = r.position_id
+                  WHERE s.org_id = ? AND r.status = \'pending\' ORDER BY r.requested_at, r.id'
+            );
+            $rows->execute([$orgId]);
+            $level = requireOrg($db, $user, $orgId);
+            $teamIds = plannerTeamIds($db, $user, $orgId, $level);
+            $requests = array_values(array_filter($rows->fetchAll(), static fn ($row) => in_array((int) $row['team_id'], $teamIds, true)));
+            respond(['ready' => true, 'requests' => $requests]);
+        }
+
+        if ($action === 'templates') {
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) respond(['ready' => false, 'templates' => []]);
+            $templates = $db->prepare(
+                'SELECT t.id, t.name, t.notes, t.updated_at,
+                        COUNT(ti.id) AS item_count
+                   FROM service_templates t LEFT JOIN service_template_items ti ON ti.template_id = t.id
+                  WHERE t.org_id = ? GROUP BY t.id ORDER BY t.name, t.id'
+            );
+            $templates->execute([$orgId]);
+            respond(['ready' => true, 'templates' => $templates->fetchAll()]);
+        }
+
+        if ($action === 'attendance') {
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceAttendanceReady($db)) respond(['ready' => false]);
+            $serviceId = intParam($_GET, 'service');
+            $service = orgRow($db, 'services', $serviceId, $orgId);
+            $row = $db->prepare('SELECT attendee_count, revision FROM service_attendance WHERE service_id = ?');
+            $row->execute([$serviceId]);
+            $attendance = $row->fetch();
+            $from = validDate($_GET['from'] ?? '');
+            $to = validDate($_GET['to'] ?? '');
+            $historySql = 'SELECT h.id, h.old_count, h.new_count, h.changed_at, u.display_name, u.username
+                   FROM service_attendance_history h LEFT JOIN users u ON u.id = h.changed_by
+                  WHERE h.service_id = ?';
+            $historyArgs = [$serviceId];
+            if ($from) {
+                $historySql .= ' AND h.changed_at >= ?';
+                $historyArgs[] = $from . ' 00:00:00';
+            }
+            if ($to) {
+                $historySql .= ' AND h.changed_at < ?';
+                $historyArgs[] = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
+            }
+            $historySql .= ' ORDER BY h.changed_at DESC, h.id DESC LIMIT 100';
+            $history = $db->prepare($historySql);
+            $history->execute($historyArgs);
+            respond([
+                'ready' => true,
+                'attendance' => $attendance ? ['count' => (int) $attendance['attendee_count'], 'revision' => (int) $attendance['revision']] : null,
+                'history' => $history->fetchAll()
+            ]);
+        }
+
         if ($action === 'availability') {
             requireOrg($db, $user, $orgId, 'admin');
             $blocks = $db->prepare(
@@ -115,6 +374,7 @@ try {
             $leaderFields .= optionalTeamLeadersReady($db) ? ', leader_enabled' : ', 1 AS leader_enabled';
             $leaderFields .= teamAutoScheduleReady($db) ? ', auto_schedule_enabled' : ', 1 AS auto_schedule_enabled';
             $leaderFields .= teamSongAccessReady($db) ? ', song_access' : ', 0 AS song_access';
+            $leaderFields .= worshipModeReady($db) ? ', worship_mode_access' : ', 0 AS worship_mode_access';
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
@@ -156,7 +416,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'worship_mode_ready' => worshipModeReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -190,6 +450,21 @@ try {
             $services = $db->prepare("SELECT s.id, s.title, s.service_date, s.service_time FROM services s WHERE s.org_id = ? AND $filter ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id" . $limit);
             $services->execute($args);
             $services = $services->fetchAll();
+            $attendanceByService = [];
+            if (serviceAttendanceReady($db)) {
+                $attendanceRows = $db->prepare(
+                    'SELECT sa.service_id, sa.attendee_count, sa.revision
+                       FROM service_attendance sa JOIN services s ON s.id = sa.service_id
+                      WHERE s.org_id = ?'
+                );
+                $attendanceRows->execute([$orgId]);
+                foreach ($attendanceRows->fetchAll() as $attendance) {
+                    $attendanceByService[(int) $attendance['service_id']] = [
+                        'count' => (int) $attendance['attendee_count'],
+                        'revision' => (int) $attendance['revision']
+                    ];
+                }
+            }
             $leaderOrder = teamLeadersReady($db) ? '(po.id = COALESCE(t.leader_position_id, 0)) DESC, ' : '';
             $assignmentVisibility = '';
             $assignmentArgs = $args;
@@ -213,6 +488,19 @@ try {
             $schedulingAssignments = orgLevelAtLeast($level, 'scheduler') ? schedulingAssignments($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
             $songsByService = [];
+            $itemsByService = [];
+            if (runningOrderReady($db)) {
+                $itemRows = $db->prepare("SELECT si.service_id, si.item_type, si.title, si.notes, si.duration_seconds, si.responsible, g.title AS song_title
+                    FROM service_items si JOIN services s ON s.id = si.service_id LEFT JOIN songs g ON g.id = si.song_id
+                    WHERE s.org_id = ? AND $filter ORDER BY si.position, si.id");
+                $itemRows->execute($args);
+                foreach ($itemRows->fetchAll() as $item) {
+                    $itemServiceId = (int) $item['service_id'];
+                    $item['title'] = $item['title'] ?: ($item['song_title'] ?? '');
+                    unset($item['service_id'], $item['song_title']);
+                    $itemsByService[$itemServiceId][] = $item;
+                }
+            }
             $canViewSongs = canAccessPlans($db, $user, $orgId);
             if ($canViewSongs) {
                 $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.song_number, g.source_song_id, g.title, g.artist, g.original_key
@@ -229,6 +517,8 @@ try {
             }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                $service['items'] = $itemsByService[(int) $service['id']] ?? [];
+                $service['attendance'] = $attendanceByService[(int) $service['id']] ?? null;
                 if (orgLevelAtLeast($level, 'scheduler')) {
                     foreach ($service['assignments'] as &$assignment) {
                         $assignment['leader_conflict'] = false;
@@ -259,7 +549,7 @@ try {
             }
             $leaderOrder = teamLeadersReady($db) ? '(po.id = COALESCE(t.leader_position_id, 0)) DESC, ' : '';
             $mine = $db->prepare(
-                "SELECT a.id, a.status, s.id AS service_id, s.title, s.service_date, s.service_time, po.name AS position, t.name AS team
+                "SELECT a.id, a.status, a.position_id, s.id AS service_id, s.title, s.service_date, s.service_time, po.name AS position, t.name AS team
                    FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
                   WHERE a.person_id = ? AND (s.service_date IS NULL OR s.service_date >= CURDATE()) ORDER BY s.service_date, s.service_time, s.id, t.position_order, t.name, t.id, $leaderOrder po.name, po.id"
             );
@@ -386,7 +676,7 @@ try {
     $level = requireOrg($db, $user, $orgId);
     if ($level === 'viewer') fail('forbidden', 'Viewers have read-only access to this organization.', 403);
     // Only these actions support member self-service; target-person access is checked separately.
-    $selfServiceActions = ['respond', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
+    $selfServiceActions = ['respond', 'signup_request', 'signup_withdraw', 'swap_request', 'swap_withdraw', 'swap_review', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
     if (!in_array($action, $selfServiceActions, true)) {
         requireOrg($db, $user, $orgId, 'scheduler');
     }
@@ -526,6 +816,14 @@ try {
             orgRow($db, 'teams', intParam($input, 'id'), $orgId);
             if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether song access is enabled.');
             $db->prepare('UPDATE teams SET song_access = ? WHERE id = ?')->execute([(int) $input['enabled'], intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'team_worship_mode_access':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!worshipModeReady($db)) fail('migration_required', 'Run migration 029_worship_mode_access first.', 409);
+            $team = orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether worship mode is enabled.');
+            $db->prepare('UPDATE teams SET worship_mode_access = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $team['id']]);
             respond(['ok' => true]);
 
         case 'team_delete':
@@ -1010,6 +1308,409 @@ try {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
             respond(['ok' => true]);
+
+        case 'swap_request':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person || !$person['active']) fail('invalid', 'You are not an active organization roster member.');
+            $kind = (string) ($input['kind'] ?? '');
+            if (!in_array($kind, ['swap', 'substitute'], true)) fail('invalid', 'Choose swap or substitute.');
+            $requesterServiceId = intParam($input, 'requester_service_id');
+            $requesterPositionId = intParam($input, 'requester_position_id');
+            $requesterAssignment = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+            $requesterAssignment->execute([$requesterServiceId, $requesterPositionId, $person['id']]);
+            if (!$requesterAssignment->fetchColumn()) fail('not_found', 'You do not have an accepted assignment at the selected position.', 404);
+
+            if ($kind === 'substitute') {
+                $targetPersonId = intParam($input, 'target_person_id');
+                $targetPerson = orgRow($db, 'people', $targetPersonId, $orgId);
+                if (!(int) $targetPerson['active']) fail('invalid', 'The substitute must be active.');
+                if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot request yourself as a substitute.');
+                if (!personQualifiedForPosition($db, (int) $person['id'], $requesterPositionId)
+                    || !personQualifiedForPosition($db, $targetPersonId, $requesterPositionId)) {
+                    fail('invalid', 'Both people must be qualified for this position.');
+                }
+                if (personAssignedToService($db, $targetPersonId, $requesterServiceId)) {
+                    fail('invalid', 'The substitute is already assigned at this service.');
+                }
+                $targetServiceId = $requesterServiceId;
+                $targetPositionId = $requesterPositionId;
+            } else {
+                $targetServiceId = intParam($input, 'target_service_id');
+                $targetPositionId = intParam($input, 'target_position_id');
+                $targetService = orgRow($db, 'services', $targetServiceId, $orgId);
+                $targetPosition = positionInOrg($db, $targetPositionId, $orgId);
+                if ($requesterPositionId !== $targetPositionId) fail('invalid', 'Swaps must use the same position at two different services.');
+                if ($requesterServiceId === $targetServiceId) fail('invalid', 'Swaps must use two different services.');
+                $targetAssignment = $db->prepare("SELECT person_id FROM service_assignments WHERE service_id = ? AND position_id = ? AND status = 'accepted'");
+                $targetAssignment->execute([$targetServiceId, $targetPositionId]);
+                $targetPersonId = $targetAssignment->fetchColumn();
+                if ($targetPersonId === false) fail('not_found', 'No accepted assignment found for this position.', 404);
+                $targetPersonId = (int) $targetPersonId;
+                if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot swap for your own assignment.');
+                if (!personQualifiedForPosition($db, (int) $person['id'], $targetPositionId)
+                    || !personQualifiedForPosition($db, $targetPersonId, $targetPositionId)) {
+                    fail('invalid', 'Both people must be qualified for this position.');
+                }
+                if (personAssignedToService($db, (int) $person['id'], $targetServiceId)
+                    || personAssignedToService($db, $targetPersonId, $requesterServiceId)) {
+                    fail('invalid', 'One of these people is already rostered at the other service.');
+                }
+            }
+            $existing = $db->prepare("SELECT id FROM service_swap_requests WHERE org_id = ? AND request_kind = ? AND requester_person_id = ? AND target_service_id = ? AND target_position_id = ? AND status = 'pending'");
+            $existing->execute([$orgId, $kind, $person['id'], $targetServiceId, $targetPositionId]);
+            if ($existing->fetchColumn()) {
+                fail('invalid', 'You already have a pending exchange request for this assignment.');
+            }
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $db->prepare(
+                'INSERT INTO service_swap_requests
+                 (org_id, request_kind, requester_person_id, target_service_id, target_position_id, target_person_id, requester_service_id, requester_position_id, status, requested_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?)'
+            )->execute([$orgId, $kind, $person['id'], $targetServiceId, $targetPositionId, $targetPersonId, $requesterServiceId, $requesterPositionId, $now]);
+            respond(['ok' => true], 201);
+
+        case 'swap_withdraw':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $update = $db->prepare("UPDATE service_swap_requests SET status = 'withdrawn', reviewed_at = ?, reviewed_by = NULL WHERE id = ? AND org_id = ? AND requester_person_id = ? AND status = 'pending'");
+            $update->execute([$now, intParam($input, 'request_id'), $orgId, $person['id']]);
+            if (!$update->rowCount()) fail('not_found', 'Pending exchange request not found.', 404);
+            respond(['ok' => true]);
+
+        case 'swap_review':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $decision = (string) ($input['decision'] ?? '');
+            if (!in_array($decision, ['accepted', 'rejected'], true)) fail('invalid', 'Choose accept or reject.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
+            $requestRow = $db->prepare('SELECT * FROM service_swap_requests WHERE id = ? AND org_id = ? AND target_person_id = ? AND status = \'pending\' FOR UPDATE');
+            $requestRow->execute([intParam($input, 'request_id'), $orgId, $person['id']]);
+            $request = $requestRow->fetch();
+            if (!$request) {
+                $db->rollBack();
+                fail('not_found', 'Pending exchange request not found.', 404);
+            }
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            if ($decision === 'rejected') {
+                $db->prepare("UPDATE service_swap_requests SET status = 'rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $request['id']]);
+                $db->commit();
+                respond(['ok' => true]);
+            }
+            if (!personQualifiedForPosition($db, (int) $request['requester_person_id'], (int) $request['target_position_id'])
+                || !personQualifiedForPosition($db, (int) $request['target_person_id'], (int) $request['target_position_id'])) {
+                $db->rollBack();
+                fail('conflict', 'A person is no longer qualified for this position.', 409);
+            }
+            if ($request['request_kind'] === 'substitute') {
+                if (personAssignedToService($db, (int) $request['target_person_id'], (int) $request['target_service_id'])) {
+                    $db->rollBack();
+                    fail('conflict', 'The substitute is already rostered on this service.', 409);
+                }
+            } else if (personAssignedToService($db, (int) $request['requester_person_id'], (int) $request['target_service_id'])) {
+                $db->rollBack();
+                fail('conflict', 'The requester is already rostered on the target service.', 409);
+            }
+            $targetPersonForAssignment = $request['request_kind'] === 'substitute'
+                ? (int) $request['requester_person_id']
+                : (int) $request['target_person_id'];
+            $target = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+            $target->execute([$request['target_service_id'], $request['target_position_id'], $targetPersonForAssignment]);
+            $targetAssignment = $target->fetch();
+            if (!$targetAssignment) {
+                $db->rollBack();
+                fail('conflict', 'The target assignment changed. Refresh and try again.', 409);
+            }
+            if ($request['request_kind'] === 'substitute') {
+                if ((int) $request['requester_position_id'] !== (int) $request['target_position_id']) {
+                    $db->rollBack();
+                    fail('conflict', 'Substitutes must use the same position.', 409);
+                }
+                if (personAssignedToService($db, (int) $request['target_person_id'], (int) $request['requester_service_id'])) {
+                    $db->rollBack();
+                    fail('conflict', 'The target person is already rostered on the requester service.', 409);
+                }
+                $db->prepare("UPDATE service_assignments SET person_id = ?, responded_at = NOW() WHERE id = ?")->execute([$request['target_person_id'], $targetAssignment['id']]);
+            } else {
+                if ((int) $request['requester_position_id'] !== (int) $request['target_position_id']) {
+                    $db->rollBack();
+                    fail('conflict', 'Swaps must use the same position.', 409);
+                }
+                if ((int) $request['requester_service_id'] === (int) $request['target_service_id']) {
+                    $db->rollBack();
+                    fail('conflict', 'Swaps must use two different services.', 409);
+                }
+                if (personAssignedToService($db, (int) $request['target_person_id'], (int) $request['requester_service_id'])) {
+                    $db->rollBack();
+                    fail('conflict', 'The target person is already rostered on the requester service.', 409);
+                }
+                $requester = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+                $requester->execute([$request['requester_service_id'], $request['requester_position_id'], $request['requester_person_id']]);
+                $requesterAssignment = $requester->fetch();
+                if (!$requesterAssignment) {
+                    $db->rollBack();
+                    fail('conflict', 'The requester assignment changed. Refresh and try again.', 409);
+                }
+                $db->prepare('DELETE FROM service_assignments WHERE id IN (?, ?)')->execute([$targetAssignment['id'], $requesterAssignment['id']]);
+                $insert = $db->prepare("INSERT INTO service_assignments (service_id, person_id, position_id, status, responded_at) VALUES (?, ?, ?, 'accepted', NOW())");
+                $insert->execute([$request['target_service_id'], $request['requester_person_id'], $request['target_position_id']]);
+                $insert->execute([$request['requester_service_id'], $request['target_person_id'], $request['requester_position_id']]);
+            }
+            $db->prepare("UPDATE service_swap_requests SET status = 'accepted', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $request['id']]);
+            $db->commit();
+            respond(['ok' => true]);
+
+        case 'signup_open_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $open = ($input['open'] ?? false) === true;
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $db->prepare(
+                'INSERT INTO service_signup_settings (service_id, signup_open, opened_by, updated_at)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE signup_open = VALUES(signup_open), opened_by = VALUES(opened_by), updated_at = VALUES(updated_at)'
+            )->execute([$service['id'], $open ? 1 : 0, $user['id'], $now]);
+            if (!$open) $db->prepare("UPDATE service_signup_requests SET status = 'cancelled', reviewed_at = ?, reviewed_by = ? WHERE service_id = ? AND status = 'pending'")->execute([$now, $user['id'], $service['id']]);
+            respond(['ok' => true]);
+
+        case 'signup_request':
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person || !$person['active']) fail('invalid', 'You are not an active organization roster member.');
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
+            $open = $db->prepare('SELECT signup_open FROM service_signup_settings WHERE service_id = ?');
+            $open->execute([$service['id']]);
+            if (!(int) $open->fetchColumn()) fail('invalid', 'Signup is not open for this service.');
+            $qualified = $db->prepare('SELECT COUNT(*) FROM person_positions WHERE person_id = ? AND position_id = ?');
+            $qualified->execute([$person['id'], $position['id']]);
+            if (!(int) $qualified->fetchColumn()) fail('invalid', 'You are not qualified for this position.');
+            $eligible = eligibleServicePeople($db, $orgId, [$service], (int) $position['id']);
+            if (!in_array((int) $person['id'], $eligible[$service['id']][(int) $position['id']] ?? [], true)) fail('invalid', 'This position is not eligible for you.');
+            $schedulingPosition = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $position['id']];
+            $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+            $count->execute([$service['id'], $position['id']]);
+            if ((int) $count->fetchColumn() >= (int) $schedulingPosition['slots']) fail('invalid', 'This position is already full.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $existing = $db->prepare('SELECT id, status FROM service_signup_requests WHERE service_id = ? AND person_id = ? AND position_id = ?');
+            $existing->execute([$service['id'], $person['id'], $position['id']]);
+            $request = $existing->fetch();
+            if ($request && in_array($request['status'], ['approved', 'pending'], true)) fail('invalid', $request['status'] === 'approved' ? 'You already have an approved signup.' : 'You already have a pending request.');
+            if ($request) {
+                $db->prepare("UPDATE service_signup_requests SET status = 'pending', requested_at = ?, reviewed_at = NULL, reviewed_by = NULL WHERE id = ?")->execute([$now, $request['id']]);
+            } else {
+                $db->prepare('INSERT INTO service_signup_requests (service_id, person_id, position_id, status, requested_at) VALUES (?, ?, ?, \'pending\', ?)')->execute([$service['id'], $person['id'], $position['id'], $now]);
+            }
+            respond(['ok' => true]);
+
+        case 'signup_withdraw':
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $update = $db->prepare("UPDATE service_signup_requests r JOIN services s ON s.id = r.service_id SET r.status = 'withdrawn', r.reviewed_at = ?, r.reviewed_by = NULL WHERE r.id = ? AND r.person_id = ? AND s.org_id = ? AND r.status = 'pending'");
+            $update->execute([$now, intParam($input, 'request_id'), $person['id'], $orgId]);
+            if (!$update->rowCount()) fail('not_found', 'Pending signup request not found.', 404);
+            respond(['ok' => true]);
+
+        case 'signup_review':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $requestId = intParam($input, 'request_id');
+            $decision = (string) ($input['decision'] ?? '');
+            if (!in_array($decision, ['approved', 'rejected'], true)) fail('invalid', 'Choose approve or reject.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
+            $requestRow = $db->prepare(
+                'SELECT r.*, s.title, s.service_date, s.service_time, po.team_id
+                   FROM service_signup_requests r JOIN services s ON s.id = r.service_id JOIN positions po ON po.id = r.position_id
+                  WHERE r.id = ? AND s.org_id = ? FOR UPDATE'
+            );
+            $requestRow->execute([$requestId, $orgId]);
+            $request = $requestRow->fetch();
+            if (!$request || $request['status'] !== 'pending') {
+                $db->rollBack();
+                fail('not_found', 'Pending signup request not found.', 404);
+            }
+            requirePlannerTeam($db, $user, $orgId, (int) $request['team_id']);
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            if ($decision === 'rejected') {
+                $db->prepare("UPDATE service_signup_requests SET status = 'rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $requestId]);
+                $db->commit();
+                respond(['ok' => true]);
+            }
+            $service = ['id' => (int) $request['service_id'], 'service_date' => $request['service_date'], 'service_time' => $request['service_time']];
+            $position = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $request['position_id']];
+            $eligible = eligibleServicePeople($db, $orgId, [$service], (int) $request['position_id']);
+            $personId = (int) $request['person_id'];
+            if (!in_array($personId, $eligible[(int) $request['service_id']][(int) $request['position_id']] ?? [], true)) {
+                $db->rollBack();
+                fail('conflict', 'The person is no longer eligible for this position.', 409);
+            }
+            $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+            $count->execute([$request['service_id'], $request['position_id']]);
+            if ((int) $count->fetchColumn() >= (int) $position['slots']) {
+                $db->rollBack();
+                fail('conflict', 'This position is already full.', 409);
+            }
+            if (servingLimitsReady($db) && $service['service_date']) {
+                $limits = servingLimits($db, $orgId);
+                $month = substr((string) $service['service_date'], 0, 7);
+                $usage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions po ON po.id = a.position_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ? AND po.team_id = ?");
+                $usage->execute([$personId, $orgId, $month, $position['team_id']]);
+                $teamCount = (int) $usage->fetchColumn();
+                $totalUsage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ?");
+                $totalUsage->execute([$personId, $orgId, $month]);
+                $totalCount = (int) $totalUsage->fetchColumn();
+                $totalLimit = $limits['total'][$personId] ?? null;
+                $teamLimit = $limits['teams'][$personId][(int) $position['team_id']] ?? null;
+                if (($totalLimit !== null && $totalLimit >= 0 && $totalCount >= (int) $totalLimit) ||
+                    ($teamLimit !== null && $teamLimit >= 0 && $teamCount >= (int) $teamLimit)) {
+                    $db->rollBack();
+                    fail('conflict', 'The person has reached a serving limit.', 409);
+                }
+            }
+            $assignment = $db->prepare('SELECT id FROM service_assignments WHERE service_id = ? AND person_id = ? AND position_id = ?');
+            $assignment->execute([$request['service_id'], $personId, $request['position_id']]);
+            $assignmentRow = $assignment->fetch();
+            if ($assignmentRow) {
+                $db->prepare("UPDATE service_assignments SET status = 'accepted', decline_note = '', responded_at = NOW() WHERE id = ?")->execute([$assignmentRow['id']]);
+            } else {
+                $db->prepare("INSERT INTO service_assignments (service_id, person_id, position_id, status, responded_at) VALUES (?, ?, ?, 'accepted', NOW())")->execute([$request['service_id'], $personId, $request['position_id']]);
+            }
+            $db->prepare("UPDATE service_signup_requests SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $requestId]);
+            $db->commit();
+            respond(['ok' => true]);
+
+        case 'template_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $name = cleanText($input['name'] ?? '', 200);
+            if ($name === '') fail('invalid', 'Enter a template name.');
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $db->beginTransaction();
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $insertTemplate = $db->prepare('INSERT INTO service_templates (org_id, name, notes, owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+            $insertTemplate->execute([$orgId, $name, $service['notes'] ?? '', $user['id'], $now, $now]);
+            $templateId = (int) $db->lastInsertId();
+            $items = [];
+            try {
+                $itemRows = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key FROM service_items WHERE service_id = ? ORDER BY position, id');
+                $itemRows->execute([$service['id']]);
+                $items = $itemRows->fetchAll();
+            } catch (Throwable $error) {
+                $items = [];
+            }
+            if (!$items) {
+                $songRows = $db->prepare('SELECT song_id, position, song_key FROM service_songs WHERE service_id = ? ORDER BY position, id');
+                $songRows->execute([$service['id']]);
+                foreach ($songRows->fetchAll() as $song) {
+                    $items[] = ['item_type' => 'song', 'position' => (int) $song['position'], 'title' => '', 'notes' => '', 'duration_seconds' => null, 'responsible' => '', 'song_id' => (int) $song['song_id'], 'song_key' => $song['song_key']];
+                }
+            }
+            $insertItem = $db->prepare(
+                'INSERT INTO service_template_items (template_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($items as $position => $item) {
+                $insertItem->execute([
+                    $templateId, $item['item_type'], $item['position'] ?? $position,
+                    $item['title'] ?? '', $item['notes'] ?? '', $item['duration_seconds'] ?? null,
+                    $item['bpm'] ?? null, $item['beats_per_bar'] ?? null,
+                    $item['responsible'] ?? '', $item['song_id'] ?: null, $item['song_key'] ?? ''
+                ]);
+            }
+            $db->commit();
+            respond(['id' => $templateId], 201);
+
+        case 'template_create':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $template = orgRow($db, 'service_templates', intParam($input, 'template_id'), $orgId);
+            $title = cleanText($input['title'] ?? '', 200);
+            $date = validDate($input['service_date'] ?? '');
+            $time = preg_match('/^\d{2}:\d{2}$/', (string) ($input['service_time'] ?? '')) ? $input['service_time'] . ':00' : null;
+            if ($title === '') fail('invalid', 'Enter a title.');
+            $db->beginTransaction();
+            $insert = $db->prepare('INSERT INTO services (org_id, title, service_date, service_time, notes, owner_id) VALUES (?, ?, ?, ?, ?, ?)');
+            $insert->execute([$orgId, $title, $date, $time, $template['notes'] ?? '', $user['id']]);
+            $serviceId = (int) $db->lastInsertId();
+            $items = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key FROM service_template_items WHERE template_id = ? ORDER BY position, id');
+            $items->execute([$template['id']]);
+            $serviceItems = $db->prepare(
+                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $serviceSongs = $db->prepare('INSERT INTO service_songs (service_id, song_id, position, song_key) VALUES (?, ?, ?, ?)');
+            $songPosition = 0;
+            foreach ($items->fetchAll() as $item) {
+                $serviceItems->execute([
+                    $serviceId, $item['item_type'], $item['position'], $item['title'], $item['notes'],
+                    $item['duration_seconds'], $item['bpm'] ?? null, $item['beats_per_bar'] ?? null,
+                    $item['responsible'], $item['song_id'] ?: null, $item['song_key']
+                ]);
+                if ($item['item_type'] === 'song' && $item['song_id']) {
+                    $serviceSongs->execute([$serviceId, $item['song_id'], $songPosition++, $item['song_key']]);
+                }
+            }
+            $db->commit();
+            respond(['id' => $serviceId], 201);
+
+        case 'template_delete':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $template = orgRow($db, 'service_templates', intParam($input, 'template_id'), $orgId);
+            $db->prepare('DELETE FROM service_templates WHERE id = ?')->execute([$template['id']]);
+            respond(['ok' => true]);
+
+        case 'attendance_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceAttendanceReady($db)) fail('migration_required', 'Run migration 022_service_attendance first.', 409);
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $countText = (string) ($input['count'] ?? '');
+            if (!preg_match('/^\d{1,7}$/', $countText)) fail('invalid', 'Enter a non-negative attendance count.');
+            $count = (int) $countText;
+            if ($count > 10000000) fail('invalid', 'Enter a valid attendance count.');
+            $expected = filter_var($input['revision'] ?? 0, FILTER_VALIDATE_INT);
+            if ($expected === false || $expected < 0) fail('invalid', 'Refresh the attendance count and try again.');
+
+            $db->beginTransaction();
+            $lock = $db->prepare('SELECT id FROM services WHERE id = ? AND org_id = ? FOR UPDATE');
+            $lock->execute([$service['id'], $orgId]);
+            $current = $db->prepare('SELECT attendee_count, revision FROM service_attendance WHERE service_id = ? FOR UPDATE');
+            $current->execute([$service['id']]);
+            $attendance = $current->fetch();
+            $currentRevision = $attendance ? (int) $attendance['revision'] : 0;
+            if ((int) $expected !== $currentRevision) {
+                $db->rollBack();
+                fail('conflict', 'Attendance changed in another tab. Refresh before saving.', 409);
+            }
+            $oldCount = $attendance ? (int) $attendance['attendee_count'] : null;
+            if ($oldCount !== $count) {
+                $clock = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+                $nextRevision = $currentRevision + 1;
+                $db->prepare(
+                    'INSERT INTO service_attendance (service_id, attendee_count, revision, updated_by, updated_at)
+                     VALUES (?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE attendee_count = VALUES(attendee_count), revision = VALUES(revision),
+                                           updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)'
+                )->execute([$service['id'], $count, $nextRevision, $user['id'], $clock]);
+                $db->prepare(
+                    'INSERT INTO service_attendance_history (service_id, old_count, new_count, changed_by, changed_at)
+                     VALUES (?, ?, ?, ?, ?)'
+                )->execute([$service['id'], $oldCount, $count, $user['id'], $clock]);
+                $db->commit();
+                respond(['attendance' => ['count' => $count, 'revision' => $nextRevision]]);
+            }
+            $db->commit();
+            respond(['attendance' => ['count' => $count, 'revision' => $currentRevision]]);
 
         case 'service_delete':
             requireOrg($db, $user, $orgId, 'admin');

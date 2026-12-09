@@ -58,6 +58,7 @@
         button:focus-visible, a:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         button:disabled { cursor: default; opacity: .6; }
         .save-status { font-size: 13px; }
+        .save-toast { position: fixed; z-index: 70; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; color: #fff; background: #252b49; box-shadow: 0 3px 12px rgb(0 0 0 / 24%); font-size: 13px; pointer-events: none; }
         .plan-actions .message { width: 100%; min-height: 0; }
         .playlist .dp-open { min-width: 44px; min-height: 44px; }
         .plan-row .num { width: 26px; color: var(--muted); font-family: var(--heading-font); font-weight: 600; text-align: right; }
@@ -71,11 +72,11 @@
         .plan-actions { margin: 12px 0 18px; }
         .plan-actions .button { min-height: 44px; }
         .setlist-editing .plan-row { background: #fafafb; }
-        .add-songs-dialog { width: min(680px, calc(100% - 26px)); max-height: 90vh; padding: 0; border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 24px 80px rgb(37 43 73 / 28%); }
+        .add-songs-dialog { width: min(680px, calc(100% - 26px)); max-height: 90vh; overflow: visible; padding: 0; border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 24px 80px rgb(37 43 73 / 28%); }
         .add-songs-dialog::backdrop { background: rgb(37 43 73 / 50%); }
         .dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; color: white; background: var(--brand-gradient); }
         .dialog-head h2 { margin: 0; color: white; font-size: 18px; }
-        .dialog-body { display: grid; gap: 10px; padding: 18px; }
+        .dialog-body { display: grid; max-height: calc(90vh - 76px); overflow-y: auto; gap: 10px; padding: 18px; }
         .dialog-body input { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; }
         .dialog-results { max-height: min(55vh, 500px); overflow-y: auto; }
         .dialog-results .plan-row { flex-wrap: wrap; }
@@ -85,10 +86,19 @@
         main.wide { max-width: 1380px; padding-top: 24px; }
         .plan-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
         .playlist { position: sticky; top: 12px; max-height: calc(100vh - 24px); margin: 0; padding: 16px; overflow-y: auto; }
-        .playlist h1 { margin-bottom: 14px; font-size: 22px; overflow-wrap: anywhere; }
+        .playlist h1 { margin: 0 48px 4px 0; font-size: 22px; overflow-wrap: anywhere; }
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
+        .playlist .plan-row { flex-wrap: wrap; }
+        .playlist .plan-row .grow { min-width: 120px; }
         .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
+        .service-details { position: relative; }
+        .service-details .service-organization { margin: 0 48px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+        .service-details #planOrganizationPicker { max-width: calc(100% - 48px); }
+        .service-date { margin: 0 0 12px; }
+        .service-details .plan-settings > summary { position: absolute; top: 0; right: 0; display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; margin: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--white); list-style: none; }
+        .service-details .plan-settings > summary::-webkit-details-marker { display: none; }
+        .service-details .plan-settings > summary:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         .service-information { margin: 0; display: grid; gap: 6px; }
         .service-information dt { color: var(--muted); font-size: 13px; font-weight: 600; }
         .service-information dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -126,6 +136,7 @@
             .play-bar { gap: 6px; }
         }
         .play-bar .button { min-height: 44px; border-color: rgb(255 255 255 / 50%); color: #fff; background: transparent; }
+        .pedal-mode { min-height: 44px; max-width: 110px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 5px; color: #fff; background: var(--navy); }
         .play-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
         .play-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--soft); }
         .play-nav .button { min-height: 56px; font-size: 18px; }
@@ -163,27 +174,37 @@
         en: {
             brand: 'OpenPlanner', songs: 'Songs', plans: 'Service plans', newPlan: 'New service plan', empty: 'No service plans yet.', songCount: (n) => `${n} song${n === 1 ? '' : 's'}`,
             name: 'Service name', date: 'Service date', notes: 'Notes', addSongs: 'Add songs', searchSongs: 'Search songs by title or artist…', add: 'Add', save: 'Save', delete: 'Delete', cancel: 'Back to services',
-            setlist: 'Set list', noSongs: 'No songs in this plan yet.', up: 'Move up', down: 'Move down', remove: 'Remove', key: 'Key', original: 'Original', saved: 'Saved.',
-            editSetlist: 'Edit set list', doneEditing: 'Done editing', close: 'Close', added: 'Added to set list.',
+            setlist: 'Service order', noSongs: 'No items in this service yet.', up: 'Move up', down: 'Move down', remove: 'Remove', key: 'Key', original: 'Original', saved: 'Saved.',
+            editSetlist: 'Edit service order', doneEditing: 'Done editing', close: 'Close', added: 'Added to service order.',
             confirmDelete: 'Delete this service plan? Its set list and team assignments will be removed too.', readOnly: 'Only song planners and organization admins/owners can change song plans.', team: 'Team', noTeam: 'Service plans belong to a team. Join or create a team first.', openTeam: 'Open Team', by: 'by', open: 'Open', noResults: 'No songs found.', fromOsd: 'More from opensongdatabase', importAdd: 'Import and add', osdUnavailable: 'opensongdatabase is not available right now.',
-            requestFailed: 'Request failed.', networkError: 'Could not reach the server.', unnamed: 'Untitled service', workspace: 'Song', prev: 'Previous', next: 'Next', pickSong: 'Select a song from the set list, or add songs to start.', planDetails: 'Service details', play: 'Play mode', exitPlay: 'Exit', songList: 'Songs', ofN: (i, n) => `Song ${i} of ${n}`, playHelp: 'Use the Previous and Next buttons or the arrow keys.', playEmpty: 'This plan has no songs yet.',
+            requestFailed: 'Request failed.', networkError: 'Could not reach the server.', unnamed: 'Untitled service', workspace: 'Song', prev: 'Previous', next: 'Next', pickSong: 'Select a song from the service order, or add songs to start.', planDetails: 'Service details', play: 'Worship Team Mode', exitPlay: 'Exit', songList: 'Songs', ofN: (i, n) => `Song ${i} of ${n}`, playHelp: 'Use the Previous and Next buttons or the arrow keys.', playEmpty: 'This plan has no songs yet.',
         },
         th: {
             brand: 'OpenPlanner', songs: 'เพลง', plans: 'แผนนมัสการ', newPlan: 'สร้างแผนนมัสการใหม่', empty: 'ยังไม่มีแผนนมัสการ', songCount: (n) => `${n} เพลง`,
             name: 'ชื่อการนมัสการ', date: 'วันที่', notes: 'บันทึก', addSongs: 'เพิ่มเพลง', searchSongs: 'ค้นหาเพลงจากชื่อหรือศิลปิน…', add: 'เพิ่ม', save: 'บันทึก', delete: 'ลบ', cancel: 'กลับไปที่การนมัสการ',
-            setlist: 'ลำดับเพลง', noSongs: 'ยังไม่มีเพลงในแผนนี้', up: 'เลื่อนขึ้น', down: 'เลื่อนลง', remove: 'เอาออก', key: 'คีย์', original: 'ต้นฉบับ', saved: 'บันทึกแล้ว',
-            editSetlist: 'แก้ไขลำดับเพลง', doneEditing: 'เสร็จสิ้น', close: 'ปิด', added: 'เพิ่มในลำดับเพลงแล้ว',
+            setlist: 'ลำดับการนมัสการ', noSongs: 'ยังไม่มีรายการในการนมัสการ', up: 'เลื่อนขึ้น', down: 'เลื่อนลง', remove: 'เอาออก', key: 'คีย์', original: 'ต้นฉบับ', saved: 'บันทึกแล้ว',
+            editSetlist: 'แก้ไขลำดับการนมัสการ', doneEditing: 'เสร็จสิ้น', close: 'ปิด', added: 'เพิ่มในลำดับการนมัสการแล้ว',
             confirmDelete: 'ลบแผนนมัสการนี้หรือไม่? รายการเพลงและการมอบหมายทีมจะถูกลบด้วย', readOnly: 'เฉพาะผู้วางแผนเพลง ผู้ดูแล และเจ้าขององค์กรเท่านั้นที่แก้ไขแผนเพลงได้', team: 'ทีม', noTeam: 'แผนนมัสการเป็นของทีม กรุณาเข้าร่วมหรือสร้างทีมก่อน', openTeam: 'เปิดหน้าทีม', by: 'โดย', open: 'เปิด', noResults: 'ไม่พบเพลง', fromOsd: 'เพิ่มเติมจาก opensongdatabase', importAdd: 'นำเข้าและเพิ่ม', osdUnavailable: 'ตอนนี้ไม่สามารถเชื่อมต่อ opensongdatabase ได้',
-            requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', unnamed: 'การนมัสการที่ไม่มีชื่อ', workspace: 'เพลง', prev: 'ก่อนหน้า', next: 'ถัดไป', pickSong: 'เลือกเพลงจากรายการเพลง หรือเพิ่มเพลงเพื่อเริ่มต้น', planDetails: 'รายละเอียดการนมัสการ', play: 'โหมดนมัสการ', exitPlay: 'ออก', songList: 'เพลง', ofN: (i, n) => `เพลงที่ ${i} จาก ${n}`, playHelp: 'ใช้ปุ่มก่อนหน้า/ถัดไป หรือปุ่มลูกศร', playEmpty: 'แผนนี้ยังไม่มีเพลง',
+            requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', unnamed: 'การนมัสการที่ไม่มีชื่อ', workspace: 'เพลง', prev: 'ก่อนหน้า', next: 'ถัดไป', pickSong: 'เลือกเพลงจากรายการเพลง หรือเพิ่มเพลงเพื่อเริ่มต้น', planDetails: 'รายละเอียดการนมัสการ', play: 'โหมดทีมสรรเสริญ', exitPlay: 'ออก', songList: 'เพลง', ofN: (i, n) => `เพลงที่ ${i} จาก ${n}`, playHelp: 'ใช้ปุ่มก่อนหน้า/ถัดไป หรือปุ่มลูกศร', playEmpty: 'แผนนี้ยังไม่มีเพลง',
         },
     };
     const keys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
     Object.assign(messages.en, { osdPreview: 'Preview selected languages', osdPreviewLoading: 'Loading preview…' });
     Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
-    Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).' });
-    Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)' });
+    Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', retry: 'Retry', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).', invalidTitle: 'Enter a service name.' });
+    Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', retry: 'ลองอีกครั้ง', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)', invalidTitle: 'กรุณาระบุชื่อการนมัสการ' });
+    Object.assign(messages.en, { runningOrder: 'Add a service item', addItem: 'Add item', itemType: 'Item type', songType: 'Song', editDetails: 'Edit service details', editItem: 'Edit item', sermon: 'Sermon', announcement: 'Announcement', prayer: 'Prayer', other: 'Other / note', itemTitle: 'Title', itemNotes: 'Notes', responsible: 'Responsible person', duration: 'Duration (seconds)', moveUp: 'Move up', moveDown: 'Move down', removeItem: 'Remove item', itemRequired: 'Enter a title for this running-order item.' });
+    Object.assign(messages.th, { runningOrder: 'เพิ่มรายการนมัสการ', addItem: 'เพิ่มรายการ', itemType: 'ประเภทรายการ', songType: 'เพลง', editDetails: 'แก้ไขรายละเอียดการนมัสการ', editItem: 'แก้ไขรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
+    Object.assign(messages.en, { orderConflict: 'This service has inconsistent song and order records. Contact an administrator to repair them before editing.' });
+    Object.assign(messages.th, { orderConflict: 'ข้อมูลเพลงและลำดับการนมัสการไม่ตรงกัน กรุณาติดต่อผู้ดูแลเพื่อแก้ไขข้อมูลก่อนแก้ไขรายการ' });
     Object.assign(messages.en, { listenHere: 'Listen in app', openProvider: (name) => `Open in ${name}`, playerHelp: 'Playback is provided by this service and may require sign-in, allow only a preview, or be unavailable for this recording. Use the external link if needed. Closing this window stops playback.', playerUnavailable: 'This link cannot be embedded. Open it in the provider to listen.' });
     Object.assign(messages.th, { listenHere: 'ฟังในแอป', openProvider: (name) => `เปิดใน ${name}`, playerHelp: 'เล่นผ่านบริการภายนอก อาจต้องเข้าสู่ระบบ เล่นได้เฉพาะตัวอย่าง หรือไม่รองรับเพลงนี้ หากเล่นไม่ได้ให้เปิดลิงก์ภายนอก ปิดหน้าต่างนี้เพื่อหยุดเล่น', playerUnavailable: 'ลิงก์นี้ไม่รองรับการเล่นในแอป กรุณาเปิดในบริการเพื่อฟัง' });
+    Object.assign(messages.en, { pedalMode: 'Pedal mode', pedalSongs: 'Songs', pedalScroll: 'Scroll chart' });
+    Object.assign(messages.th, { pedalMode: 'โหมดแป้นเหยียบ', pedalSongs: 'เพลง', pedalScroll: 'เลื่อนคอร์ด' });
+    Object.assign(messages.en, { bpm: 'BPM', beatsPerBar: 'Beats per bar', metronome: 'Metronome', startMetronome: 'Start', stopMetronome: 'Stop' });
+    Object.assign(messages.th, { bpm: 'จังหวะต่อนาที', beatsPerBar: 'จังหวะต่อห้อง', metronome: 'เครื่องเคาะจังหวะ', startMetronome: 'เริ่ม', stopMetronome: 'หยุด' });
+    Object.assign(messages.en, { annotation: 'Personal note', saveAnnotation: 'Save note', deleteAnnotation: 'Delete note', annotationSaved: 'Note saved.', annotationChanged: 'This note is from an earlier chart revision.' });
+    Object.assign(messages.th, { annotation: 'บันทึกส่วนตัว', saveAnnotation: 'บันทึกโน้ต', deleteAnnotation: 'ลบโน้ต', annotationSaved: 'บันทึกโน้ตแล้ว', annotationChanged: 'โน้ตนี้มาจากเวอร์ชันคอร์ดก่อนหน้า' });
     let lang = WL.ui;
     const auth = { user: null, csrf: '' };
     const root = document.getElementById('root');
@@ -192,6 +213,7 @@
     let orgs = [];
     let canEdit = false;
     let baseline = null, dateDraft = '', saving = false, navigationApproved = false;
+    let saveTimer = null, saveFailure = '', saveFailedRequest = false, saveCurrentPlan = () => {};
     let editorView = null, playReturnView = null;
     let refreshSaveState = () => {};
 
@@ -211,6 +233,20 @@
         return node;
     }
     const playbackIcon = WLMedia.icon;
+    const saveToast = h('div', { class: 'save-toast hidden', role: 'status', 'aria-live': 'polite' });
+    document.body.append(saveToast);
+    let saveToastTimer = null;
+    function hideSaveToast() {
+        clearTimeout(saveToastTimer);
+        saveToast.classList.add('hidden');
+        saveToast.textContent = '';
+    }
+    function showSaveToast() {
+        hideSaveToast();
+        saveToast.classList.remove('hidden');
+        saveToast.textContent = t('saved');
+        saveToastTimer = setTimeout(hideSaveToast, 5000);
+    }
 
     function listenButton(song, media) {
         const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
@@ -264,23 +300,35 @@
         if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
         return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     };
-    const snapshot = () => JSON.stringify({
-        title: String(plan?.title || '').trim(),
-        service_date: dmyToIso(dateDraft) ?? `invalid:${dateDraft}`,
-        notes: String(plan?.notes || '').trim(),
-        songs: (plan?.songs || []).map((song) => ({ song_id: Number(song.song_id), key: song.key || '' })),
-    });
+    const snapshot = () => {
+        const songs = (plan?.songs || []).map((song) => ({ song_id: Number(song.song_id), key: song.key || '' }));
+        const items = (plan?.items || []).map((item) => ({
+            id: item.id || null, item_type: item.item_type, title: item.item_type === 'song' ? (item.item_title || '') : (item.title || ''),
+            notes: item.notes || '', duration_seconds: item.duration_seconds ?? null, bpm: item.bpm ?? null,
+            beats_per_bar: item.beats_per_bar ?? null, responsible: item.responsible || '',
+            song_id: item.item_type === 'song' ? Number(item.song_id) : null, key: item.item_type === 'song' ? (item.key || '') : '',
+        }));
+        return JSON.stringify({
+            title: String(plan?.title || '').trim(),
+            service_date: dmyToIso(dateDraft) ?? `invalid:${dateDraft}`,
+            notes: String(plan?.notes || '').trim(),
+            plan_revision: Number(plan?.plan_revision || 0),
+            songs,
+            items,
+        });
+    };
     const isDirty = () => baseline !== null && snapshot() !== baseline;
+    const hasPendingChanges = () => isDirty() || saving || saveFailedRequest;
     function approveNavigation() {
-        if (isDirty() && !window.confirm(t('discard'))) return false;
+        if (hasPendingChanges() && !window.confirm(t('discard'))) return false;
         navigationApproved = true;
         setTimeout(() => { navigationApproved = false; }, 1000);
         return true;
     }
     window.addEventListener('beforeunload', (event) => {
-        if (!navigationApproved && isDirty()) { event.preventDefault(); event.returnValue = ''; }
+        if (!navigationApproved && hasPendingChanges()) { event.preventDefault(); event.returnValue = ''; }
     });
-    window.addEventListener('wl-before-update', (event) => { if (isDirty() || saving) event.preventDefault(); });
+    window.addEventListener('wl-before-update', (event) => { if (hasPendingChanges()) event.preventDefault(); });
     document.addEventListener('click', (event) => {
         const link = event.target.closest?.('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
@@ -302,9 +350,11 @@
     function showList() { if (approveNavigation()) location.href = `organization_services.php?org=${orgId}`; }
 
     let wakeLock = null;
+    let metroStop = null;
     async function keepAwake() { if (wakeLock && !wakeLock.released) return; try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (error) { wakeLock = null; } }
     function endPlay(service) {
         document.body.classList.remove('playing');
+        if (metroStop) metroStop();
         document.removeEventListener('keydown', playKeys);
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
@@ -320,18 +370,67 @@
     // Full-screen mode for use during a service: big Previous/Next buttons, a tappable set list and no site chrome.
     function showPlay(service, startIndex = null) {
         if (!document.body.classList.contains('playing')) playReturnView = editorView?.capture() || null;
-        plan = { ...service, songs: service.songs.map((s) => ({ ...s })) };
+        plan = { ...service, songs: service.songs.map((s) => ({ ...s })), items: (service.items || []).map((item) => ({ ...item })) };
         history.replaceState(null, '', `plan?org=${orgId}&id=${service.id}&mode=play`);
         document.body.classList.add('playing');
         const storeKey = `wl_play_${service.id}`;
         let index = Math.min(Math.max(startIndex ?? (Number(sessionStorage.getItem(storeKey)) || 0), 0), Math.max(plan.songs.length - 1, 0));
         const frame = h('iframe', { class: 'play-frame', title: t('workspace'), allow: 'fullscreen' });
         const title = h('div', { class: 'play-title' });
-        const prev = h('button', { class: 'button', type: 'button', text: `← ${t('prev')}`, onclick: () => go(index - 1) });
-        const next = h('button', { class: 'button button-primary', type: 'button', text: `${t('next')} →`, onclick: () => go(index + 1) });
+        const prev = h('button', { class: 'button', type: 'button', onclick: () => go(index - 1) }, WLIcons.create('arrow-left'), t('prev'));
+        const next = h('button', { class: 'button button-primary', type: 'button', onclick: () => go(index + 1) }, t('next'), WLIcons.create('arrow-right'));
         const list = h('div', { id: 'playSongList', class: 'play-list hidden', role: 'region', 'aria-label': t('songList') });
+        let pedalMode = localStorage.getItem('wl_pedal_mode') === 'scroll' ? 'scroll' : 'songs';
+        const pedal = h('select', { class: 'pedal-mode', 'aria-label': t('pedalMode'), title: t('pedalMode'), onchange: () => { pedalMode = pedal.value; localStorage.setItem('wl_pedal_mode', pedalMode); } },
+            h('option', { value: 'songs', text: t('pedalSongs'), selected: pedalMode === 'songs' }),
+            h('option', { value: 'scroll', text: t('pedalScroll'), selected: pedalMode === 'scroll' }));
+        let metroRunning = false;
+        let metroTimer = null;
+        let metroContext = null;
+        let metroBeat = 0;
+        const metro = h('button', { class: 'button', type: 'button', 'aria-pressed': 'false', text: t('startMetronome') });
+        metroStop = () => {
+            if (metroTimer) clearInterval(metroTimer);
+            metroTimer = null;
+            metroRunning = false;
+            metroBeat = 0;
+            metro.setAttribute('aria-pressed', 'false');
+            metro.textContent = t('startMetronome');
+            try { metroContext?.close?.(); } catch (error) {}
+            metroContext = null;
+        };
+        metro.onclick = () => {
+            if (metroRunning) { metroStop(); return; }
+            const songItems = (plan.items || []).filter((item) => item.item_type === 'song');
+            const override = songItems[index] || {};
+            const bpm = Number(override.bpm || 120);
+            const beats = Number(override.beats_per_bar || 4);
+            try {
+                metroContext = new (window.AudioContext || window.webkitAudioContext)();
+                metroRunning = true;
+                metro.setAttribute('aria-pressed', 'true');
+                metro.textContent = t('stopMetronome');
+                const tick = () => {
+                    if (!metroContext) return;
+                    const osc = metroContext.createOscillator();
+                    const gain = metroContext.createGain();
+                    osc.frequency.value = metroBeat === 0 ? 1000 : 700;
+                    gain.gain.setValueAtTime(0.0001, metroContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.18, metroContext.currentTime + 0.002);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, metroContext.currentTime + 0.055);
+                    osc.connect(gain).connect(metroContext.destination);
+                    osc.start();
+                    osc.stop(metroContext.currentTime + 0.06);
+                    metroBeat = (metroBeat + 1) % beats;
+                };
+                tick();
+                metroTimer = setInterval(tick, Math.max(100, Math.round(60000 / Math.max(30, Math.min(300, bpm)))));
+            } catch (error) {
+                metroStop();
+            }
+        };
         const listToggle = h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), 'aria-controls': 'playSongList', 'aria-expanded': 'false', onclick: () => { buildList(); toggleList(list.classList.contains('hidden')); } },
-            h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }));
+            WLIcons.create('list'), h('span', { class: 'play-action-label', text: t('songList') }));
         function toggleList(open, focus = false) {
             list.classList.toggle('hidden', !open);
             listToggle.setAttribute('aria-expanded', String(open));
@@ -342,8 +441,8 @@
         const screen = h('div', { class: 'play' },
             h('div', { class: 'play-bar' },
                 h('button', { class: 'button', type: 'button', 'aria-label': t('exitPlay'), title: t('exitPlay'), onclick: () => endPlay(service) },
-                    h('span', { 'aria-hidden': 'true', text: '×' }), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
-                listToggle),
+                    WLIcons.create('x'), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
+                pedal, metro, listToggle),
             plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
             h('div', { class: 'play-nav' }, prev, next), list);
         function buildList() {
@@ -356,13 +455,24 @@
             const song = plan.songs[i];
             const src = playSrc(song);
             if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+            if (metroRunning) { metroStop(); metro.click(); }
             title.replaceChildren(songTitle(song), h('small', { text: t('ofN', i + 1, plan.songs.length) }));
             prev.disabled = i === 0; next.disabled = i === plan.songs.length - 1;
         }
         editorView = { playIndex: () => index };
         playKeys = (event) => {
             if (event.key === 'Escape' && !list.classList.contains('hidden')) { event.preventDefault(); toggleList(false, true); return; }
-            if (event.target.closest?.('input, textarea, select')) return;
+            if (event.target.closest?.('input, textarea, select, dialog')) return;
+            if (pedalMode === 'scroll') {
+                if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key)) {
+                    event.preventDefault();
+                    frame.contentWindow?.scrollBy({ top: frame.contentWindow.innerHeight * 0.7, behavior: 'smooth' });
+                } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) {
+                    event.preventDefault();
+                    frame.contentWindow?.scrollBy({ top: -frame.contentWindow.innerHeight * 0.7, behavior: 'smooth' });
+                }
+                return;
+            }
             if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
             else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
         };
@@ -371,6 +481,7 @@
         });
         frame.addEventListener('load', () => {
             frame.contentWindow.addEventListener('pointerdown', () => toggleList(false));
+            frame.contentWindow.addEventListener('keydown', (event) => playKeys(event));
         });
         playVisible = () => { if (document.visibilityState === 'visible') keepAwake(); };
         document.addEventListener('keydown', playKeys);
@@ -388,27 +499,74 @@
         orgId = Number(service.org_id);
         plan = service;
         dateDraft = isoToDmy(service.service_date);
-        baseline = snapshot();
         showEditor(service);
+        baseline = snapshot();
+        refreshSaveState();
     }
 
     function showEditor(source, view = null) {
-        plan = { ...source, songs: source.songs.map((s) => ({ ...s })) };
+        let songIndex = 0;
+        plan = { ...source, items: (source.items && source.items.length ? source.items : source.songs.map((song) => ({
+                id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '',
+                song_id: song.song_id, key: song.key || '',
+            }))).map((item) => item.item_type === 'song'
+                ? Object.assign(item, { item_title: item.item_title ?? item.title ?? '', ...source.songs[songIndex++], id: item.id, item_type: 'song' })
+                : item) };
+        const syncSongs = () => { plan.songs = plan.items.filter((item) => item.item_type === 'song'); };
+        syncSongs();
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
         const offline = document.documentElement.dataset.offline === 'true';
-        const editable = !offline && (plan.id ? !!plan.can_edit : canEdit);
-        const manageService = !offline && (plan.id ? !!plan.can_manage_service : canEdit);
+        const editable = !offline && !plan.order_conflict && (plan.id ? !!plan.can_edit : canEdit);
+        const manageService = !offline && !plan.order_conflict && (plan.id ? !!plan.can_manage_service : canEdit);
         const message = h('p', { class: view?.messageClass || 'message', role: 'alert', text: view?.message || '' });
         const setlist = h('div');
+        const runningTypeSelect = h('select', { id: 'serviceItemType' },
+            h('option', { value: 'song', text: t('songType') }),
+            ...(manageService ? ['sermon', 'announcement', 'prayer', 'other'].map((type) => h('option', { value: type, text: t(type) })) : []));
+        const runningTitle = h('input', { maxlength: 200, required: true, placeholder: t('itemTitle'), 'aria-label': t('itemTitle'), oninput: (event) => event.target.setCustomValidity('') });
+        const runningNotes = h('textarea', { maxlength: 2000, placeholder: t('itemNotes'), 'aria-label': t('itemNotes') });
+        const runningResponsible = h('input', { maxlength: 200, placeholder: t('responsible'), 'aria-label': t('responsible') });
+        const runningDuration = h('input', { type: 'number', min: 0, max: 86400, step: 1, placeholder: t('duration'), 'aria-label': t('duration') });
+        const runningBpm = h('input', { type: 'number', min: 30, max: 300, step: 1, placeholder: t('bpm'), 'aria-label': t('bpm') });
+        const runningBeats = h('input', { type: 'number', min: 1, max: 12, step: 1, placeholder: t('beatsPerBar'), 'aria-label': t('beatsPerBar') });
         let setlistEditing = view?.editing || false;
         const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
         const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
         const dialogMessage = h('p', { class: 'message dialog-message', role: 'status', 'aria-live': 'polite' });
+        const dialogRetry = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
+        const songPanel = h('div', { class: 'stack' }, search, results);
+        const itemForm = h('form', { class: 'stack hidden', onsubmit: (event) => {
+            event.preventDefault();
+            if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
+            plan.items.push({ id: null, item_type: runningTypeSelect.value, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value !== '' ? Number(runningDuration.value) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
+            runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
+            renderSetlist();
+            changed();
+            dialogMessage.className = 'message ok dialog-message';
+            dialogMessage.textContent = t('added');
+            runningTitle.focus();
+        } },
+            h('div', { class: 'field' }, h('label', { text: t('itemTitle') }), runningTitle),
+            h('div', { class: 'field' }, h('label', { text: t('itemNotes') }), runningNotes),
+            h('div', { class: 'form-grid' },
+                h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
+                h('div', { class: 'field' }, h('label', { text: t('duration') }), runningDuration)),
+            h('div', { class: 'form-grid' },
+                h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
+                h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
+            h('button', { class: 'button button-primary', type: 'submit' }, WLIcons.create('plus'), t('addItem')));
+        runningTypeSelect.addEventListener('change', () => {
+            const song = runningTypeSelect.value === 'song';
+            songPanel.classList.toggle('hidden', !song);
+            itemForm.classList.toggle('hidden', song);
+            dialogMessage.textContent = '';
+            (song ? search : runningTitle).focus();
+        });
         const addDialog = h('dialog', { class: 'add-songs-dialog', 'aria-labelledby': 'addSongsDialogTitle' },
             h('div', { class: 'dialog-head' },
-                h('h2', { id: 'addSongsDialogTitle', text: t('addSongs') }),
-                h('button', { class: 'button small', type: 'button', text: `× ${t('close')}`, 'aria-label': t('close'), onclick: () => addDialog.close() })),
-            h('div', { class: 'dialog-body' }, search, results, dialogMessage));
+                h('h2', { id: 'addSongsDialogTitle', text: t('runningOrder') }),
+                h('button', { class: 'button small', type: 'button', 'aria-label': t('close'), onclick: () => addDialog.close() }, WLIcons.create('x'), t('close'))),
+            h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage, dialogRetry));
         addDialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -433,71 +591,138 @@
         function renderNav() {
             const index = plan.songs.indexOf(currentSong);
             nav.replaceChildren(
-                h('button', { class: 'button small', type: 'button', text: `← ${t('prev')}`, disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }),
+                h('button', { class: 'button small', type: 'button', disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }, WLIcons.create('arrow-left'), t('prev')),
                 h('strong', { class: 'nav-title', text: currentSong ? songTitle(currentSong) : '' }),
-                h('button', { class: 'button small', type: 'button', text: `${t('next')} →`, disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }));
+                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }, t('next'), WLIcons.create('arrow-right')));
         }
         function select(song, scroll, focus = false) {
             currentSong = song; loadFrame(); renderSetlist(focus ? { index: plan.songs.indexOf(song), action: 'select' } : null);
             if (scroll && window.matchMedia('(max-width: 900px)').matches) workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
-        function moveSong(index, direction) {
-            const song = plan.songs.splice(index, 1)[0];
-            plan.songs.splice(index + direction, 0, song);
-            const next = index + direction;
-            const action = direction < 0 ? (next === 0 ? 'down' : 'up') : (next === plan.songs.length - 1 ? 'up' : 'down');
-            renderSetlist({ index: next, action });
+        function moveItem(index, direction) {
+            const item = plan.items.splice(index, 1)[0];
+            plan.items.splice(index + direction, 0, item);
+            syncSongs();
+            renderSetlist();
             renderNav();
+            changed();
+            const row = setlist.querySelector(`[data-order-index="${index + direction}"]`);
+            (row?.querySelector(`[data-action="${direction < 0 ? 'up' : 'down'}"]:not(:disabled)`)
+                || row?.querySelector('[data-action="up"]:not(:disabled), [data-action="down"]:not(:disabled)'))?.focus({ preventScroll: true });
         }
         function renderSetlist(focus = null) {
             const playlist = setlist.closest('.playlist');
             const scrollTop = playlist?.scrollTop;
             setlist.classList.toggle('setlist-editing', setlistEditing);
-            setlist.replaceChildren(...(plan.songs.length ? plan.songs.map((song, index) => h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button')) select(song, true); } },
-                h('span', { class: 'num', text: String(index + 1) }),
+            setlist.replaceChildren(...(plan.items.length ? plan.items.map((song, orderIndex) => {
+                if (song.item_type !== 'song') {
+                    return h('div', { class: 'plan-row pl-item', 'data-order-index': orderIndex },
+                        h('span', { class: 'num', text: String(orderIndex + 1) }),
+                        h('div', { class: 'grow' },
+                            h('strong', { class: 'name', text: `${t(song.item_type)}: ${song.title}` }),
+                            song.notes ? h('div', { class: 'muted', text: song.notes }) : null,
+                            song.responsible ? h('div', { class: 'muted', text: `${t('responsible')}: ${song.responsible}` }) : null,
+                            song.duration_seconds !== null ? h('div', { class: 'muted', text: `${t('duration')}: ${song.duration_seconds}` }) : null,
+                            manageService && setlistEditing ? h('details', {},
+                                h('summary', { text: t('editItem') }),
+                                h('div', { class: 'stack' },
+                                    h('input', { value: song.title, required: true, maxlength: 200, 'aria-label': t('itemTitle'), oninput: (event) => { song.title = event.target.value; changed(); } }),
+                                    h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; changed(); } }, song.notes || ''),
+                                    h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; changed(); } }),
+                                    h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); changed(); } }))) : null),
+                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', 'aria-label': `${t('up')}: ${song.title}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
+                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', 'aria-label': `${t('down')}: ${song.title}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
+                        manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); changed(); } }, WLIcons.create('x')) : null);
+                }
+                const index = plan.songs.indexOf(song);
+                return h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-order-index': orderIndex, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button, input, textarea, details')) select(song, true); } },
+                h('span', { class: 'num', text: String(orderIndex + 1) }),
                 h('div', { class: 'grow' },
                     h('button', { class: 'name', type: 'button', 'data-action': 'select', 'aria-pressed': String(song === currentSong), text: songTitle(song), onclick: () => select(song, true, true) }),
                     h('span', { class: 'muted', text: song.artist || '' }),
+                    song.notes ? h('div', { class: 'muted', text: song.notes }) : null,
+                    song.responsible ? h('div', { class: 'muted', text: `${t('responsible')}: ${song.responsible}` }) : null,
+                    song.duration_seconds !== null ? h('div', { class: 'muted', text: `${t('duration')}: ${song.duration_seconds}` }) : null,
+                    manageService && setlistEditing ? h('details', {},
+                        h('summary', { text: t('editItem') }),
+                        h('div', { class: 'stack' },
+                            h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; changed(); } }, song.notes || ''),
+                            h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; changed(); } }),
+                            h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); changed(); } }))) : null,
                     song.media?.length ? h('div', { class: 'listen' }, song.media.map((media) => listenButton(song, media))) : null),
-                editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; refreshSaveState(); if (song === currentSong) loadFrame(); } },
+                editable ? h('select', { title: t('key'), 'aria-label': `${t('key')}: ${songTitle(song)}`, onchange: (event) => { song.key = event.target.value; changed(); if (song === currentSong) loadFrame(); } },
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
                     keys.map((k) => h('option', { value: k, text: k, selected: song.key === k })))
                     : h('span', { class: 'planned-key', text: `${t('key')}: ${song.key || song.original_key || '–'}` }),
-                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, text: '↑', disabled: index === 0, onclick: () => moveSong(index, -1) }) : null,
-                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, text: '↓', disabled: index === plan.songs.length - 1, onclick: () => moveSong(index, 1) }) : null,
-                editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, text: '×', onclick: () => {
-                    plan.songs.splice(index, 1);
+                plan.id && !offline ? (() => {
+                    const item = song;
+                    const existing = (plan.annotations || []).find((annotation) => Number(annotation.service_item_id) === Number(item?.id));
+                    return h('button', { class: 'button small', type: 'button', title: existing?.chart_revision !== `${plan.plan_revision}:${song.song_id}` ? t('annotationChanged') : t('annotation'), onclick: async () => {
+                        if (!item?.id) { message.textContent = t('annotation'); return; }
+                        const note = window.prompt(t('annotation'), existing?.note || '');
+                        if (note === null) return;
+                        if (!note.trim()) await send('POST', { action: 'annotation_delete', service_id: plan.id, service_item_id: item.id });
+                        else await send('POST', { action: 'annotation_save', service_id: plan.id, service_item_id: item.id, chart_revision: `${plan.plan_revision}:${song.song_id}`, section_key: '', note: note.trim() });
+                        plan.annotations = (await call(`services.php?id=${encodeURIComponent(plan.id)}`)).service.annotations || [];
+                        renderSetlist();
+                        message.className = 'message ok';
+                        message.textContent = t('annotationSaved');
+                    } }, WLIcons.create(existing ? 'pencil' : 'plus'), t('annotation'));
+                })() : null,
+                editable && setlistEditing ? h('input', { type: 'number', min: 30, max: 300, value: song.bpm || '', 'aria-label': `${t('bpm')}: ${songTitle(song)}`, onchange: (event) => {
+                    song.bpm = event.target.value ? Number(event.target.value) : null;
+                    const item = song;
+                    if (item) item.bpm = song.bpm;
+                    changed();
+                } }) : null,
+                editable && setlistEditing ? h('input', { type: 'number', min: 1, max: 12, value: song.beats_per_bar || '', 'aria-label': `${t('beatsPerBar')}: ${songTitle(song)}`, onchange: (event) => {
+                    song.beats_per_bar = event.target.value ? Number(event.target.value) : null;
+                    const item = song;
+                    if (item) item.beats_per_bar = song.beats_per_bar;
+                    changed();
+                } }) : null,
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
+                editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, onclick: () => {
+                    plan.items.splice(orderIndex, 1);
+                    syncSongs();
                     const next = Math.min(index, plan.songs.length - 1);
                     if (song === currentSong) { currentSong = plan.songs[next] || null; loadFrame(); }
                     renderSetlist({ index: next, action: 'remove' });
                     renderNav();
-                } }) : null,
-            )) : [h('p', { class: 'muted', text: t('noSongs') })]));
+                    changed();
+                } }, WLIcons.create('x')) : null,
+            );
+            }) : [h('p', { class: 'muted', text: t('noSongs') })]));
             refreshSaveState();
             if (focus) (setlist.querySelector(`[data-song-index="${focus.index}"] [data-action="${focus.action}"]:not(:disabled)`) || setlist.querySelector(`[data-song-index="${focus.index}"] [data-action="select"]`) || addSongsButton)?.focus({ preventScroll: true });
             if (playlist) playlist.scrollTop = scrollTop;
         }
 
-        const addToPlan = (song) => { plan.songs.push({ song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); };
+        const addToPlan = (song) => { plan.items.push({ id: null, item_type: 'song', item_title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.id, display_number: song.display_number, key: '', title: song.title, titles: song.titles, artist: song.artist, original_key: song.original_key }); syncSongs(); if (!currentSong) { currentSong = plan.songs[0]; loadFrame(); } renderSetlist(); renderNav(); changed(); };
         const editSetlistButton = editable ? h('button', { class: 'button small', type: 'button', 'aria-pressed': String(setlistEditing), text: t(setlistEditing ? 'doneEditing' : 'editSetlist'), onclick: () => {
             setlistEditing = !setlistEditing;
             editSetlistButton.setAttribute('aria-pressed', String(setlistEditing));
             editSetlistButton.textContent = t(setlistEditing ? 'doneEditing' : 'editSetlist');
             renderSetlist();
         } }) : null;
-        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', text: `+ ${t('addSongs')}`, onclick: () => {
+        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', onclick: () => {
             searchGeneration++;
             clearTimeout(timer);
             search.value = '';
             results.replaceChildren();
             results.classList.add('hidden');
+            runningTypeSelect.value = 'song';
+            songPanel.classList.remove('hidden');
+            itemForm.classList.add('hidden');
             dialogMessage.className = 'message dialog-message';
             dialogMessage.textContent = '';
+            addDialog.append(saveToast);
             addDialog.showModal();
             search.focus();
-        } }) : null;
-        addDialog.addEventListener('close', () => addSongsButton?.focus({ preventScroll: true }));
+        } }, WLIcons.create('plus'), t('runningOrder')) : null;
+        addDialog.addEventListener('close', () => { document.body.append(saveToast); addSongsButton?.focus({ preventScroll: true }); });
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         function osdPreview(song) {
@@ -529,8 +754,9 @@
             if (!rows.length) return [];
             return [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('fromOsd') }), ...rows.slice(0, 10).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` }), osdPreview(song)),
-                h('button', { class: 'button small', type: 'button', text: `+ ${t('importAdd')}`, onclick: async (event) => {
-                    event.target.disabled = true;
+                h('button', { class: 'button small', type: 'button', onclick: async (event) => {
+                    const button = event.currentTarget;
+                    button.disabled = true;
                     try {
                         addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }) })).song);
                         dialogMessage.className = 'message ok dialog-message';
@@ -539,8 +765,8 @@
                         dialogMessage.className = 'message error dialog-message';
                         dialogMessage.textContent = error.message;
                     }
-                    event.target.disabled = false;
-                } })))];
+                    button.disabled = false;
+                } }, WLIcons.create('plus'), t('importAdd'))))];
         }
 
         async function runSearch(generation) {
@@ -560,11 +786,11 @@
             if (generation !== searchGeneration || search.value.trim() !== query) return;
             results.replaceChildren(...(songs.length ? songs.slice(0, 15).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: songTitle(song) }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
-                h('button', { class: 'button small', type: 'button', text: `+ ${t('add')}`, onclick: () => {
+                h('button', { class: 'button small', type: 'button', onclick: () => {
                     addToPlan(song);
                     dialogMessage.className = 'message ok dialog-message';
                     dialogMessage.textContent = t('added');
-                } }),
+                } }, WLIcons.create('plus'), t('add')),
             )) : remote.length ? [] : [h('p', { class: 'muted', style: 'padding:10px 12px;margin:0', text: t('noResults') })]), ...remote);
             results.classList.remove('hidden');
         }
@@ -578,67 +804,119 @@
             }), 200);
         });
 
-        const saveButton = editable ? h('button', { class: 'button button-primary', type: 'submit', text: t('save') }) : null;
         const saveStatus = h('span', { class: 'save-status', role: 'status', 'aria-live': 'polite' });
-        const playButton = plan.id ? h('button', { class: 'button button-primary', type: 'button', onclick: () => showPlay(plan) }, playbackIcon('play'), h('span', { text: t('play') })) : null;
-        const planActions = h('div', { class: 'row plan-actions' }, playButton, saveButton, editable ? saveStatus : null, message);
+        const saveError = h('p', { class: 'message error', role: 'alert' });
+        const retryButton = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
+        const playButton = plan.id && plan.can_use_worship_mode ? h('button', { class: 'button button-primary', type: 'button', onclick: () => showPlay(plan) }, playbackIcon('play'), h('span', { text: t('play') })) : null;
+        const planActions = h('div', { class: 'row plan-actions' }, playButton, editable ? saveStatus : null, retryButton, saveError, message);
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
             h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
-        const form = h('form', { class: 'stack', onsubmit: async (event) => {
-            event.preventDefault();
-            if (saving) return;
-            if (!editable) { message.className = 'message error'; message.textContent = t('readOnly'); return; }
-            const sentSnapshot = snapshot();
-            const values = JSON.parse(sentSnapshot);
-            if (manageService && dmyToIso(dateDraft) === null) { message.className = 'message error'; message.textContent = t('invalidDate'); return; }
-            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs };
-            saving = true;
-            message.textContent = '';
-            refreshSaveState();
-            try {
-                if (plan.id) await send('PUT', { ...payload, id: plan.id });
-                else plan.id = (await send('POST', payload)).id;
-                baseline = sentSnapshot;
-                if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
-            } catch (error) { editorView?.error?.(error.message); }
-            finally { saving = false; refreshSaveState(); }
-        } },
+        const formatServiceDate = () => [dateDraft, String(plan.service_time || '').slice(0, 5)].filter(Boolean).join(' ') || '–';
+        const dateDisplay = h('p', { class: 'muted service-date', text: formatServiceDate() });
+        const notesDisplay = h('dd', { text: plan.notes || '–' });
+        const heading = h('h1', { text: plan.id ? plan.title : t('newPlan') });
+        const picker = h('select', { id: 'planOrganizationPicker', 'aria-label': lang === 'th' ? 'เปลี่ยนองค์กร' : 'Switch organization', onchange: event => {
+            if (!approveNavigation()) { event.target.value = String(orgId); return; }
+            location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
+        } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
+        const detailsEditor = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
+            h('summary', { title: t('editDetails'), 'aria-label': t('editDetails') }, WLIcons.create('pencil')),
+            h('div', { class: 'stack' },
+                h('div', { class: 'form-grid' },
+                    h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title })),
+                    h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft }))),
+                h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || '')))) : null;
+        const form = h('form', { class: 'stack', onsubmit: (event) => { event.preventDefault(); retrySave(); } },
+            h('div', { class: 'service-details' },
+                h('p', { class: 'muted service-organization', text: orgs.find((o) => +o.id === +orgId)?.name || '' }),
+                orgs.length > 1 ? picker : null,
+                heading, dateDisplay,
+                h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
+                    h('dt', { text: t('notes') }), notesDisplay),
+                detailsEditor),
             offline ? h('p', { role: 'status', text: lang === 'th' ? 'ออฟไลน์ — ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — saved service, read-only.' }) : null,
+            plan.order_conflict ? h('p', { class: 'message error', role: 'alert', text: t('orderConflict') }) : null,
             planActions,
-            manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
-                h('summary', { text: t('planDetails') }),
-                h('div', { class: 'stack' },
-                    h('div', { class: 'form-grid' },
-                        h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title, disabled: !manageService })),
-                        h('div', { class: 'field' }, h('label', { for: 'pd', text: t('date') }), h('input', { id: 'pd', name: 'date', type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, pattern: '\\d{1,2}/\\d{1,2}/\\d{4}', value: dateDraft, disabled: !manageService }))),
-                    h('div', { class: 'field' }, h('label', { for: 'pt', text: t('notes') }), h('textarea', { id: 'pt', name: 'notes', maxlength: 2000 }, plan.notes || ''))))
-                : h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
-                    plan.service_date ? [h('dt', { text: t('date') }), h('dd', { text: dateDraft })] : null,
-                    plan.notes ? [h('dt', { text: t('notes') }), h('dd', { text: plan.notes })] : null),
             setlistToolbar, setlist,
             !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
             h('div', { class: 'row' },
                 manageService && plan.id ? h('button', { class: 'button button-danger', type: 'button', text: t('delete'), onclick: async () => {
                     if (saving) return;
                     if (!window.confirm(t('confirmDelete'))) return;
+                    clearTimeout(saveTimer);
                     try { await send('DELETE', { id: plan.id }); baseline = null; showList(); } catch (error) { editorView?.error?.(error.message); }
                 } }) : null,
-                h('button', { class: 'button', type: 'button', text: `← ${t('cancel')}`, onclick: () => showList() })));
+                h('button', { class: 'button', type: 'button', onclick: () => showList() }, WLIcons.create('arrow-left'), t('cancel'))));
+
+        function scheduleSave() {
+            clearTimeout(saveTimer);
+            if (editable && isDirty() && !saving && !saveFailure) {
+                saveTimer = setTimeout(() => saveCurrentPlan(), 400);
+            }
+        }
+        function changed() {
+            hideSaveToast();
+            if (!saveFailedRequest) saveFailure = '';
+            refreshSaveState();
+            scheduleSave();
+        }
+        function retrySave() {
+            clearTimeout(saveTimer);
+            saveFailure = '';
+            saveCurrentPlan();
+        }
+        saveCurrentPlan = async () => {
+            if (saving || !editable || (!isDirty() && !saveFailedRequest)) { refreshSaveState(); return; }
+            const sentSnapshot = snapshot();
+            const values = JSON.parse(sentSnapshot);
+            const sentItems = plan.items.slice();
+            const invalidControl = [...form.elements].find((control) => control.willValidate && !control.validity.valid);
+            if (manageService && dmyToIso(dateDraft) === null) saveFailure = t('invalidDate');
+            else if (manageService && !values.title) saveFailure = t('invalidTitle');
+            else if (values.items.some((item) => item.item_type !== 'song' && !item.title.trim())) saveFailure = t('itemRequired');
+            else if (invalidControl) saveFailure = invalidControl.validationMessage;
+            if (saveFailure) { refreshSaveState(); return; }
+            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
+            saving = true;
+            refreshSaveState();
+            let saved = false;
+            try {
+                if (plan.id) {
+                    const saved = await send('PUT', { ...payload, id: plan.id });
+                    if (saved.plan_revision) plan.plan_revision = Number(saved.plan_revision);
+                    if (Array.isArray(saved.item_ids)) {
+                        saved.item_ids.forEach((id, index) => {
+                            sentItems[index].id = Number(id);
+                            values.items[index].id = Number(id);
+                        });
+                    }
+                } else plan.id = (await send('POST', payload)).id;
+                values.plan_revision = Number(plan.plan_revision || 0);
+                baseline = JSON.stringify(values);
+                saveFailedRequest = false;
+                saved = true;
+                if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
+            } catch (error) { saveFailure = error.message; saveFailedRequest = true; }
+            finally {
+                saving = false;
+                refreshSaveState();
+                if (saved && !hasPendingChanges()) showSaveToast();
+                scheduleSave();
+            }
+        };
         root.className = 'wide';
-        const picker = h('select', { id: 'planOrganizationPicker', 'aria-label': lang === 'th' ? 'เปลี่ยนองค์กร' : 'Switch organization', onchange: event => {
-            if (!approveNavigation()) { event.target.value = String(orgId); return; }
-            location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
-        } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
+        document.body.append(saveToast);
         root.replaceChildren(h('div', { class: 'plan-layout' },
-            h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, h('h1', { text: plan.id ? plan.title : t('newPlan') }), form),
+            h('aside', { class: 'playlist card' }, form),
             workspace), addDialog);
         form.addEventListener('input', (event) => {
             if (!manageService) return;
-            if (event.target.name === 'title') plan.title = event.target.value;
-            else if (event.target.name === 'notes') plan.notes = event.target.value;
-            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); }
-            refreshSaveState();
+            if (event.target.name === 'title') { plan.title = event.target.value; heading.textContent = plan.title || t('unnamed'); }
+            else if (event.target.name === 'notes') { plan.notes = event.target.value; notesDisplay.textContent = plan.notes || '–'; }
+            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); dateDisplay.textContent = formatServiceDate(); }
+            else return;
+            changed();
         });
         form.addEventListener('invalid', (event) => {
             const settings = form.querySelector('.plan-settings');
@@ -647,10 +925,16 @@
             message.textContent = event.target.validationMessage;
         }, true);
         refreshSaveState = () => {
-            if (saveButton) saveButton.disabled = saving;
-            saveStatus.textContent = t(saving ? 'saving' : isDirty() ? 'unsaved' : 'saved');
+            saveStatus.textContent = saving ? t('saving') : hasPendingChanges() ? t('unsaved') : '';
+            saveError.textContent = saveFailure;
+            retryButton.classList.toggle('hidden', !saveFailure);
+            dialogRetry.classList.toggle('hidden', !saveFailure);
+            if (addDialog.open && (saving || saveFailure || !hasPendingChanges())) {
+                dialogMessage.className = `message ${saveFailure ? 'error' : 'ok'} dialog-message`;
+                dialogMessage.textContent = saveFailure || (saving ? t('saving') : '');
+            }
             form.setAttribute('aria-busy', String(saving));
-            if (playButton) playButton.disabled = saving;
+            if (playButton) playButton.disabled = hasPendingChanges();
         };
         editorView = {
             capture: () => ({
@@ -665,6 +949,8 @@
         };
         renderSetlist();
         loadFrame();
+        if (!saveToast.classList.contains('hidden')) saveToast.textContent = t('saved');
+        refreshSaveState();
         if (view) {
             root.querySelector('.playlist').scrollTop = view.playlistScroll || 0;
             window.scrollTo(view.scrollX || 0, view.scrollY || 0);
@@ -681,7 +967,7 @@
             if (!orgs.length) { root.replaceChildren(h('p', { class: 'muted', text: t('noTeam') }), h('a', { class: 'button button-primary', href: 'team', text: t('openTeam') })); return; }
             if (!orgId) orgId = orgs.find((o) => o.id === +query.get('org'))?.id || orgs[0].id;
             if (plan) showEditor(plan, editorView?.capture?.());
-            else if (id && query.get('mode') === 'play') { const { service } = await call(`services.php?id=${encodeURIComponent(id)}`); orgId = Number(service.org_id); plan = service; dateDraft = isoToDmy(service.service_date); baseline = snapshot(); showPlay(service); }
+            else if (id && query.get('mode') === 'play') { const { service } = await call(`services.php?id=${encodeURIComponent(id)}`); orgId = Number(service.org_id); plan = service; dateDraft = isoToDmy(service.service_date); showEditor(service); baseline = snapshot(); if (service.can_use_worship_mode) showPlay(plan); }
             else if (id) await openPlan(id);
             else await showList();
         } catch (error) { root.replaceChildren(h('p', { class: 'message error', text: error.message })); }

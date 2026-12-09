@@ -133,12 +133,7 @@
     }
 
     function paintPickerButton(button, key, value, help) {
-        const icon = document.createElement('span');
-        icon.className = 'wl-btn-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = key === 'songLanguages'
-            ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="3"/><ellipse cx="18" cy="16" rx="3" ry="3"/></svg>'
-            : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';
+        const icon = WLIcons.create(key === 'songLanguages' ? 'music-2' : 'globe', 18, 'wl-btn-icon');
         const selection = document.createElement('span');
         selection.textContent = value;
         button.replaceChildren(icon, selection);

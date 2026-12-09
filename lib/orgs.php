@@ -25,6 +25,12 @@ function canEditSongPlan(string $level): bool
     return $level === 'song_plan' || orgLevelAtLeast($level, 'admin');
 }
 
+function runningOrderReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_items'")->fetchColumn() === 1;
+}
+
 function organizationViewersReady(PDO $db): bool
 {
     static $ready;

@@ -8,8 +8,9 @@
             const ownAssignments = s.assignments.filter((a) => data.people.some((person) => person.id === a.person_id && person.user_id === auth.user.id));
             card.append(h('div', { class: 'row' },
                 ownAssignments.length ? ownAssignments.map((a) => h('span', {}, h('span', { text: `${t('yourPositions')}: ${a.position} ` }), statusBadge(a.status))) : h('span', { class: 'muted', text: t('noOwnPosition') }),
+                atLeast('admin') && s.attendance ? h('span', { class: 'muted', text: `${t('attendance')}: ${s.attendance.count}` }) : null,
                 data.can_view_songs ? h('span', { class: 'muted', text: `${s.songs.length} ${t('songCount')}` }) : null));
-            const details = h('details', { class: 'section-details' }, h('summary', { text: t('serviceDetails') }));
+            const details = h('details', { class: 'section-details' }, h('summary', { text: t('serviceSummary') }));
             const expanded = h('div', { class: 'stack' });
             details.append(expanded);
             if (!s.assignments.length) expanded.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
@@ -22,16 +23,23 @@
                         h('span', { text: `${a.position}: ${a.person}` }), statusBadge(a.status),
                         a.decline_note ? h('div', { class: 'muted', text: a.decline_note }) : null)))));
             }
-            if (data.can_view_songs) {
-                expanded.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('planSongs') }),
-                    s.songs.length ? h('ol', { class: 'service-song-list' }, s.songs.map((song) => h('li', {},
-                        h('div', { class: 'row between' },
+            let songIndex = 0;
+            const order = s.items?.length ? s.items : (s.songs || []).map((song) => ({ item_type: 'song', title: song.title }));
+            expanded.append(h('section', { class: 'stack service-section' }, h('h3', { text: t('serviceOrder') }),
+                order.length ? h('ol', { class: 'service-song-list' }, order.map((item) => {
+                    const song = item.item_type === 'song' ? (s.songs || [])[songIndex++] : null;
+                    const label = { song: 'orderSong', sermon: 'orderSermon', announcement: 'orderAnnouncement', prayer: 'orderPrayer', other: 'orderOther' }[item.item_type] || 'orderOther';
+                    return h('li', {},
+                        song ? h('div', { class: 'row between' },
                             h('a', { href: `song?id=${song.song_id}&key=${encodeURIComponent(song.song_key || song.original_key || '')}&org=${orgId}&service=${s.id}`, text: `#${song.display_number} ${[lang, ...WL.content].map((code) => song.titles?.[code]).find(Boolean) || song.title}` }),
-                            h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key}` })),
-                        song.artist ? h('div', { class: 'muted', text: song.artist }) : null))) : h('p', { class: 'muted', text: t('noServiceSongs') })));
-            }
+                            h('span', { class: 'name', text: `${t('songKey')}: ${song.song_key || song.original_key || '–'}` }))
+                            : h('strong', { text: `${t(label)}: ${item.title}` }),
+                        item.notes ? h('div', { class: 'muted', text: item.notes }) : null,
+                        item.responsible ? h('div', { class: 'muted', text: `${t('orderResponsible')}: ${item.responsible}` }) : null,
+                        item.duration_seconds !== null && item.duration_seconds !== undefined ? h('div', { class: 'muted', text: `${item.duration_seconds} ${t('orderDuration')}` }) : null);
+                })) : h('p', { class: 'muted', text: t('noServiceItems') })));
             card.append(details, h('div', { class: 'row service-card-actions' },
-                data.can_view_songs ? h('a', { class: 'button button-primary', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null,
+                data.can_view_songs ? h('a', { class: 'button button-primary', href: `plan?org=${orgId}&id=${s.id}` }, WLIcons.create('clipboard-list'), t('serviceOrder')) : null,
                 atLeast('scheduler') ? h('button', { class: 'button', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null));
             return card;
         });
@@ -61,7 +69,7 @@
         filter();
         const content = [...groups.values()].flatMap((group) => [group.heading, ...group.items.map((item) => item.node)]);
         if (atLeast('admin')) {
-            content.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: `+ ${t('newService')}`, onclick: () => openEdit('new') })));
+            content.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', onclick: () => openEdit('new') }, WLIcons.create('plus'), t('newService'))));
         }
         return h('div', {}, services.length ? h('div', { class: 'row filterbar' }, field(t('searchServices'), search), field(t('services'), period)) : null, content, empty);
     }

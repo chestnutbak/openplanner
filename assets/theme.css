@@ -38,7 +38,7 @@
     }
     html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color: var(--muted); opacity: 1; }
     html[data-theme="dark"] select:not([multiple]) {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23d5dae5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23d5dae5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
     }
     html[data-theme="dark"] body :is(.button, .add-option, .ver-tabs button, .play-list .item) { color: var(--link); background: var(--soft); border-color: var(--line); }
     html[data-theme="dark"] body :is(.button, .ver-tabs button, .play-list .item):hover:not(:disabled) { color: var(--ink); background: #2b3750; border-color: var(--link); }

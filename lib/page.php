@@ -28,6 +28,20 @@ if ($page === 'home') {
     ], $organizations->fetchAll());
 }
 $embed = $page === 'song' && isset($_GET['embed']);
+$canUseWorshipMode = false;
+if ($page === 'song') {
+    $worshipOrg = isset($_GET['org']) ? (int) $_GET['org'] : null;
+    if (isset($_GET['service'])) {
+        $serviceScope = db()->prepare('SELECT s.org_id FROM services s JOIN service_songs ss ON ss.service_id = s.id WHERE s.id = ? AND ss.song_id = ? LIMIT 1');
+        $serviceScope->execute([(int) $_GET['service'], (int) ($_GET['id'] ?? 0)]);
+        $worshipOrg = (int) $serviceScope->fetchColumn();
+    }
+    $canUseWorshipMode = $worshipOrg !== 0 && canUseWorshipMode(db(), $pageUser, $worshipOrg);
+    if ($embed && isset($_GET['play']) && !$canUseWorshipMode) {
+        http_response_code(403);
+        exit('Worship Team Mode is available to designated worship and production teams.');
+    }
+}
 header('X-Robots-Tag: noindex, nofollow');
 ?>
 <!doctype html>
@@ -85,7 +99,6 @@ header('X-Robots-Tag: noindex, nofollow');
         .button-primary { border-color: var(--navy); color: white; background: var(--navy); }
         .button-primary:hover { border-color: var(--crimson); color: white; background: var(--crimson); }
         .fab { position: fixed; right: 22px; bottom: 22px; z-index: 20; display: grid; width: 56px; height: 56px; padding: 0; border: 0; cursor: pointer; place-items: center; border-radius: 50%; color: white; background: var(--crimson); box-shadow: 0 4px 14px rgb(0 0 0 / 30%); text-decoration: none; }
-        .fab::before { content: ""; width: 24px; height: 24px; background: linear-gradient(white, white) center / 100% 3px no-repeat, linear-gradient(white, white) center / 3px 100% no-repeat; }
         .fab:hover { background: var(--navy); }
         .fab.hidden { display: none; }
         .button-danger { color: var(--crimson); }
@@ -106,8 +119,8 @@ header('X-Robots-Tag: noindex, nofollow');
         .recent-section { margin-top: 28px; border-top: 1px solid var(--line); }
         .recent-section > summary { display: flex; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; color: var(--link); cursor: pointer; list-style: none; }
         .recent-section > summary::-webkit-details-marker { display: none; }
-        .recent-section > summary::after { content: "+"; color: var(--muted); font-size: 24px; }
-        .recent-section[open] > summary::after { content: "−"; }
+        .recent-section > summary .wl-icon { color: var(--muted); }
+        .recent-section[open] > summary .wl-icon { transform: rotate(180deg); }
         .recent-section > summary h2 { margin: 0; color: var(--ink); font-family: var(--heading-font); font-size: 20px; }
         .recent-section .section-head { margin: 0 0 10px; }
         .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 10px; }
@@ -317,9 +330,9 @@ header('X-Robots-Tag: noindex, nofollow');
 </head>
 <body>
     <?php renderHeader($page === 'home' ? 'home' : 'songs', ['note' => true, 'content' => true, 'embedded' => $embed]); ?>
-    <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"></button>
+    <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"><?= iconSvg('plus', '', 24) ?></button>
     <dialog id="addDialog" aria-labelledby="addDialogTitle">
-        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close">×</button></div>
+        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
         <div class="song-form">
             <form class="field" id="osdSearchForm"><label for="osdSearch" data-i18n="importOsdLabel">Search by title or artist</label>
                 <div class="inline-row"><input id="osdSearch" type="search" autocomplete="off"><button type="submit" class="button button-primary" data-i18n="importOsdSearch">Search</button></div></form>
@@ -337,8 +350,8 @@ header('X-Robots-Tag: noindex, nofollow');
         </section>
 <?php if ($canAccessSongs): ?>
         <details class="recent-section">
-            <summary><h2 data-i18n="recentHeading">Recently added songs</h2></summary>
-            <div class="section-head"><a href="songs" data-i18n="browseAll">Browse all songs →</a></div>
+            <summary><h2 data-i18n="recentHeading">Recently added songs</h2><?= iconSvg('chevron-down') ?></summary>
+            <div class="section-head"><a href="songs"><span data-i18n="browseAll">Browse all songs</span> <?= iconSvg('arrow-right', '', 16) ?></a></div>
             <div class="song-list" id="songList"></div>
         </details>
 <?php endif; ?>
@@ -364,21 +377,21 @@ header('X-Robots-Tag: noindex, nofollow');
         <div class="song-toolbar">
             <a class="back-link" id="backToService" hidden></a>
 <?php if ($canAccessSongs): ?>
-            <a class="back-link" id="backToSongs" href="songs" data-i18n="backToIndex">← All songs</a>
+            <a class="back-link" id="backToSongs" href="songs"><?= iconSvg('arrow-left', '', 16) ?> <span data-i18n="backToIndex">All songs</span></a>
 <?php endif; ?>
             <div class="toolbar-actions song-toolbar-actions">
 <?php if (!$embed): ?>
-                <button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><svg width="20" height="20" viewBox="0 0 24 24" fill="white" aria-hidden="true" focusable="false"><path d="M7 3v18l15-9Z"/></svg> <span data-i18n="songPlay">Play mode</span></button>
+                <?php if ($canUseWorshipMode): ?><button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><?= iconSvg('play') ?> <span data-i18n="songPlay">Worship Team Mode</span></button><?php endif; ?>
 <?php endif; ?>
                 <div class="toolbar-actions hidden" id="toolbarActions">
-                    <button class="button" id="editSong" data-i18n-attr="title:editTitle"><span aria-hidden="true">✎</span> <span data-i18n="edit">Edit</span></button>
+                    <button class="button" id="editSong" data-i18n-attr="title:editTitle"><?= iconSvg('pencil') ?> <span data-i18n="edit">Edit</span></button>
                     <button class="button button-danger hidden" id="deleteCustomSong" data-i18n="delete">Delete</button>
                 </div>
             </div>
         </div>
         <div class="source-meta" id="sourceMeta"></div>
 <?php if (!$embed): ?>
-        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><span aria-hidden="true">×</span><span class="play-action-label" data-i18n="exitSongPlay">Exit Play mode</span></button><div class="single-play-settings"></div></div>
+        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><?= iconSvg('x') ?><span class="play-action-label" data-i18n="exitSongPlay">Exit Worship Team Mode</span></button><div class="single-play-settings"></div></div>
 <?php endif; ?>
         <div id="songView" class="reader" aria-live="polite"></div>
 <?php endif; ?>
@@ -387,7 +400,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <?php renderSharedScripts(); ?>
 <?php if ($page === 'song'): ?>
     <dialog id="songDialog" aria-labelledby="dialogTitle">
-        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="button icon-button" id="closeDialog" data-i18n-attr="aria-label:close">×</button></div>
+        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="button icon-button" id="closeDialog" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
         <p class="draft-note" id="draftNote" role="status"></p>
         <form class="song-form" id="songForm">
             <input id="songId" type="hidden">
@@ -468,7 +481,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 confirmDelete: (title) => `Delete “${title}”?`, requestFailed: 'Request failed.', networkError: 'Could not reach the server.',
                 signIn: 'Sign in', account: 'Account',
                 allSongs: 'Songs', plans: 'Service plans', homeHeading: 'Find a worship song', homeSub: 'Search by title or artist, then open the chart and pick your key.',
-                recentHeading: 'Recently added songs', browseAll: 'Browse all songs →', indexHeading: 'Songs', backToIndex: '← All songs', songNotFound: 'This song could not be found.',
+                recentHeading: 'Recently added songs', browseAll: 'Browse all songs', indexHeading: 'Songs', backToIndex: 'All songs', songNotFound: 'This song could not be found.',
                 infoHeading: 'Song information', listen: 'Listen', downloads: 'Downloads', songNumber: 'Song number', releaseDate: 'Release date', originalKey: 'Original key', artist: 'Artist', writers: 'Writers', translator: 'Translator', commaSeparated: 'Separate names with commas',
             },
             th: {
@@ -488,7 +501,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 confirmDelete: (title) => `ลบ “${title}” หรือไม่?`, requestFailed: 'คำขอล้มเหลว', networkError: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้',
                 signIn: 'เข้าสู่ระบบ', account: 'บัญชี',
                 allSongs: 'เพลง', plans: 'แผนนมัสการ', homeHeading: 'ค้นหาเพลงนมัสการ', homeSub: 'ค้นหาจากชื่อเพลงหรือศิลปิน แล้วเปิดเนื้อเพลงและเลือกคีย์ที่ต้องการ',
-                recentHeading: 'เพลงที่เพิ่มล่าสุด', browseAll: 'ดูเพลงทั้งหมด →', indexHeading: 'เพลง', backToIndex: '← เพลงทั้งหมด', songNotFound: 'ไม่พบเพลงนี้',
+                recentHeading: 'เพลงที่เพิ่มล่าสุด', browseAll: 'ดูเพลงทั้งหมด', indexHeading: 'เพลง', backToIndex: 'เพลงทั้งหมด', songNotFound: 'ไม่พบเพลงนี้',
                 infoHeading: 'ข้อมูลเพลง', listen: 'ฟังเพลง', downloads: 'ดาวน์โหลด', songNumber: 'หมายเลขเพลง', releaseDate: 'วันที่เผยแพร่', originalKey: 'คีย์ต้นฉบับ', artist: 'ศิลปิน', writers: 'ผู้แต่ง', translator: 'ผู้แปล', commaSeparated: 'คั่นชื่อด้วยเครื่องหมายจุลภาค',
             },
             // Burmese covers the core interface; anything missing falls back to English. Needs review by a native speaker.
@@ -498,7 +511,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 fieldTitle: 'ခေါင်းစဉ်', addLanguage: '+ ဘာသာစကားထည့်ရန်', removeLanguage: 'ဤဘာသာစကားကို ဖယ်ရှားရန်', fieldKey: 'မူလကီး', fieldArtist: 'အနုပညာရှင်', fieldLyrics: 'သီချင်းစာသားနှင့် ကော့ဒ်များ',
                 editSongHeading: 'သီချင်းပြင်ရန်', signIn: 'ဝင်ရောက်ရန်', account: 'အကောင့်', allSongs: 'သီချင်းစာရင်း', plans: 'ဝတ်ပြုအစီအစဉ်များ',
                 homeHeading: 'ဝတ်ပြုသီချင်းရှာရန်', homeSub: 'ခေါင်းစဉ် သို့မဟုတ် အနုပညာရှင်ဖြင့်ရှာပြီး ကီးကိုရွေးပါ။', recentHeading: 'မကြာသေးမီက ထည့်ထားသည်များ',
-                browseAll: 'သီချင်းအားလုံးကြည့်ရန် →', indexHeading: 'သီချင်းစာရင်း', backToIndex: '← သီချင်းအားလုံး', songNotFound: 'ဤသီချင်းကို မတွေ့ပါ။',
+                browseAll: 'သီချင်းအားလုံးကြည့်ရန်', indexHeading: 'သီချင်းစာရင်း', backToIndex: 'သီချင်းအားလုံး', songNotFound: 'ဤသီချင်းကို မတွေ့ပါ။',
                 songOne: 'သီချင်း', songMany: 'သီချင်း', noMatches: 'ကိုက်ညီသောသီချင်း မရှိပါ။', unknownArtist: 'အနုပညာရှင်မသိ', displayKey: 'ပြသည့်ကီး', transposeTo: 'ကီးပြောင်းရန်',
                 resetKey: 'မူလကီးသို့ပြန်ရန်', reset: 'ပြန်သတ်မှတ်', showChords: 'ကော့ဒ်ပြရန်', hideChords: 'ကော့ဒ်ဖျောက်ရန်', infoHeading: 'သီချင်းအချက်အလက်', listen: 'နားထောင်ရန်', downloads: 'ဒေါင်းလုဒ်',
                 songNumber: 'သီချင်းနံပါတ်', releaseDate: 'ထုတ်ဝေသည့်ရက်စွဲ', originalKey: 'မူလကီး', artist: 'အနုပညာရှင်', writers: 'ရေးသားသူများ', translator: 'ဘာသာပြန်သူ',
@@ -524,14 +537,14 @@ header('X-Robots-Tag: noindex, nofollow');
         Object.assign(messages.th, { createCustom: 'สร้างเพลงเฉพาะใน Planner', customHeading: 'เพลงเฉพาะใน Planner (กำหนดหมายเลข C- เมื่อบันทึก)' });
         Object.assign(messages.en, { localEditHelp: 'Changes are saved only in this Planner instance, across its organizations. The source database is unchanged. Re-imports are blocked after a local edit to protect your work.', locallyEdited: 'Locally edited in this Planner instance', editorMedia: 'Listening links', offlineCacheError: 'The song was saved, but its offline copy could not be cleared. Reopen Play online to refresh it.' });
         Object.assign(messages.th, { localEditHelp: 'บันทึกการแก้ไขเฉพาะใน Planner นี้และใช้ร่วมกันทุกองค์กร ไม่เปลี่ยนฐานข้อมูลต้นทาง หลังแก้ไขจะป้องกันการนำเข้าทับเพื่อรักษาข้อมูลของคุณ', locallyEdited: 'แก้ไขเฉพาะใน Planner นี้', editorMedia: 'ลิงก์ฟังเพลง', offlineCacheError: 'บันทึกเพลงแล้ว แต่ล้างสำเนาออฟไลน์ไม่ได้ เปิดโหมดเล่นขณะออนไลน์อีกครั้งเพื่ออัปเดต' });
-        Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', noOrganizationUpcoming: 'You are not part of an organization yet. Join an existing organization with an invitation, or create one to get started.', noDatedUpcoming: 'There are no upcoming dated services in your organizations.', joinCreateOrganization: 'Join or create an organization', viewServices: 'View services', backToService: (title) => `← Back to ${title}`, yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'My schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
-        Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', noOrganizationUpcoming: 'คุณยังไม่ได้เป็นสมาชิกขององค์กร เข้าร่วมองค์กรด้วยคำเชิญหรือสร้างองค์กรเพื่อเริ่มต้น', noDatedUpcoming: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', joinCreateOrganization: 'เข้าร่วมหรือสร้างองค์กร', viewServices: 'ดูการนมัสการ', backToService: (title) => `← กลับไปยัง${title}`, yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'ตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
+        Object.assign(messages.en, { upcomingHeading: 'Upcoming service', upcomingLoading: 'Loading service…', noOrganizationUpcoming: 'You are not part of an organization yet. Join an existing organization with an invitation, or create one to get started.', noDatedUpcoming: 'There are no upcoming dated services in your organizations.', joinCreateOrganization: 'Join or create an organization', viewServices: 'View services', backToService: (title) => `Back to ${title}`, yourPositions: 'Your positions', noPosition: 'You are not assigned to this service.', setList: 'Set list', noScheduledSongs: 'No songs scheduled yet.', scheduledKey: 'Key', originalKeyShort: 'Original key', notes: 'Notes', openPlan: 'Open song plan', openSchedule: 'My schedule', pending: 'Pending', accepted: 'Accepted', declined: 'Declined' });
+        Object.assign(messages.th, { upcomingHeading: 'การนมัสการที่กำลังจะมาถึง', upcomingLoading: 'กำลังโหลดการนมัสการ…', noOrganizationUpcoming: 'คุณยังไม่ได้เป็นสมาชิกขององค์กร เข้าร่วมองค์กรด้วยคำเชิญหรือสร้างองค์กรเพื่อเริ่มต้น', noDatedUpcoming: 'ไม่มีการนมัสการที่ระบุวันที่กำลังจะมาถึงในองค์กรของคุณ', joinCreateOrganization: 'เข้าร่วมหรือสร้างองค์กร', viewServices: 'ดูการนมัสการ', backToService: (title) => `กลับไปยัง${title}`, yourPositions: 'ตำแหน่งของคุณ', noPosition: 'คุณยังไม่ได้รับมอบหมายในการนมัสการนี้', setList: 'ลำดับเพลง', noScheduledSongs: 'ยังไม่มีเพลงในแผนนี้', scheduledKey: 'คีย์', originalKeyShort: 'คีย์ต้นฉบับ', notes: 'บันทึก', openPlan: 'เปิดแผนเพลง', openSchedule: 'ตารางของฉัน', pending: 'รอตอบ', accepted: 'ตอบรับแล้ว', declined: 'ปฏิเสธแล้ว' });
         <?php if (!publicRegistrationEnabled()): ?>
         messages.en.noOrganizationUpcoming = 'You are not part of an organization yet. Ask your church for an invitation link.';
         messages.th.noOrganizationUpcoming = 'คุณยังไม่ได้เป็นสมาชิกขององค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
         <?php endif; ?>
-        Object.assign(messages.en, { songPlay: 'Play mode', exitSongPlay: 'Exit Play mode' });
-        Object.assign(messages.th, { songPlay: 'โหมดนมัสการ', exitSongPlay: 'ออกจากโหมดนมัสการ' });
+        Object.assign(messages.en, { songPlay: 'Worship Team Mode', exitSongPlay: 'Exit Worship Team Mode' });
+        Object.assign(messages.th, { songPlay: 'โหมดทีมสรรเสริญ', exitSongPlay: 'ออกจากโหมดทีมสรรเสริญ' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
         Object.assign(messages.th, { chartColumns: 'คอลัมน์', columnsAuto: 'อัตโนมัติ', columnsOne: '1 คอลัมน์', columnsTwo: '2 คอลัมน์' });
         Object.assign(messages.en, { textSize: 'Text size' });
@@ -1069,23 +1082,13 @@ header('X-Robots-Tag: noindex, nofollow');
                 primaryControls.className = 'transpose-bar play-chart-controls';
                 primaryControls.setAttribute('role', 'group');
                 primaryControls.setAttribute('aria-label', t('displayHeading'));
-                for (const [node, path] of [
-                    [columnLabel, 'M3 3h7v18H3zM14 3h7v18h-7z'],
-                    [zoomLabel, 'M3 5h12M9 5v16M5 21h8M16 13h6M19 10v6'],
+                for (const [node, icon] of [
+                    [columnLabel, 'columns-2'],
+                    [zoomLabel, 'zoom-in'],
                 ]) {
                     node.className = 'play-control-label';
                     node.title = node.textContent;
-                    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                    icon.setAttribute('viewBox', '0 0 24 24');
-                    icon.setAttribute('class', 'play-control-icon');
-                    icon.setAttribute('fill', 'none');
-                    icon.setAttribute('stroke', 'currentColor');
-                    icon.setAttribute('stroke-width', '1.8');
-                    icon.setAttribute('aria-hidden', 'true');
-                    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                    shape.setAttribute('d', path);
-                    icon.append(shape);
-                    node.replaceChildren(icon);
+                    node.replaceChildren(WLIcons.create(icon, 22, 'play-control-icon'));
                 }
                 primaryControls.append(...displayList.children);
                 if (songPlaying) document.querySelector('.single-play-settings').append(primaryControls);
@@ -1658,7 +1661,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 if (backLink) {
                     const returnParams = new URLSearchParams({ org: String(service.org_id), service: String(service.id) });
                     backLink.href = `organization_services.php?${returnParams}`;
-                    backLink.textContent = t('backToService', service.title);
+                    backLink.replaceChildren(WLIcons.create('arrow-left', 16), document.createTextNode(` ${t('backToService', service.title)}`));
                     backLink.hidden = false;
                 }
                 if (songsLink) songsLink.hidden = true;
