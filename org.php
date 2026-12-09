@@ -214,10 +214,10 @@ try {
                     'SELECT r.id, r.request_kind, r.requester_person_id, r.target_service_id,
                             r.target_position_id, r.target_person_id, r.requester_service_id,
                             r.requester_position_id, r.status, r.requested_at,
-                            ts.title AS target_service, tp.name AS target_position,
+                            ts.title AS target_service, ts.service_date AS target_date, ts.service_time AS target_time, tp.name AS target_position,
                             rp.name AS requester_person,
                             targetp.name AS target_person,
-                            rs.title AS requester_service, rpo.name AS requester_position
+                            rs.title AS requester_service, rs.service_date AS requester_date, rs.service_time AS requester_time, rpo.name AS requester_position
                        FROM service_swap_requests r
                        JOIN services ts ON ts.id = r.target_service_id
                        JOIN positions tp ON tp.id = r.target_position_id

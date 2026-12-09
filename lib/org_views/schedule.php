@@ -48,12 +48,17 @@
             const content = h('form', { class: 'stack', onsubmit: (event) => event.preventDefault() },
                 h('p', { class: 'muted', text: t('unavailableHelp') }),
                 h('div', { class: 'item', text: `${assignment.title} · ${fmtDate(assignment.service_date, assignment.service_time)} · ${assignment.team} – ${assignment.position}` }),
-                field(t('chooseSubstitute'), substituteSelect),
-                field(t('chooseAssignment'), swapSelect),
-                h('div', { class: 'row' }, substitute, swap),
+                h('div', { class: 'item stack' }, h('h3', { text: t('requestSubstitute') }),
+                    h('p', { class: 'muted', text: t('substituteHelp') }),
+                    substituteOptions.length ? field(t('chooseSubstitute'), substituteSelect) : h('p', { class: 'muted', text: t('noSubstituteOptions') }),
+                    substitute),
+                h('div', { class: 'item stack' }, h('h3', { text: t('requestSwap') }),
+                    h('p', { class: 'muted', text: t('swapHelp') }),
+                    swapOptions.length ? field(t('chooseAssignment'), swapSelect) : h('p', { class: 'muted', text: t('noExchangeOptions') }),
+                    swap),
                 error);
             const modal = showDialog(t('unavailable'), content);
-            substituteSelect.focus();
+            (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
         };
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
@@ -100,22 +105,29 @@
                 signupCard.append(section);
             }
         }
-        const exchangeCard = h('div', { class: 'card stack' }, h('h2', { text: t('swapSubstitute') }));
+        const exchangeCard = h('div', { class: 'card stack' }, h('h2', { text: t('swapSubstitute') }),
+            h('p', { class: 'muted', text: t('exchangeHelp') }));
         if (exchanges.ready) {
-            exchangeCard.append(h('h3', { text: t('incomingRequests') }));
-            if (!exchanges.incoming.length) exchangeCard.append(h('p', { class: 'muted', text: t('noExchangeRequests') }));
-            for (const request of exchanges.incoming) {
-                exchangeCard.append(h('div', { class: 'row item' },
-                    h('span', { class: 'grow', text: `${request.requester_person} · ${request.request_kind === 'swap' ? request.requester_service + ' / ' + request.requester_position : request.target_service + ' / ' + request.target_position}` }),
-                    h('button', { class: 'button small button-primary', type: 'button', text: t('acceptSwap'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
-                    h('button', { class: 'button small button-danger', type: 'button', text: t('rejectSwap'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) })));
-            }
-            exchangeCard.append(h('h3', { text: t('outgoingRequests') }));
-            if (!exchanges.outgoing.length) exchangeCard.append(h('p', { class: 'muted', text: t('noExchangeRequests') }));
-            for (const request of exchanges.outgoing) {
-                exchangeCard.append(h('div', { class: 'row item' },
-                    h('span', { class: 'grow', text: `${request.target_person} · ${request.target_service} / ${request.target_position}` }),
-                    h('button', { class: 'button small', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }) })));
+            const requests = [
+                ...exchanges.incoming.map((request) => ({ request, incoming: true })),
+                ...exchanges.outgoing.map((request) => ({ request, incoming: false })),
+            ].sort((a, b) => b.request.requested_at.localeCompare(a.request.requested_at) || Number(b.request.id) - Number(a.request.id));
+            if (!requests.length) exchangeCard.append(h('p', { class: 'muted', text: t('exchangeEmpty') }));
+            for (const { request, incoming } of requests) {
+                const swap = request.request_kind === 'swap';
+                const heading = incoming ? (swap ? 'exchangeIncomingSwap' : 'exchangeIncomingSub') : (swap ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub');
+                const describe = (side) => [request[`${side}_service`], fmtDate(request[`${side}_date`], request[`${side}_time`]), request[`${side}_position`]].filter(Boolean).join(' · ');
+                const details = swap
+                    ? [h('div', { text: `${t('exchangeYouTake')}: ${describe(incoming ? 'requester' : 'target')}` }),
+                        h('div', { text: `${t('exchangeTheyTake')}: ${describe(incoming ? 'target' : 'requester')}` })]
+                    : [h('div', { text: `${t('exchangeCover')}: ${describe('target')}` })];
+                const actions = incoming
+                    ? [h('button', { class: 'button small button-primary', type: 'button', text: t('acceptRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
+                        h('button', { class: 'button small button-danger', type: 'button', text: t('declineRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) })]
+                    : [h('button', { class: 'button small', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }) })];
+                exchangeCard.append(h('div', { class: 'item stack' },
+                    h('strong', { text: t(heading).replace('{name}', incoming ? request.requester_person : request.target_person) }),
+                    ...details, h('div', { class: 'row' }, ...actions)));
             }
         }
         return h('div', {},
