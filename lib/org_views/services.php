@@ -39,7 +39,7 @@
                         item.duration_seconds !== null && item.duration_seconds !== undefined ? h('div', { class: 'muted', text: `${item.duration_seconds} ${t('orderDuration')}` }) : null);
                 })) : h('p', { class: 'muted', text: t('noServiceItems') })));
             card.append(details, h('div', { class: 'row service-card-actions' },
-                data.can_view_songs ? h('a', { class: 'button button-primary', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('serviceOrder')}` }) : null,
+                data.can_view_songs ? h('a', { class: 'button button-primary', href: `plan?org=${orgId}&id=${s.id}` }, WLIcons.create('clipboard-list'), t('serviceOrder')) : null,
                 atLeast('scheduler') ? h('button', { class: 'button', type: 'button', text: t('editSchedule'), onclick: () => openEdit(s.id) }) : null));
             return card;
         });
@@ -69,7 +69,7 @@
         filter();
         const content = [...groups.values()].flatMap((group) => [group.heading, ...group.items.map((item) => item.node)]);
         if (atLeast('admin')) {
-            content.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', text: `+ ${t('newService')}`, onclick: () => openEdit('new') })));
+            content.unshift(h('div', {}, h('button', { class: 'button button-primary', type: 'button', onclick: () => openEdit('new') }, WLIcons.create('plus'), t('newService'))));
         }
         return h('div', {}, services.length ? h('div', { class: 'row filterbar' }, field(t('searchServices'), search), field(t('services'), period)) : null, content, empty);
     }

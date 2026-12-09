@@ -1,8 +1,9 @@
 (() => {
     function icon(kind) {
+        if (kind === 'play') return WLIcons.create('play', 22, 'play-mode-icon');
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('class', kind === 'play' ? 'play-mode-icon' : 'provider-icon');
+        svg.setAttribute('class', 'provider-icon');
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('focusable', 'false');
         const shape = (tag, attrs) => {
@@ -18,9 +19,7 @@
             for (const d of ['M5.5 8.7c4-1.2 8.8-.9 13 1.3', 'M6.5 12.2c3.4-1 7.4-.7 10.7 1.1', 'M7.3 15.5c2.8-.7 5.8-.5 8.7.9']) {
                 shape('path', { d, fill: 'none', stroke: '#121212', 'stroke-width': '1.7', 'stroke-linecap': 'round' });
             }
-        } else {
-            shape('path', { fill: '#fff', d: 'M7 3v18l15-9Z' });
-        }
+        } else throw new Error('Unsupported media icon');
         return svg;
     }
 

@@ -23,7 +23,7 @@
             if (isNew) { editId = r.id; history.replaceState(null, '', `#service-${r.id}`); }
             say(t('saved'), true); await render();
         }) }, h('h2', { text: t('serviceDetails') }), templateSelect ? field(t('template'), templateSelect) : null, field(t('title'), title), h('div', { class: 'row' }, field(t('date'), date), field(t('time'), time)), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: templateSelect?.value ? t('createFromTemplate') : t('save') })));
-        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })),
+        const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', onclick: closeEdit }, WLIcons.create('arrow-left'), t('backToServices'))),
             atLeast('admin') ? details : h('div', { class: 'card' }, h('h2', { text: s.title }), h('p', { class: 'muted', text: fmtDate(s.service_date, s.service_time) }))];
         if (!isNew) {
             if (atLeast('admin')) {
@@ -133,7 +133,7 @@
             }
             card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
             nodes.push(card);
-            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('serviceOrder')}` }) : null,
+            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}` }, WLIcons.create('clipboard-list'), t('serviceOrder')) : null,
                 atLeast('admin') ? h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) }) : null));
         }
         return h('div', { class: 'stack' }, nodes);

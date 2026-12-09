@@ -4,6 +4,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/orgs.php';
 require_once __DIR__ . '/lib/songs.php';
 require_once __DIR__ . '/lib/branding.php';
+require_once __DIR__ . '/lib/icons.php';
 
 $user = requirePageUser();
 $serviceId = filter_var($_GET['service'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -75,7 +76,7 @@ session_write_close();
         <div class="player-head">
             <a id="openProvider" target="_blank" rel="noopener noreferrer"></a>
             <h1 id="recordingTitle"></h1>
-            <button type="button" id="stopListening" title="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>" aria-label="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>"><span aria-hidden="true">&times;</span></button>
+            <button type="button" id="stopListening" title="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>" aria-label="<?= $thai ? 'ปิดเครื่องเล่นและหยุดเล่น' : 'Close player and stop playback' ?>"><?= iconSvg('x', '', 24) ?></button>
         </div>
         <div id="providerSlot"></div>
         <p id="playerError" role="alert" hidden></p>

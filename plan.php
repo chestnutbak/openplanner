@@ -87,6 +87,8 @@
         .playlist { position: sticky; top: 12px; max-height: calc(100vh - 24px); margin: 0; padding: 16px; overflow-y: auto; }
         .playlist h1 { margin: 0 48px 4px 0; font-size: 22px; overflow-wrap: anywhere; }
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
+        .playlist .plan-row { flex-wrap: wrap; }
+        .playlist .plan-row .grow { min-width: 120px; }
         .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
         .service-details { position: relative; }
@@ -358,8 +360,8 @@
         let index = Math.min(Math.max(startIndex ?? (Number(sessionStorage.getItem(storeKey)) || 0), 0), Math.max(plan.songs.length - 1, 0));
         const frame = h('iframe', { class: 'play-frame', title: t('workspace'), allow: 'fullscreen' });
         const title = h('div', { class: 'play-title' });
-        const prev = h('button', { class: 'button', type: 'button', text: `← ${t('prev')}`, onclick: () => go(index - 1) });
-        const next = h('button', { class: 'button button-primary', type: 'button', text: `${t('next')} →`, onclick: () => go(index + 1) });
+        const prev = h('button', { class: 'button', type: 'button', onclick: () => go(index - 1) }, WLIcons.create('arrow-left'), t('prev'));
+        const next = h('button', { class: 'button button-primary', type: 'button', onclick: () => go(index + 1) }, t('next'), WLIcons.create('arrow-right'));
         const list = h('div', { id: 'playSongList', class: 'play-list hidden', role: 'region', 'aria-label': t('songList') });
         let pedalMode = localStorage.getItem('wl_pedal_mode') === 'scroll' ? 'scroll' : 'songs';
         const pedal = h('select', { class: 'pedal-mode', 'aria-label': t('pedalMode'), title: t('pedalMode'), onchange: () => { pedalMode = pedal.value; localStorage.setItem('wl_pedal_mode', pedalMode); } },
@@ -411,7 +413,7 @@
             }
         };
         const listToggle = h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), 'aria-controls': 'playSongList', 'aria-expanded': 'false', onclick: () => { buildList(); toggleList(list.classList.contains('hidden')); } },
-            h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }));
+            WLIcons.create('list'), h('span', { class: 'play-action-label', text: t('songList') }));
         function toggleList(open, focus = false) {
             list.classList.toggle('hidden', !open);
             listToggle.setAttribute('aria-expanded', String(open));
@@ -422,7 +424,7 @@
         const screen = h('div', { class: 'play' },
             h('div', { class: 'play-bar' },
                 h('button', { class: 'button', type: 'button', 'aria-label': t('exitPlay'), title: t('exitPlay'), onclick: () => endPlay(service) },
-                    h('span', { 'aria-hidden': 'true', text: '×' }), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
+                    WLIcons.create('x'), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
                 pedal, metro, listToggle),
             plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
             h('div', { class: 'play-nav' }, prev, next), list);
@@ -533,7 +535,7 @@
             h('div', { class: 'form-grid' },
                 h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
                 h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
-            h('button', { class: 'button button-primary', type: 'submit', text: `+ ${t('addItem')}` }));
+            h('button', { class: 'button button-primary', type: 'submit' }, WLIcons.create('plus'), t('addItem')));
         runningTypeSelect.addEventListener('change', () => {
             const song = runningTypeSelect.value === 'song';
             songPanel.classList.toggle('hidden', !song);
@@ -544,7 +546,7 @@
         const addDialog = h('dialog', { class: 'add-songs-dialog', 'aria-labelledby': 'addSongsDialogTitle' },
             h('div', { class: 'dialog-head' },
                 h('h2', { id: 'addSongsDialogTitle', text: t('runningOrder') }),
-                h('button', { class: 'button small', type: 'button', text: `× ${t('close')}`, 'aria-label': t('close'), onclick: () => addDialog.close() })),
+                h('button', { class: 'button small', type: 'button', 'aria-label': t('close'), onclick: () => addDialog.close() }, WLIcons.create('x'), t('close'))),
             h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage));
         addDialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
@@ -570,9 +572,9 @@
         function renderNav() {
             const index = plan.songs.indexOf(currentSong);
             nav.replaceChildren(
-                h('button', { class: 'button small', type: 'button', text: `← ${t('prev')}`, disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }),
+                h('button', { class: 'button small', type: 'button', disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }, WLIcons.create('arrow-left'), t('prev')),
                 h('strong', { class: 'nav-title', text: currentSong ? songTitle(currentSong) : '' }),
-                h('button', { class: 'button small', type: 'button', text: `${t('next')} →`, disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }));
+                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }, t('next'), WLIcons.create('arrow-right')));
         }
         function select(song, scroll, focus = false) {
             currentSong = song; loadFrame(); renderSetlist(focus ? { index: plan.songs.indexOf(song), action: 'select' } : null);
@@ -609,9 +611,9 @@
                                     h('textarea', { maxlength: 2000, 'aria-label': t('itemNotes'), oninput: (event) => { song.notes = event.target.value; refreshSaveState(); } }, song.notes || ''),
                                     h('input', { value: song.responsible || '', maxlength: 200, 'aria-label': t('responsible'), oninput: (event) => { song.responsible = event.target.value; refreshSaveState(); } }),
                                     h('input', { type: 'number', min: 0, max: 86400, value: song.duration_seconds ?? '', 'aria-label': t('duration'), oninput: (event) => { song.duration_seconds = event.target.value === '' ? null : Number(event.target.value); refreshSaveState(); } }))) : null),
-                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', text: '↑', 'aria-label': `${t('up')}: ${song.title}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }) : null,
-                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', text: '↓', 'aria-label': `${t('down')}: ${song.title}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }) : null,
-                        manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', text: '×', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); } }) : null);
+                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', 'aria-label': `${t('up')}: ${song.title}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
+                        manageService && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', 'aria-label': `${t('down')}: ${song.title}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
+                        manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); } }, WLIcons.create('x')) : null);
                 }
                 const index = plan.songs.indexOf(song);
                 return h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-order-index': orderIndex, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button, input, textarea, details')) select(song, true); } },
@@ -636,7 +638,7 @@
                 plan.id && !offline ? (() => {
                     const item = song;
                     const existing = (plan.annotations || []).find((annotation) => Number(annotation.service_item_id) === Number(item?.id));
-                    return h('button', { class: 'button small', type: 'button', text: existing ? `✎ ${t('annotation')}` : `+ ${t('annotation')}`, title: existing?.chart_revision !== `${plan.plan_revision}:${song.song_id}` ? t('annotationChanged') : t('annotation'), onclick: async () => {
+                    return h('button', { class: 'button small', type: 'button', title: existing?.chart_revision !== `${plan.plan_revision}:${song.song_id}` ? t('annotationChanged') : t('annotation'), onclick: async () => {
                         if (!item?.id) { message.textContent = t('annotation'); return; }
                         const note = window.prompt(t('annotation'), existing?.note || '');
                         if (note === null) return;
@@ -646,7 +648,7 @@
                         renderSetlist();
                         message.className = 'message ok';
                         message.textContent = t('annotationSaved');
-                    } });
+                    } }, WLIcons.create(existing ? 'pencil' : 'plus'), t('annotation'));
                 })() : null,
                 editable && setlistEditing ? h('input', { type: 'number', min: 30, max: 300, value: song.bpm || '', 'aria-label': `${t('bpm')}: ${songTitle(song)}`, onchange: (event) => {
                     song.bpm = event.target.value ? Number(event.target.value) : null;
@@ -660,16 +662,16 @@
                     if (item) item.beats_per_bar = song.beats_per_bar;
                     refreshSaveState();
                 } }) : null,
-                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, text: '↑', disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }) : null,
-                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, text: '↓', disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }) : null,
-                editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, text: '×', onclick: () => {
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, disabled: orderIndex === 0, onclick: () => moveItem(orderIndex, -1) }, WLIcons.create('arrow-up')) : null,
+                editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, disabled: orderIndex === plan.items.length - 1, onclick: () => moveItem(orderIndex, 1) }, WLIcons.create('arrow-down')) : null,
+                editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, onclick: () => {
                     plan.items.splice(orderIndex, 1);
                     syncSongs();
                     const next = Math.min(index, plan.songs.length - 1);
                     if (song === currentSong) { currentSong = plan.songs[next] || null; loadFrame(); }
                     renderSetlist({ index: next, action: 'remove' });
                     renderNav();
-                } }) : null,
+                } }, WLIcons.create('x')) : null,
             );
             }) : [h('p', { class: 'muted', text: t('noSongs') })]));
             refreshSaveState();
@@ -684,7 +686,7 @@
             editSetlistButton.textContent = t(setlistEditing ? 'doneEditing' : 'editSetlist');
             renderSetlist();
         } }) : null;
-        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', text: `+ ${t('runningOrder')}`, onclick: () => {
+        const addSongsButton = editable ? h('button', { class: 'button button-primary small', type: 'button', onclick: () => {
             searchGeneration++;
             clearTimeout(timer);
             search.value = '';
@@ -697,7 +699,7 @@
             dialogMessage.textContent = '';
             addDialog.showModal();
             search.focus();
-        } }) : null;
+        } }, WLIcons.create('plus'), t('runningOrder')) : null;
         addDialog.addEventListener('close', () => addSongsButton?.focus({ preventScroll: true }));
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
@@ -730,8 +732,9 @@
             if (!rows.length) return [];
             return [h('p', { class: 'muted', style: 'padding:6px 12px;margin:0', text: t('fromOsd') }), ...rows.slice(0, 10).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: song.title }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` }), osdPreview(song)),
-                h('button', { class: 'button small', type: 'button', text: `+ ${t('importAdd')}`, onclick: async (event) => {
-                    event.target.disabled = true;
+                h('button', { class: 'button small', type: 'button', onclick: async (event) => {
+                    const button = event.currentTarget;
+                    button.disabled = true;
                     try {
                         addToPlan((await call('osd_import.php?action=import', { method: 'POST', body: JSON.stringify({ source_song_id: song.source_song_id, langs: [...WL.content] }) })).song);
                         dialogMessage.className = 'message ok dialog-message';
@@ -740,8 +743,8 @@
                         dialogMessage.className = 'message error dialog-message';
                         dialogMessage.textContent = error.message;
                     }
-                    event.target.disabled = false;
-                } })))];
+                    button.disabled = false;
+                } }, WLIcons.create('plus'), t('importAdd'))))];
         }
 
         async function runSearch(generation) {
@@ -761,11 +764,11 @@
             if (generation !== searchGeneration || search.value.trim() !== query) return;
             results.replaceChildren(...(songs.length ? songs.slice(0, 15).map((song) => h('div', { class: 'plan-row' },
                 h('div', { class: 'grow' }, h('span', { class: 'name', text: songTitle(song) }), h('span', { class: 'muted', text: `${song.artist || ''} · ${song.original_key}` })),
-                h('button', { class: 'button small', type: 'button', text: `+ ${t('add')}`, onclick: () => {
+                h('button', { class: 'button small', type: 'button', onclick: () => {
                     addToPlan(song);
                     dialogMessage.className = 'message ok dialog-message';
                     dialogMessage.textContent = t('added');
-                } }),
+                } }, WLIcons.create('plus'), t('add')),
             )) : remote.length ? [] : [h('p', { class: 'muted', style: 'padding:10px 12px;margin:0', text: t('noResults') })]), ...remote);
             results.classList.remove('hidden');
         }
@@ -795,7 +798,7 @@
             location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
         } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
         const detailsEditor = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
-            h('summary', { title: t('editDetails'), 'aria-label': t('editDetails'), text: '✎' }),
+            h('summary', { title: t('editDetails'), 'aria-label': t('editDetails') }, WLIcons.create('pencil')),
             h('div', { class: 'stack' },
                 h('div', { class: 'form-grid' },
                     h('div', { class: 'field' }, h('label', { for: 'pn', text: t('name') }), h('input', { id: 'pn', name: 'title', required: true, maxlength: 200, value: plan.title })),
@@ -848,7 +851,7 @@
                     if (!window.confirm(t('confirmDelete'))) return;
                     try { await send('DELETE', { id: plan.id }); baseline = null; showList(); } catch (error) { editorView?.error?.(error.message); }
                 } }) : null,
-                h('button', { class: 'button', type: 'button', text: `← ${t('cancel')}`, onclick: () => showList() })));
+                h('button', { class: 'button', type: 'button', onclick: () => showList() }, WLIcons.create('arrow-left'), t('cancel'))));
         root.className = 'wide';
         root.replaceChildren(h('div', { class: 'plan-layout' },
             h('aside', { class: 'playlist card' }, form),

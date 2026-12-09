@@ -111,7 +111,7 @@
                 admin.title = text('operationalAlerts');
             }
             if (updateAvailable) {
-                admin.textContent += ' ↑';
+                admin.append(' ', WLIcons.create('arrow-up', 16));
                 admin.title = `${text('updateAvailable')}: ${updateAvailable}`;
             }
         }
