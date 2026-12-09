@@ -70,14 +70,22 @@
             const modal = showDialog(t('unavailable'), content);
             (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
         };
-        const items = me.assignments.map((a) =>
-            h('div', { class: 'item schedule-assignment' },
+        const items = me.assignments.map((a) => {
+            const pendingExchange = (exchanges.outgoing || []).some((request) =>
+                Number(request.requester_service_id) === Number(a.service_id) &&
+                Number(request.requester_position_id) === Number(a.position_id));
+            return h('div', { class: 'item schedule-assignment' },
                 scheduleDate(a.service_date, a.service_time),
                 h('div', { class: 'schedule-assignment-details' },
                     h('div', { class: 'row' }, h('span', { class: 'name', text: a.position }), statusBadge(a.status)),
                     h('div', { class: 'muted', text: [a.title, a.team].filter(Boolean).join(' · ') }),
                     a.status === 'pending' ? assignmentResponse(a) : null),
-                a.status === 'accepted' ? h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) }) : null));
+                a.status === 'accepted'
+                    ? pendingExchange
+                        ? h('a', { class: 'schedule-unavailable', href: '#exchange-requests', text: t('exchangeRequested') })
+                        : h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) })
+                    : null);
+        });
         let opener;
         const closeSettings = () => {
             const forms = [...dialog.querySelectorAll('form')];
@@ -118,7 +126,7 @@
                 signupCard.append(section);
             }
         }
-        const exchangeCard = h('div', { class: 'card stack' }, h('h2', { text: t('swapSubstitute') }),
+        const exchangeCard = h('div', { class: 'card stack', id: 'exchange-requests' }, h('h2', { text: t('swapSubstitute') }),
             h('p', { class: 'muted', text: t('exchangeHelp') }));
         if (exchanges.ready) {
             const requests = [
@@ -141,12 +149,18 @@
                     ? [assignment(incoming ? 'requester' : 'target', 'exchangeYouTake', true),
                         assignment(incoming ? 'target' : 'requester', 'exchangeTheyTake', false)]
                     : [assignment('target', 'exchangeCover', true)];
-                const actions = incoming
-                    ? [h('button', { class: 'button small button-primary', type: 'button', text: t('acceptRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
-                        h('button', { class: 'button small button-danger', type: 'button', text: t('declineRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) })]
-                    : [h('button', { class: 'button small', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }) })];
-                exchangeCard.append(h('div', { class: 'item stack' },
-                    ...details, h('div', { class: 'schedule-exchange-actions' }, h('div', { class: 'row' }, ...actions))));
+                if (incoming) {
+                    const actions = [
+                        h('button', { class: 'button small button-primary', type: 'button', text: t('acceptRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
+                        h('button', { class: 'button small button-danger', type: 'button', text: t('declineRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) }),
+                    ];
+                    exchangeCard.append(h('div', { class: 'item stack' },
+                        ...details, h('div', { class: 'schedule-exchange-actions' }, h('div', { class: 'row' }, ...actions))));
+                } else {
+                    exchangeCard.append(h('div', { class: 'item schedule-exchange-outgoing' },
+                        h('div', { class: 'stack schedule-exchange-details' }, ...details),
+                        h('button', { class: 'schedule-unavailable', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }) })));
+                }
             }
         }
         return h('div', {},
