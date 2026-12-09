@@ -4,6 +4,7 @@
             h('a', { class: 'button', href: `organization_services.php?org=${orgId}`, text: t('viewServices') }));
         const limits = await get('serving_limits');
         const serviceAvailability = await get('service_availability');
+        const signup = await get('signup');
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
@@ -32,8 +33,27 @@
             h('div', { class: 'stack' }, schedulingSettings('servingLimits', servingLimitsEditor(limits)),
                 schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] }))));
         opener = h('button', { class: 'button small', type: 'button', text: t('mySchedulingSettings'), onclick: () => { mySettingsOpen = true; dialog.showModal(); } });
+        const signupCard = h('div', { class: 'card stack' }, h('h2', { text: t('volunteerSignup') }));
+        if (!signup.ready || !signup.open_services.length) {
+            signupCard.append(h('p', { class: 'muted', text: t('noSignupOpen') }));
+        } else {
+            for (const service of signup.open_services) {
+                const section = h('section', { class: 'stack' }, h('h3', { text: `${service.title} · ${fmtDate(service.service_date, service.service_time)}` }));
+                if (!service.positions.length) section.append(h('p', { class: 'muted', text: t('noPositionsHelp') }));
+                for (const position of service.positions) {
+                    const status = position.request?.status;
+                    const error = h('p', { class: 'message error', role: 'alert' });
+                    const action = status === 'pending'
+                        ? h('button', { class: 'button small', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('signup_withdraw', { request_id: position.request.id }); await render(); }) })
+                        : h('button', { class: 'button small button-primary', type: 'button', text: t('requestPosition'), onclick: act(async () => { await post('signup_request', { service_id: service.id, position_id: position.id }); await render(); }) });
+                    section.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: position.name }), status ? h('span', { class: 'badge', text: t(status === 'approved' ? 'signupApproved' : status === 'rejected' ? 'signupRejected' : 'signupPending') }) : null, status !== 'approved' ? action : null, error));
+                }
+                signupCard.append(section);
+            }
+        }
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
+            signupCard,
             opener, dialog);
     }
     function assignmentResponse(assignment) {

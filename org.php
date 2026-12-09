@@ -35,6 +35,15 @@ function serviceAttendanceReady(PDO $db): bool
     return $ready;
 }
 
+function volunteerSignupReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_signup_settings'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
 function serviceTemplatesReady(PDO $db): bool
 {
     try {
@@ -117,6 +126,80 @@ try {
             if ($all) respond(['ready' => true, 'total' => (object) $limits['total'], 'teams' => (object) $limits['teams']]);
             respond(['ready' => true, 'total' => $limits['total'][(int) $person['id']] ?? null,
                 'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
+        }
+
+        if ($action === 'signup') {
+            if (!volunteerSignupReady($db)) respond(['ready' => false, 'open_services' => [], 'requests' => []]);
+            $person = personForUser($db, $orgId, $user['id']);
+            $openServices = $db->prepare(
+                'SELECT s.id, s.title, s.service_date, s.service_time
+                   FROM service_signup_settings ss JOIN services s ON s.id = ss.service_id
+                  WHERE s.org_id = ? AND ss.signup_open = 1
+                    AND (s.service_date IS NULL OR s.service_date >= CURDATE())
+                  ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id'
+            );
+            $openServices->execute([$orgId]);
+            $services = $openServices->fetchAll();
+            $eligible = $person ? eligibleServicePeople($db, $orgId, $services) : [];
+            $positions = array_column(schedulingPositions($db, $orgId), null, 'id');
+            $qualified = [];
+            if ($person) {
+                $qualifiedRows = $db->prepare('SELECT position_id FROM person_positions WHERE person_id = ?');
+                $qualifiedRows->execute([$person['id']]);
+                $qualified = array_map('intval', $qualifiedRows->fetchAll(PDO::FETCH_COLUMN));
+            }
+            $requests = [];
+            if ($person) {
+                $requestRows = $db->prepare(
+                    'SELECT r.id, r.service_id, r.position_id, r.status
+                       FROM service_signup_requests r JOIN services s ON s.id = r.service_id
+                      WHERE s.org_id = ? AND r.person_id = ? ORDER BY r.requested_at DESC'
+                );
+                $requestRows->execute([$orgId, $person['id']]);
+                $requests = $requestRows->fetchAll();
+            }
+            foreach ($services as &$service) {
+                $service['positions'] = [];
+                if (!$person) continue;
+                foreach ($positions as $position) {
+                    $positionId = (int) $position['id'];
+                    if (!in_array($positionId, $qualified, true)) continue;
+                    if (!in_array((int) $person['id'], $eligible[(int) $service['id']][$positionId] ?? [], true)) continue;
+                    $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+                    $count->execute([$service['id'], $positionId]);
+                    $active = (int) $count->fetchColumn();
+                    if ($active >= (int) $position['slots']) continue;
+                    $request = null;
+                    foreach ($requests as $row) {
+                        if ((int) $row['service_id'] === (int) $service['id'] && (int) $row['position_id'] === $positionId) {
+                            $request = $row;
+                            break;
+                        }
+                    }
+                    $service['positions'][] = ['id' => $positionId, 'name' => $position['name'], 'slots' => (int) $position['slots'], 'active' => $active, 'request' => $request];
+                }
+            }
+            unset($service);
+            respond(['ready' => true, 'open_services' => $services, 'requests' => $requests]);
+        }
+
+        if ($action === 'signup_review_list') {
+            requireOrg($db, $user, $orgId, 'scheduler');
+            if (!volunteerSignupReady($db)) respond(['ready' => false, 'requests' => []]);
+            $rows = $db->prepare(
+                'SELECT r.id, r.service_id, r.person_id, r.position_id, r.status, r.requested_at,
+                        s.title, s.service_date, s.service_time, pe.name AS person, po.name AS position, po.team_id
+                   FROM service_signup_requests r
+                   JOIN services s ON s.id = r.service_id
+                   JOIN people pe ON pe.id = r.person_id
+                   JOIN positions po ON po.id = r.position_id
+                  WHERE s.org_id = ? AND r.status = \'pending\' ORDER BY r.requested_at, r.id'
+            );
+            $rows->execute([$orgId]);
+            $level = requireOrg($db, $user, $orgId);
+            $teamIds = plannerTeamIds($db, $user, $orgId, $level);
+            $requests = array_values(array_filter($rows->fetchAll(), static fn ($row) => in_array((int) $row['team_id'], $teamIds, true)));
+            respond(['ready' => true, 'requests' => $requests]);
         }
 
         if ($action === 'templates') {
@@ -469,7 +552,7 @@ try {
     $level = requireOrg($db, $user, $orgId);
     if ($level === 'viewer') fail('forbidden', 'Viewers have read-only access to this organization.', 403);
     // Only these actions support member self-service; target-person access is checked separately.
-    $selfServiceActions = ['respond', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
+    $selfServiceActions = ['respond', 'signup_request', 'signup_withdraw', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
     if (!in_array($action, $selfServiceActions, true)) {
         requireOrg($db, $user, $orgId, 'scheduler');
     }
@@ -1092,6 +1175,130 @@ try {
             if (!$delete->rowCount()) {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
+            respond(['ok' => true]);
+
+        case 'signup_open_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $open = ($input['open'] ?? false) === true;
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $db->prepare(
+                'INSERT INTO service_signup_settings (service_id, signup_open, opened_by, updated_at)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE signup_open = VALUES(signup_open), opened_by = VALUES(opened_by), updated_at = VALUES(updated_at)'
+            )->execute([$service['id'], $open ? 1 : 0, $user['id'], $now]);
+            if (!$open) $db->prepare("UPDATE service_signup_requests SET status = 'cancelled', reviewed_at = ?, reviewed_by = ? WHERE service_id = ? AND status = 'pending'")->execute([$now, $user['id'], $service['id']]);
+            respond(['ok' => true]);
+
+        case 'signup_request':
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person || !$person['active']) fail('invalid', 'You are not an active organization roster member.');
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $position = positionInOrg($db, intParam($input, 'position_id'), $orgId);
+            $open = $db->prepare('SELECT signup_open FROM service_signup_settings WHERE service_id = ?');
+            $open->execute([$service['id']]);
+            if (!(int) $open->fetchColumn()) fail('invalid', 'Signup is not open for this service.');
+            $qualified = $db->prepare('SELECT COUNT(*) FROM person_positions WHERE person_id = ? AND position_id = ?');
+            $qualified->execute([$person['id'], $position['id']]);
+            if (!(int) $qualified->fetchColumn()) fail('invalid', 'You are not qualified for this position.');
+            $eligible = eligibleServicePeople($db, $orgId, [$service], (int) $position['id']);
+            if (!in_array((int) $person['id'], $eligible[$service['id']][(int) $position['id']] ?? [], true)) fail('invalid', 'This position is not eligible for you.');
+            $schedulingPosition = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $position['id']];
+            $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+            $count->execute([$service['id'], $position['id']]);
+            if ((int) $count->fetchColumn() >= (int) $schedulingPosition['slots']) fail('invalid', 'This position is already full.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $existing = $db->prepare('SELECT id, status FROM service_signup_requests WHERE service_id = ? AND person_id = ? AND position_id = ?');
+            $existing->execute([$service['id'], $person['id'], $position['id']]);
+            $request = $existing->fetch();
+            if ($request && in_array($request['status'], ['approved', 'pending'], true)) fail('invalid', $request['status'] === 'approved' ? 'You already have an approved signup.' : 'You already have a pending request.');
+            if ($request) {
+                $db->prepare("UPDATE service_signup_requests SET status = 'pending', requested_at = ?, reviewed_at = NULL, reviewed_by = NULL WHERE id = ?")->execute([$now, $request['id']]);
+            } else {
+                $db->prepare('INSERT INTO service_signup_requests (service_id, person_id, position_id, status, requested_at) VALUES (?, ?, ?, \'pending\', ?)')->execute([$service['id'], $person['id'], $position['id'], $now]);
+            }
+            respond(['ok' => true]);
+
+        case 'signup_withdraw':
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $update = $db->prepare("UPDATE service_signup_requests r JOIN services s ON s.id = r.service_id SET r.status = 'withdrawn', r.reviewed_at = ?, r.reviewed_by = NULL WHERE r.id = ? AND r.person_id = ? AND s.org_id = ? AND r.status = 'pending'");
+            $update->execute([$now, intParam($input, 'request_id'), $person['id'], $orgId]);
+            if (!$update->rowCount()) fail('not_found', 'Pending signup request not found.', 404);
+            respond(['ok' => true]);
+
+        case 'signup_review':
+            requireOrg($db, $user, $orgId, 'scheduler');
+            if (!volunteerSignupReady($db)) fail('migration_required', 'Run migration 025_volunteer_signup first.', 409);
+            $requestId = intParam($input, 'request_id');
+            $decision = (string) ($input['decision'] ?? '');
+            if (!in_array($decision, ['approved', 'rejected'], true)) fail('invalid', 'Choose approve or reject.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
+            $requestRow = $db->prepare(
+                'SELECT r.*, s.title, s.service_date, s.service_time, po.team_id
+                   FROM service_signup_requests r JOIN services s ON s.id = r.service_id JOIN positions po ON po.id = r.position_id
+                  WHERE r.id = ? AND s.org_id = ? FOR UPDATE'
+            );
+            $requestRow->execute([$requestId, $orgId]);
+            $request = $requestRow->fetch();
+            if (!$request || $request['status'] !== 'pending') {
+                $db->rollBack();
+                fail('not_found', 'Pending signup request not found.', 404);
+            }
+            requirePlannerTeam($db, $user, $orgId, (int) $request['team_id']);
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            if ($decision === 'rejected') {
+                $db->prepare("UPDATE service_signup_requests SET status = 'rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $requestId]);
+                $db->commit();
+                respond(['ok' => true]);
+            }
+            $service = ['id' => (int) $request['service_id'], 'service_date' => $request['service_date'], 'service_time' => $request['service_time']];
+            $position = array_column(schedulingPositions($db, $orgId), null, 'id')[(int) $request['position_id']];
+            $eligible = eligibleServicePeople($db, $orgId, [$service], (int) $request['position_id']);
+            $personId = (int) $request['person_id'];
+            if (!in_array($personId, $eligible[(int) $request['service_id']][(int) $request['position_id']] ?? [], true)) {
+                $db->rollBack();
+                fail('conflict', 'The person is no longer eligible for this position.', 409);
+            }
+            $count = $db->prepare("SELECT COUNT(*) FROM service_assignments WHERE service_id = ? AND position_id = ? AND status <> 'declined'");
+            $count->execute([$request['service_id'], $request['position_id']]);
+            if ((int) $count->fetchColumn() >= (int) $position['slots']) {
+                $db->rollBack();
+                fail('conflict', 'This position is already full.', 409);
+            }
+            if (servingLimitsReady($db) && $service['service_date']) {
+                $limits = servingLimits($db, $orgId);
+                $month = substr((string) $service['service_date'], 0, 7);
+                $usage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions po ON po.id = a.position_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ? AND po.team_id = ?");
+                $usage->execute([$personId, $orgId, $month, $position['team_id']]);
+                $teamCount = (int) $usage->fetchColumn();
+                $totalUsage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ?");
+                $totalUsage->execute([$personId, $orgId, $month]);
+                $totalCount = (int) $totalUsage->fetchColumn();
+                $totalLimit = $limits['total'][$personId] ?? null;
+                $teamLimit = $limits['teams'][$personId][(int) $position['team_id']] ?? null;
+                if (($totalLimit !== null && $totalLimit >= 0 && $totalCount >= (int) $totalLimit) ||
+                    ($teamLimit !== null && $teamLimit >= 0 && $teamCount >= (int) $teamLimit)) {
+                    $db->rollBack();
+                    fail('conflict', 'The person has reached a serving limit.', 409);
+                }
+            }
+            $assignment = $db->prepare('SELECT id FROM service_assignments WHERE service_id = ? AND person_id = ? AND position_id = ?');
+            $assignment->execute([$request['service_id'], $personId, $request['position_id']]);
+            $assignmentRow = $assignment->fetch();
+            if ($assignmentRow) {
+                $db->prepare("UPDATE service_assignments SET status = 'accepted', decline_note = '', responded_at = NOW() WHERE id = ?")->execute([$assignmentRow['id']]);
+            } else {
+                $db->prepare("INSERT INTO service_assignments (service_id, person_id, position_id, status, responded_at) VALUES (?, ?, ?, 'accepted', NOW())")->execute([$request['service_id'], $personId, $request['position_id']]);
+            }
+            $db->prepare("UPDATE service_signup_requests SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $requestId]);
+            $db->commit();
             respond(['ok' => true]);
 
         case 'template_save':

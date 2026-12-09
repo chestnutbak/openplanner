@@ -48,6 +48,24 @@
                 }
                 nodes.push(templateCard);
             }
+            if (atLeast('scheduler')) {
+                const signupCard = h('div', { class: 'card stack' }, h('h2', { text: t('volunteerSignup') }),
+                    h('div', { class: 'row' },
+                        atLeast('admin') ? h('button', { class: 'button button-primary', type: 'button', text: t('openSignup'), onclick: act(async () => { await post('signup_open_save', { service_id: s.id, open: true }); await render(); }) }) : null,
+                        atLeast('admin') ? h('button', { class: 'button', type: 'button', text: t('closeSignup'), onclick: act(async () => { await post('signup_open_save', { service_id: s.id, open: false }); await render(); }) }) : null));
+                if (atLeast('scheduler')) {
+                    const review = await get('signup_review_list');
+                    const mine = (review.requests || []).filter((request) => Number(request.service_id) === Number(s.id));
+                    signupCard.append(h('h3', { text: t('signupRequests') }));
+                    if (!mine.length) signupCard.append(h('p', { class: 'muted', text: t('noSignupOpen') }));
+                    for (const request of mine) {
+                        signupCard.append(h('div', { class: 'row item' }, h('span', { class: 'grow', text: `${request.person} · ${request.position}` }),
+                            h('button', { class: 'button small button-primary', type: 'button', text: t('approve'), onclick: act(async () => { await post('signup_review', { request_id: request.id, decision: 'approved' }); await render(); }) }),
+                            h('button', { class: 'button small button-danger', type: 'button', text: t('reject'), onclick: act(async () => { await post('signup_review', { request_id: request.id, decision: 'rejected' }); await render(); }) })));
+                    }
+                }
+                nodes.push(signupCard);
+            }
             if (atLeast('admin')) {
                 let attendance = s.attendance;
                 let attendanceHistory = [];
