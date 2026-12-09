@@ -84,13 +84,11 @@
             h('div', { class: 'stack' }, schedulingSettings('servingLimits', servingLimitsEditor(limits)),
                 schedulingSettings('availability', availabilityEditor(me.blockouts, undefined, { ...serviceAvailability, unavailable: serviceAvailability.unavailable?.[me.person.id] || [] }))));
         opener = h('button', { class: 'button small', type: 'button', text: t('mySchedulingSettings'), onclick: () => { mySettingsOpen = true; dialog.showModal(); } });
-        const signupCard = h('div', { class: 'card stack' }, h('h2', { text: t('volunteerSignup') }));
-        if (!signup.ready || !signup.open_services.length) {
-            signupCard.append(h('p', { class: 'muted', text: t('noSignupOpen') }));
-        } else {
-            for (const service of signup.open_services) {
+        const signupServices = signup.ready ? signup.open_services.filter((service) => service.positions.length > 0) : [];
+        const signupCard = signupServices.length ? h('div', { class: 'card stack' }, h('h2', { text: t('volunteerSignup') })) : null;
+        if (signupCard) {
+            for (const service of signupServices) {
                 const section = h('section', { class: 'stack' }, h('h3', { text: `${service.title} · ${fmtDate(service.service_date, service.service_time)}` }));
-                if (!service.positions.length) section.append(h('p', { class: 'muted', text: t('noPositionsHelp') }));
                 for (const position of service.positions) {
                     const status = position.request?.status;
                     const error = h('p', { class: 'message error', role: 'alert' });
