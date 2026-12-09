@@ -58,6 +58,7 @@
         button:focus-visible, a:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         button:disabled { cursor: default; opacity: .6; }
         .save-status { font-size: 13px; }
+        .save-toast { position: fixed; z-index: 70; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; color: #fff; background: #252b49; box-shadow: 0 3px 12px rgb(0 0 0 / 24%); font-size: 13px; pointer-events: none; }
         .plan-actions .message { width: 100%; min-height: 0; }
         .playlist .dp-open { min-width: 44px; min-height: 44px; }
         .plan-row .num { width: 26px; color: var(--muted); font-family: var(--heading-font); font-weight: 600; text-align: right; }
@@ -71,11 +72,11 @@
         .plan-actions { margin: 12px 0 18px; }
         .plan-actions .button { min-height: 44px; }
         .setlist-editing .plan-row { background: #fafafb; }
-        .add-songs-dialog { width: min(680px, calc(100% - 26px)); max-height: 90vh; padding: 0; border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 24px 80px rgb(37 43 73 / 28%); }
+        .add-songs-dialog { width: min(680px, calc(100% - 26px)); max-height: 90vh; overflow: visible; padding: 0; border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 24px 80px rgb(37 43 73 / 28%); }
         .add-songs-dialog::backdrop { background: rgb(37 43 73 / 50%); }
         .dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; color: white; background: var(--brand-gradient); }
         .dialog-head h2 { margin: 0; color: white; font-size: 18px; }
-        .dialog-body { display: grid; gap: 10px; padding: 18px; }
+        .dialog-body { display: grid; max-height: calc(90vh - 76px); overflow-y: auto; gap: 10px; padding: 18px; }
         .dialog-body input { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; }
         .dialog-results { max-height: min(55vh, 500px); overflow-y: auto; }
         .dialog-results .plan-row { flex-wrap: wrap; }
@@ -232,6 +233,20 @@
         return node;
     }
     const playbackIcon = WLMedia.icon;
+    const saveToast = h('div', { class: 'save-toast hidden', role: 'status', 'aria-live': 'polite' });
+    document.body.append(saveToast);
+    let saveToastTimer = null;
+    function hideSaveToast() {
+        clearTimeout(saveToastTimer);
+        saveToast.classList.add('hidden');
+        saveToast.textContent = '';
+    }
+    function showSaveToast() {
+        hideSaveToast();
+        saveToast.classList.remove('hidden');
+        saveToast.textContent = t('saved');
+        saveToastTimer = setTimeout(hideSaveToast, 5000);
+    }
 
     function listenButton(song, media) {
         const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
@@ -703,10 +718,11 @@
             itemForm.classList.add('hidden');
             dialogMessage.className = 'message dialog-message';
             dialogMessage.textContent = '';
+            addDialog.append(saveToast);
             addDialog.showModal();
             search.focus();
         } }, WLIcons.create('plus'), t('runningOrder')) : null;
-        addDialog.addEventListener('close', () => addSongsButton?.focus({ preventScroll: true }));
+        addDialog.addEventListener('close', () => { document.body.append(saveToast); addSongsButton?.focus({ preventScroll: true }); });
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         function osdPreview(song) {
@@ -840,6 +856,7 @@
             }
         }
         function changed() {
+            hideSaveToast();
             if (!saveFailedRequest) saveFailure = '';
             refreshSaveState();
             scheduleSave();
@@ -863,6 +880,7 @@
             const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
             saving = true;
             refreshSaveState();
+            let saved = false;
             try {
                 if (plan.id) {
                     const saved = await send('PUT', { ...payload, id: plan.id });
@@ -877,11 +895,18 @@
                 values.plan_revision = Number(plan.plan_revision || 0);
                 baseline = JSON.stringify(values);
                 saveFailedRequest = false;
+                saved = true;
                 if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
             } catch (error) { saveFailure = error.message; saveFailedRequest = true; }
-            finally { saving = false; refreshSaveState(); scheduleSave(); }
+            finally {
+                saving = false;
+                refreshSaveState();
+                if (saved && !hasPendingChanges()) showSaveToast();
+                scheduleSave();
+            }
         };
         root.className = 'wide';
+        document.body.append(saveToast);
         root.replaceChildren(h('div', { class: 'plan-layout' },
             h('aside', { class: 'playlist card' }, form),
             workspace), addDialog);
@@ -900,13 +925,13 @@
             message.textContent = event.target.validationMessage;
         }, true);
         refreshSaveState = () => {
-            saveStatus.textContent = t(saving ? 'saving' : hasPendingChanges() ? 'unsaved' : 'saved');
+            saveStatus.textContent = saving ? t('saving') : hasPendingChanges() ? t('unsaved') : '';
             saveError.textContent = saveFailure;
             retryButton.classList.toggle('hidden', !saveFailure);
             dialogRetry.classList.toggle('hidden', !saveFailure);
             if (addDialog.open && (saving || saveFailure || !hasPendingChanges())) {
                 dialogMessage.className = `message ${saveFailure ? 'error' : 'ok'} dialog-message`;
-                dialogMessage.textContent = saveFailure || t(saving ? 'saving' : 'saved');
+                dialogMessage.textContent = saveFailure || (saving ? t('saving') : '');
             }
             form.setAttribute('aria-busy', String(saving));
             if (playButton) playButton.disabled = hasPendingChanges();
@@ -924,6 +949,7 @@
         };
         renderSetlist();
         loadFrame();
+        if (!saveToast.classList.contains('hidden')) saveToast.textContent = t('saved');
         refreshSaveState();
         if (view) {
             root.querySelector('.playlist').scrollTop = view.playlistScroll || 0;
