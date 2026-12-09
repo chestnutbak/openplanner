@@ -182,6 +182,8 @@
     Object.assign(messages.th, { osdPreview: 'ดูตัวอย่างภาษาที่เลือก', osdPreviewLoading: 'กำลังโหลดตัวอย่าง…' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', saved: 'Saved', discard: 'Discard unsaved changes?', invalidDate: 'Enter a valid date (dd/mm/yyyy).' });
     Object.assign(messages.th, { unsaved: 'มีการเปลี่ยนแปลงที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว', discard: 'ละทิ้งการเปลี่ยนแปลงที่ยังไม่บันทึกหรือไม่?', invalidDate: 'กรุณาระบุวันที่ที่ถูกต้อง (dd/mm/yyyy)' });
+    Object.assign(messages.en, { runningOrder: 'Running order', addItem: 'Add order item', sermon: 'Sermon', announcement: 'Announcement', prayer: 'Prayer', other: 'Other / note', itemTitle: 'Title', itemNotes: 'Notes', responsible: 'Responsible person', duration: 'Duration (seconds)', moveUp: 'Move up', moveDown: 'Move down', removeItem: 'Remove item', itemRequired: 'Enter a title for this running-order item.' });
+    Object.assign(messages.th, { runningOrder: 'ลำดับการนมัสการ', addItem: 'เพิ่มรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
     Object.assign(messages.en, { listenHere: 'Listen in app', openProvider: (name) => `Open in ${name}`, playerHelp: 'Playback is provided by this service and may require sign-in, allow only a preview, or be unavailable for this recording. Use the external link if needed. Closing this window stops playback.', playerUnavailable: 'This link cannot be embedded. Open it in the provider to listen.' });
     Object.assign(messages.th, { listenHere: 'ฟังในแอป', openProvider: (name) => `เปิดใน ${name}`, playerHelp: 'เล่นผ่านบริการภายนอก อาจต้องเข้าสู่ระบบ เล่นได้เฉพาะตัวอย่าง หรือไม่รองรับเพลงนี้ หากเล่นไม่ได้ให้เปิดลิงก์ภายนอก ปิดหน้าต่างนี้เพื่อหยุดเล่น', playerUnavailable: 'ลิงก์นี้ไม่รองรับการเล่นในแอป กรุณาเปิดในบริการเพื่อฟัง' });
     let lang = WL.ui;
@@ -264,12 +266,33 @@
         if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
         return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     };
-    const snapshot = () => JSON.stringify({
-        title: String(plan?.title || '').trim(),
-        service_date: dmyToIso(dateDraft) ?? `invalid:${dateDraft}`,
-        notes: String(plan?.notes || '').trim(),
-        songs: (plan?.songs || []).map((song) => ({ song_id: Number(song.song_id), key: song.key || '' })),
-    });
+    const snapshot = () => {
+        const songs = (plan?.songs || []).map((song) => ({ song_id: Number(song.song_id), key: song.key || '' }));
+        let songIndex = 0;
+        const items = [];
+        for (const item of (plan?.items || [])) {
+            if (item.item_type === 'song') {
+                const song = songs[songIndex++];
+                if (!song) continue;
+                items.push({ id: item.id || null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '', song_id: song.song_id, key: song.key });
+            } else {
+                items.push({ id: item.id || null, item_type: item.item_type, title: item.title || '', notes: item.notes || '', duration_seconds: item.duration_seconds ?? null, responsible: item.responsible || '', song_id: null, key: '' });
+            }
+        }
+        while (songIndex < songs.length) {
+            const song = songs[songIndex++];
+            items.push({ id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '', song_id: song.song_id, key: song.key });
+        }
+        if (!items.length && !songs.length && plan?.running_order_ready) items.length = 0;
+        return JSON.stringify({
+            title: String(plan?.title || '').trim(),
+            service_date: dmyToIso(dateDraft) ?? `invalid:${dateDraft}`,
+            notes: String(plan?.notes || '').trim(),
+            plan_revision: Number(plan?.plan_revision || 0),
+            songs,
+            items,
+        });
+    };
     const isDirty = () => baseline !== null && snapshot() !== baseline;
     function approveNavigation() {
         if (isDirty() && !window.confirm(t('discard'))) return false;
@@ -320,7 +343,7 @@
     // Full-screen mode for use during a service: big Previous/Next buttons, a tappable set list and no site chrome.
     function showPlay(service, startIndex = null) {
         if (!document.body.classList.contains('playing')) playReturnView = editorView?.capture() || null;
-        plan = { ...service, songs: service.songs.map((s) => ({ ...s })) };
+        plan = { ...service, songs: service.songs.map((s) => ({ ...s })), items: (service.items || []).map((item) => ({ ...item })) };
         history.replaceState(null, '', `plan?org=${orgId}&id=${service.id}&mode=play`);
         document.body.classList.add('playing');
         const storeKey = `wl_play_${service.id}`;
@@ -393,13 +416,50 @@
     }
 
     function showEditor(source, view = null) {
-        plan = { ...source, songs: source.songs.map((s) => ({ ...s })) };
+        plan = { ...source, songs: source.songs.map((s) => ({ ...s })),
+            items: (source.items && source.items.length ? source.items : source.songs.map((song) => ({
+                id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '',
+                song_id: song.song_id, key: song.key || '',
+            }))).map((item) => ({ ...item })) };
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
         const offline = document.documentElement.dataset.offline === 'true';
         const editable = !offline && (plan.id ? !!plan.can_edit : canEdit);
         const manageService = !offline && (plan.id ? !!plan.can_manage_service : canEdit);
         const message = h('p', { class: view?.messageClass || 'message', role: 'alert', text: view?.message || '' });
         const setlist = h('div');
+        const runningOrder = h('div', { class: 'stack' });
+        let runningType = 'sermon';
+        const runningTypeSelect = h('select', { 'aria-label': t('runningOrder') },
+            ...['sermon', 'announcement', 'prayer', 'other'].map((type) => h('option', { value: type, text: t(type) })));
+        runningTypeSelect.addEventListener('change', () => { runningType = runningTypeSelect.value; });
+        const runningTitle = h('input', { maxlength: 200, placeholder: t('itemTitle'), 'aria-label': t('itemTitle') });
+        const runningNotes = h('textarea', { maxlength: 2000, placeholder: t('itemNotes'), 'aria-label': t('itemNotes') });
+        const runningResponsible = h('input', { maxlength: 200, placeholder: t('responsible'), 'aria-label': t('responsible') });
+        const runningDuration = h('input', { type: 'number', min: 0, max: 86400, step: 1, placeholder: t('duration'), 'aria-label': t('duration') });
+        function moveRunningItem(index, direction) {
+            const item = plan.items.splice(index, 1)[0];
+            plan.items.splice(index + direction, 0, item);
+            renderRunningOrder();
+            refreshSaveState();
+        }
+        function removeRunningItem(index) {
+            plan.items.splice(index, 1);
+            renderRunningOrder();
+            refreshSaveState();
+        }
+        function renderRunningOrder() {
+            runningOrder.replaceChildren();
+            const rows = plan.items.filter((item) => item.item_type !== 'song').map((item) => {
+                const index = plan.items.indexOf(item);
+                runningOrder.append(h('div', { class: 'plan-row' },
+                    h('span', { class: 'name', text: `${t(item.item_type)}: ${item.title}` }),
+                    item.notes ? h('span', { class: 'muted grow', text: item.notes }) : h('span', { class: 'grow' }),
+                    editable ? h('button', { class: 'button small', type: 'button', text: '↑', 'aria-label': t('moveUp'), disabled: index === 0, onclick: () => moveRunningItem(index, -1) }) : null,
+                    editable ? h('button', { class: 'button small', type: 'button', text: '↓', 'aria-label': t('moveDown'), disabled: index === plan.items.length - 1, onclick: () => moveRunningItem(index, 1) }) : null,
+                    editable ? h('button', { class: 'button small button-danger', type: 'button', text: '×', 'aria-label': t('removeItem'), onclick: () => removeRunningItem(index) }) : null));
+            });
+            if (!rows.length) runningOrder.append(h('p', { class: 'muted', text: t('noSongs') }));
+        }
         let setlistEditing = view?.editing || false;
         const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
         const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
@@ -585,6 +645,24 @@
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
             h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
+        const runningOrderCard = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? false },
+            h('summary', { text: t('runningOrder') }),
+            h('div', { class: 'stack' },
+                runningOrder,
+                h('div', { class: 'form-grid' },
+                    h('div', { class: 'field' }, h('label', { text: t('itemTitle') }), runningTitle),
+                    h('div', { class: 'field' }, h('label', { text: t('runningOrder') }), runningTypeSelect)),
+                h('div', { class: 'field' }, h('label', { text: t('itemNotes') }), runningNotes),
+                h('div', { class: 'form-grid' },
+                    h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
+                    h('div', { class: 'field' }, h('label', { text: t('duration') }), runningDuration)),
+                h('button', { class: 'button', type: 'button', text: `+ ${t('addItem')}`, onclick: () => {
+                    if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
+                    runningTitle.setCustomValidity('');
+                    plan.items.push({ id: null, item_type: runningType, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value ? Number(runningDuration.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
+                    runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = '';
+                    renderRunningOrder(); refreshSaveState();
+                } }))) : null;
         const form = h('form', { class: 'stack', onsubmit: async (event) => {
             event.preventDefault();
             if (saving) return;
@@ -592,14 +670,16 @@
             const sentSnapshot = snapshot();
             const values = JSON.parse(sentSnapshot);
             if (manageService && dmyToIso(dateDraft) === null) { message.className = 'message error'; message.textContent = t('invalidDate'); return; }
-            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs };
+            const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
             saving = true;
             message.textContent = '';
             refreshSaveState();
             try {
-                if (plan.id) await send('PUT', { ...payload, id: plan.id });
-                else plan.id = (await send('POST', payload)).id;
-                baseline = sentSnapshot;
+                if (plan.id) {
+                    const saved = await send('PUT', { ...payload, id: plan.id });
+                    if (saved.plan_revision) plan.plan_revision = Number(saved.plan_revision);
+                } else plan.id = (await send('POST', payload)).id;
+                baseline = snapshot();
                 if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
             } catch (error) { editorView?.error?.(error.message); }
             finally { saving = false; refreshSaveState(); }
@@ -616,6 +696,7 @@
                 : h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
                     plan.service_date ? [h('dt', { text: t('date') }), h('dd', { text: dateDraft })] : null,
                     plan.notes ? [h('dt', { text: t('notes') }), h('dd', { text: plan.notes })] : null),
+            runningOrderCard,
             setlistToolbar, setlist,
             !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
             h('div', { class: 'row' },
@@ -664,6 +745,7 @@
             error: (text) => { message.className = 'message error'; message.textContent = text; },
         };
         renderSetlist();
+        renderRunningOrder();
         loadFrame();
         if (view) {
             root.querySelector('.playlist').scrollTop = view.playlistScroll || 0;
