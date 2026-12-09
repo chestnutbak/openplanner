@@ -106,6 +106,17 @@ if ($pageForbidden) http_response_code(403);
         .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
         .item:last-child { border-bottom: 0; }
         .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        .schedule-assignment { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
+        .schedule-assignment-date, .schedule-assignment-details { min-width: 0; overflow-wrap: anywhere; }
+        .schedule-assignment-date .name { display: block; }
+        .schedule-assignment-details .row { align-items: baseline; }
+        .schedule-unavailable { min-height: 44px; padding: 0 8px; border: 0; color: var(--link); background: transparent; font-size: 13px; }
+        .schedule-unavailable:hover { text-decoration: underline; }
+        .schedule-unavailable:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+        @media (max-width: 600px) {
+            .schedule-assignment { grid-template-columns: 90px minmax(0, 1fr); }
+            .schedule-unavailable { grid-column: 2; justify-self: start; margin-left: -8px; }
+        }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
         main.master-planner { max-width: 1380px; }

@@ -61,13 +61,21 @@
             const modal = showDialog(t('unavailable'), content);
             (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
         };
-        const items = me.assignments.map((a) => h('div', { class: 'item' },
-            h('div', { class: 'name', text: a.title }),
-            h('div', { class: 'muted', text: fmtDate(a.service_date, a.service_time) }),
-            h('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-end' },
-                h('span', { style: 'min-width:0;overflow-wrap:anywhere;text-align:right', text: [a.position, a.team].filter(Boolean).join(' · ') }), statusBadge(a.status),
-                a.status === 'accepted' ? h('button', { class: 'button small', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) }) : null),
-            a.status === 'pending' ? assignmentResponse(a) : null));
+        const items = me.assignments.map((a) => {
+            const date = a.service_date ? new Date(`${a.service_date}T00:00:00Z`) : null;
+            const locale = lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-US';
+            const dateText = date ? date.toLocaleDateString(locale, {
+                month: 'short', day: 'numeric', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), timeZone: 'UTC',
+            }) : t('undated');
+            const dayTime = [date ? date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }) : '', String(a.service_time || '').slice(0, 5)].filter(Boolean).join(' · ');
+            return h('div', { class: 'item schedule-assignment' },
+                h('div', { class: 'schedule-assignment-date' }, h('span', { class: 'name', text: dateText }), dayTime ? h('span', { class: 'muted', text: dayTime }) : null),
+                h('div', { class: 'schedule-assignment-details' },
+                    h('div', { class: 'row' }, h('span', { class: 'name', text: a.position }), statusBadge(a.status)),
+                    h('div', { class: 'muted', text: [a.title, a.team].filter(Boolean).join(' · ') }),
+                    a.status === 'pending' ? assignmentResponse(a) : null),
+                a.status === 'accepted' ? h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) }) : null);
+        });
         let opener;
         const closeSettings = () => {
             const forms = [...dialog.querySelectorAll('form')];
@@ -163,5 +171,5 @@
             dialog = showDialog(`${t('decline')}: ${assignment.title}`, form);
             note.focus();
         } });
-        return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row', style: 'justify-content:flex-end' }, accept, decline), errorBox);
+        return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row' }, accept, decline), errorBox);
     }
