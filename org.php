@@ -35,6 +35,15 @@ function serviceAttendanceReady(PDO $db): bool
     return $ready;
 }
 
+function swapRequestsReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_swap_requests'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
 function volunteerSignupReady(PDO $db): bool
 {
     try {
@@ -126,6 +135,55 @@ try {
             if ($all) respond(['ready' => true, 'total' => (object) $limits['total'], 'teams' => (object) $limits['teams']]);
             respond(['ready' => true, 'total' => $limits['total'][(int) $person['id']] ?? null,
                 'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
+        }
+
+        if ($action === 'swap_exchange') {
+            if (!swapRequestsReady($db)) respond(['ready' => false, 'options' => [], 'incoming' => [], 'outgoing' => []]);
+            $person = personForUser($db, $orgId, $user['id']);
+            $options = [];
+            if ($person) {
+                $optionRows = $db->prepare(
+                    'SELECT s.id AS service_id, s.title, s.service_date, s.service_time,
+                            po.id AS position_id, po.name AS position, pe.id AS person_id, pe.name AS person
+                       FROM service_assignments a
+                       JOIN services s ON s.id = a.service_id
+                       JOIN people pe ON pe.id = a.person_id
+                       JOIN positions po ON po.id = a.position_id
+                      WHERE s.org_id = ? AND a.status = \'accepted\' AND pe.id <> ?
+                        AND (s.service_date IS NULL OR s.service_date >= CURDATE())
+                      ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id, po.name'
+                );
+                $optionRows->execute([$orgId, $person['id']]);
+                $options = $optionRows->fetchAll();
+            }
+            $incoming = [];
+            $outgoing = [];
+            if ($person) {
+                $requests = $db->prepare(
+                    'SELECT r.id, r.request_kind, r.requester_person_id, r.target_service_id,
+                            r.target_position_id, r.target_person_id, r.requester_service_id,
+                            r.requester_position_id, r.status, r.requested_at,
+                            ts.title AS target_service, tp.name AS target_position,
+                            rp.name AS requester_person,
+                            targetp.name AS target_person,
+                            rs.title AS requester_service, rpo.name AS requester_position
+                       FROM service_swap_requests r
+                       JOIN services ts ON ts.id = r.target_service_id
+                       JOIN positions tp ON tp.id = r.target_position_id
+                       JOIN people rp ON rp.id = r.requester_person_id
+                       JOIN people targetp ON targetp.id = r.target_person_id
+                       LEFT JOIN services rs ON rs.id = r.requester_service_id
+                       LEFT JOIN positions rpo ON rpo.id = r.requester_position_id
+                      WHERE r.org_id = ? AND (r.requester_person_id = ? OR r.target_person_id = ?)
+                        AND r.status = \'pending\' ORDER BY r.requested_at DESC'
+                );
+                $requests->execute([$orgId, $person['id'], $person['id']]);
+                foreach ($requests->fetchAll() as $request) {
+                    if ((int) $request['target_person_id'] === (int) $person['id']) $incoming[] = $request;
+                    if ((int) $request['requester_person_id'] === (int) $person['id']) $outgoing[] = $request;
+                }
+            }
+            respond(['ready' => true, 'options' => $options, 'incoming' => $incoming, 'outgoing' => $outgoing]);
         }
 
         if ($action === 'signup') {
@@ -552,7 +610,7 @@ try {
     $level = requireOrg($db, $user, $orgId);
     if ($level === 'viewer') fail('forbidden', 'Viewers have read-only access to this organization.', 403);
     // Only these actions support member self-service; target-person access is checked separately.
-    $selfServiceActions = ['respond', 'signup_request', 'signup_withdraw', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
+    $selfServiceActions = ['respond', 'signup_request', 'signup_withdraw', 'swap_request', 'swap_withdraw', 'swap_review', 'serving_limits_save', 'service_availability_save', 'blockout_add', 'blockout_save', 'blockout_delete'];
     if (!in_array($action, $selfServiceActions, true)) {
         requireOrg($db, $user, $orgId, 'scheduler');
     }
@@ -1175,6 +1233,101 @@ try {
             if (!$delete->rowCount()) {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
+            respond(['ok' => true]);
+
+        case 'swap_request':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person || !$person['active']) fail('invalid', 'You are not an active organization roster member.');
+            $kind = (string) ($input['kind'] ?? '');
+            if (!in_array($kind, ['swap', 'substitute'], true)) fail('invalid', 'Choose swap or substitute.');
+            $targetService = orgRow($db, 'services', intParam($input, 'target_service_id'), $orgId);
+            $targetPosition = positionInOrg($db, intParam($input, 'target_position_id'), $orgId);
+            $targetAssignment = $db->prepare("SELECT person_id FROM service_assignments WHERE service_id = ? AND position_id = ? AND status = 'accepted'");
+            $targetAssignment->execute([$targetService['id'], $targetPosition['id']]);
+            $targetPersonId = $targetAssignment->fetchColumn();
+            if ($targetPersonId === false) fail('not_found', 'No accepted assignment found for this position.', 404);
+            $targetPersonId = (int) $targetPersonId;
+            if ($targetPersonId === (int) $person['id']) fail('invalid', 'You cannot request an exchange for your own assignment.');
+            $requesterServiceId = null;
+            $requesterPositionId = null;
+            if ($kind === 'swap') {
+                $requesterServiceId = intParam($input, 'requester_service_id');
+                $requesterPositionId = intParam($input, 'requester_position_id');
+                $requesterAssignment = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+                $requesterAssignment->execute([$requesterServiceId, $requesterPositionId, $person['id']]);
+                if (!$requesterAssignment->fetchColumn()) fail('not_found', 'You do not have an accepted assignment at the selected position.', 404);
+            }
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $db->prepare(
+                'INSERT INTO service_swap_requests
+                 (org_id, request_kind, requester_person_id, target_service_id, target_position_id, target_person_id, requester_service_id, requester_position_id, status, requested_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'pending\', ?)'
+            )->execute([$orgId, $kind, $person['id'], $targetService['id'], $targetPosition['id'], $targetPersonId, $requesterServiceId, $requesterPositionId, $now]);
+            respond(['ok' => true], 201);
+
+        case 'swap_withdraw':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $update = $db->prepare("UPDATE service_swap_requests SET status = 'withdrawn', reviewed_at = ?, reviewed_by = NULL WHERE id = ? AND org_id = ? AND requester_person_id = ? AND status = 'pending'");
+            $update->execute([$now, intParam($input, 'request_id'), $orgId, $person['id']]);
+            if (!$update->rowCount()) fail('not_found', 'Pending exchange request not found.', 404);
+            respond(['ok' => true]);
+
+        case 'swap_review':
+            if (!swapRequestsReady($db)) fail('migration_required', 'Run migration 028_service_swap_substitute first.', 409);
+            $person = personForUser($db, $orgId, $user['id']);
+            if (!$person) fail('invalid', 'You are not on this organization’s roster.');
+            $decision = (string) ($input['decision'] ?? '');
+            if (!in_array($decision, ['accepted', 'rejected'], true)) fail('invalid', 'Choose accept or reject.');
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
+            requirePlannerLease($db, $orgId, (int) $user['id'], false);
+            $requestRow = $db->prepare('SELECT * FROM service_swap_requests WHERE id = ? AND org_id = ? AND target_person_id = ? AND status = \'pending\' FOR UPDATE');
+            $requestRow->execute([intParam($input, 'request_id'), $orgId, $person['id']]);
+            $request = $requestRow->fetch();
+            if (!$request) {
+                $db->rollBack();
+                fail('not_found', 'Pending exchange request not found.', 404);
+            }
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            if ($decision === 'rejected') {
+                $db->prepare("UPDATE service_swap_requests SET status = 'rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $request['id']]);
+                $db->commit();
+                respond(['ok' => true]);
+            }
+            $target = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+            $target->execute([$request['target_service_id'], $request['target_position_id'], $request['target_person_id']]);
+            $targetAssignment = $target->fetch();
+            if (!$targetAssignment) {
+                $db->rollBack();
+                fail('conflict', 'The target assignment changed. Refresh and try again.', 409);
+            }
+            if ($request['request_kind'] === 'substitute') {
+                $duplicate = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status <> 'declined'");
+                $duplicate->execute([$request['target_service_id'], $request['target_position_id'], $request['requester_person_id']]);
+                if ($duplicate->fetchColumn()) {
+                    $db->rollBack();
+                    fail('conflict', 'The requester is already assigned to this position.', 409);
+                }
+                $db->prepare("UPDATE service_assignments SET person_id = ?, responded_at = NOW() WHERE id = ?")->execute([$request['requester_person_id'], $targetAssignment['id']]);
+            } else {
+                $requester = $db->prepare("SELECT id FROM service_assignments WHERE service_id = ? AND position_id = ? AND person_id = ? AND status = 'accepted'");
+                $requester->execute([$request['requester_service_id'], $request['requester_position_id'], $request['requester_person_id']]);
+                $requesterAssignment = $requester->fetch();
+                if (!$requesterAssignment) {
+                    $db->rollBack();
+                    fail('conflict', 'The requester assignment changed. Refresh and try again.', 409);
+                }
+                $db->prepare('DELETE FROM service_assignments WHERE id IN (?, ?)')->execute([$targetAssignment['id'], $requesterAssignment['id']]);
+                $insert = $db->prepare("INSERT INTO service_assignments (service_id, person_id, position_id, status, responded_at) VALUES (?, ?, ?, 'accepted', NOW())");
+                $insert->execute([$request['target_service_id'], $request['requester_person_id'], $request['target_position_id']]);
+                $insert->execute([$request['requester_service_id'], $request['target_person_id'], $request['requester_position_id']]);
+            }
+            $db->prepare("UPDATE service_swap_requests SET status = 'accepted', reviewed_at = ?, reviewed_by = ? WHERE id = ?")->execute([$now, $user['id'], $request['id']]);
+            $db->commit();
             respond(['ok' => true]);
 
         case 'signup_open_save':
