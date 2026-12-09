@@ -103,29 +103,26 @@ if ($pageForbidden) http_response_code(403);
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
         .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
         .badge.declined { color: var(--crimson); background: #fbe5e8; }
-        .schedule-exchange-assignment .badge.pending { color: #805500; background: #fff3cd; }
-        html[data-theme="dark"] .schedule-exchange-assignment .badge.pending { color: #ffe4a3; background: #594115; }
+        .schedule-exchange-badge { color: #805500; background: #fff3cd; }
+        html[data-theme="dark"] .schedule-exchange-badge { color: #ffe4a3; background: #594115; }
         .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
         .item:last-child { border-bottom: 0; }
         .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
         .schedule-assignment { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
-        .schedule-exchange-assignment { grid-template-columns: 120px minmax(0, 1fr); }
         .schedule-assignment-date, .schedule-assignment-details { min-width: 0; overflow-wrap: anywhere; }
         .schedule-assignment-date .name { display: block; }
         .schedule-assignment-details .row { align-items: baseline; }
-        .schedule-exchange-actions { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
-        .schedule-exchange-actions > .row { grid-column: 2; }
-        .schedule-exchange-outgoing { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
-        .schedule-exchange-details { min-width: 0; }
-        .schedule-unavailable { display: inline-flex; min-height: 44px; align-items: center; padding: 0 8px; border: 0; color: var(--link); background: transparent; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+        .schedule-incoming { background: #f3f6fd; box-shadow: inset 3px 0 #91a5d2; }
+        html[data-theme="dark"] .schedule-incoming { background: #202c41; box-shadow: inset 3px 0 #7892c8; }
+        .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+        .schedule-actions .button { min-height: 44px; }
+        .schedule-unavailable { display: inline-flex; min-width: 0; max-width: 100%; min-height: 44px; align-items: center; padding: 0 8px; border: 0; color: var(--link); background: transparent; font-size: 13px; text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
         .schedule-unavailable:hover { color: var(--ink); }
         .schedule-unavailable:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
         @media (max-width: 600px) {
-            .schedule-assignment, .schedule-exchange-assignment { grid-template-columns: 90px minmax(0, 1fr); }
-            .schedule-exchange-actions { grid-template-columns: 90px minmax(0, 1fr); }
-            .schedule-unavailable { grid-column: 2; justify-self: start; margin-left: -8px; }
-            .schedule-exchange-outgoing { grid-template-columns: 90px minmax(0, 1fr); }
-            .schedule-exchange-details { grid-column: 1 / -1; }
+            .schedule-assignment { grid-template-columns: 90px minmax(0, 1fr); }
+            .schedule-actions { grid-column: 2; justify-content: flex-start; }
+            .schedule-unavailable { margin-left: -8px; }
         }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
@@ -271,8 +268,8 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { volunteerSignup: 'ลงชื่อรับใช้', openSignup: 'เปิดรับลงชื่อ', closeSignup: 'ปิดรับลงชื่อ', requestPosition: 'ขอรับตำแหน่งนี้', withdrawRequest: 'ถอนคำขอ', signupPending: 'รออนุมัติ', signupApproved: 'อนุมัติแล้ว', signupRejected: 'ปฏิเสธ', signupRequests: 'คำขอลงชื่อ', approve: 'อนุมัติ', reject: 'ปฏิเสธ', noSignupOpen: 'ไม่มีการนมัสการที่เปิดรับลงชื่อ' });
     Object.assign(messages.en, { swapSubstitute: 'Swap / substitute', iAmUnavailable: 'I am Unavailable', unavailableHelp: 'Choose a substitute for this position or an accepted assignment to swap. The selected person must accept the request.', chooseAssignment: 'Assignment to swap', chooseSubstitute: 'Person to substitute', requestSubstitute: 'Request substitute', requestSwap: 'Request swap', chooseOwnAssignment: 'Choose your assignment', incomingRequests: 'Incoming exchange requests', outgoingRequests: 'Outgoing exchange requests', acceptSwap: 'Accept exchange', rejectSwap: 'Reject exchange', noExchangeOptions: 'No other accepted assignments are available.', noExchangeRequests: 'No exchange requests.' });
     Object.assign(messages.th, { swapSubstitute: 'สลับ / ทดแทน', iAmUnavailable: 'ฉันไม่สะดวก', unavailableHelp: 'เลือกผู้ทดแทนสำหรับตำแหน่งนี้ หรือเลือกเวรที่ได้รับตอบรับเพื่อแลกเปลี่ยน บุคคลที่เลือกต้องตอบรับคำขอ', chooseAssignment: 'เวรที่ต้องการแลก', chooseSubstitute: 'ผู้ทดแทน', requestSubstitute: 'ขอผู้รับใช้แทน', requestSwap: 'ขอแลกเวร', chooseOwnAssignment: 'เลือกเวรของคุณ', incomingRequests: 'คำขอสลับ/ทดแทนเข้ามา', outgoingRequests: 'คำขอสลับ/ทดแทนที่ส่งไป', acceptSwap: 'ตอบรับการสลับ', rejectSwap: 'ปฏิเสธการสลับ', noExchangeOptions: 'ไม่มีเวรที่ได้รับตอบรับจากผู้อื่นให้เลือก', noExchangeRequests: 'ไม่มีคำขอสลับหรือทดแทน' });
-    Object.assign(messages.en, { exchangeRequested: 'Request pending' });
-    Object.assign(messages.th, { exchangeRequested: 'คำขอรอดำเนินการ' });
+    Object.assign(messages.en, { pendingSwap: 'Pending swap', swapRequestBadge: 'Swap request' });
+    Object.assign(messages.th, { pendingSwap: 'รอการสลับ / ทดแทน', swapRequestBadge: 'คำขอสลับ / ทดแทน' });
     Object.assign(messages.en, { exchangeHelp: 'To request a swap or substitute, select “I am Unavailable” on an accepted assignment. Your schedule changes only after the other person accepts.', exchangeEmpty: 'No pending requests.', exchangeIncomingSwap: '{name} asks to swap assignments with you', exchangeIncomingSub: '{name} asks you to cover their assignment', exchangeOutgoingSwap: 'Waiting for {name} to accept your swap request', exchangeOutgoingSub: 'Waiting for {name} to cover your assignment', exchangeCover: 'Assignment needing cover', exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take', acceptRequest: 'Accept request', declineRequest: 'Decline request' });
     Object.assign(messages.th, { exchangeHelp: 'หากต้องการแลกเวรหรือหาผู้ทดแทน ให้เลือก “ฉันไม่สะดวก” ในเวรที่ตอบรับแล้ว ตารางจะเปลี่ยนเมื่ออีกฝ่ายตอบรับเท่านั้น', exchangeEmpty: 'ไม่มีคำขอที่รอตอบ', exchangeIncomingSwap: '{name} ขอแลกเวรกับคุณ', exchangeIncomingSub: '{name} ขอให้คุณรับใช้แทน', exchangeOutgoingSwap: 'กำลังรอ {name} ตอบรับคำขอแลกเวรของคุณ', exchangeOutgoingSub: 'กำลังรอ {name} ตอบรับคำขอรับใช้แทน', exchangeCover: 'เวรที่ต้องการผู้ทดแทน', exchangeYouTake: 'คุณจะรับเวร', exchangeTheyTake: 'อีกฝ่ายจะรับเวร', acceptRequest: 'ตอบรับคำขอ', declineRequest: 'ปฏิเสธคำขอ' });
     Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this assignment for you.', swapHelp: 'Exchange this assignment for someone else’s assignment at another service.', noSubstituteOptions: 'No eligible substitutes are available.' });

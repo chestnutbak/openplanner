@@ -7,13 +7,17 @@
         const signup = await get('signup');
         const exchanges = await get('swap_exchange');
         const assignmentDetails = (position, date, time, title) => [position, fmtDate(date, time), title].filter(Boolean).join(' · ');
-        const scheduleDate = (dateValue, time) => {
+        const scheduleDateParts = (dateValue, time) => {
             const date = dateValue ? new Date(`${dateValue}T00:00:00Z`) : null;
             const locale = lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-US';
             const dateText = date ? date.toLocaleDateString(locale, {
                 month: 'short', day: 'numeric', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), timeZone: 'UTC',
             }) : t('undated');
             const dayTime = [date ? date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }) : '', String(time || '').slice(0, 5)].filter(Boolean).join(' · ');
+            return [dateText, dayTime].filter(Boolean);
+        };
+        const scheduleDate = (dateValue, time) => {
+            const [dateText, dayTime] = scheduleDateParts(dateValue, time);
             return h('div', { class: 'schedule-assignment-date' }, h('span', { class: 'name', text: dateText }), dayTime ? h('span', { class: 'muted', text: dayTime }) : null);
         };
         const openUnavailable = (assignment) => {
@@ -70,22 +74,80 @@
             const modal = showDialog(t('unavailable'), content);
             (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
         };
-        const items = me.assignments.map((a) => {
-            const pendingExchange = (exchanges.outgoing || []).some((request) =>
-                Number(request.requester_service_id) === Number(a.service_id) &&
-                Number(request.requester_position_id) === Number(a.position_id));
-            return h('div', { class: 'item schedule-assignment' },
-                scheduleDate(a.service_date, a.service_time),
-                h('div', { class: 'schedule-assignment-details' },
-                    h('div', { class: 'row' }, h('span', { class: 'name', text: a.position }), statusBadge(a.status)),
-                    h('div', { class: 'muted', text: [a.title, a.team].filter(Boolean).join(' · ') }),
-                    a.status === 'pending' ? assignmentResponse(a) : null),
-                a.status === 'accepted'
-                    ? pendingExchange
-                        ? h('a', { class: 'schedule-unavailable', href: '#exchange-requests', text: t('exchangeRequested') })
-                        : h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) })
-                    : null);
+        const outgoing = exchanges.outgoing || [];
+        const assignmentRequests = (serviceId, positionId) => outgoing.filter((request) =>
+            Number(request.requester_service_id) === Number(serviceId) &&
+            Number(request.requester_position_id) === Number(positionId));
+        const swapSideDetails = (request, side) => [
+            request[`${side}_position`],
+            ...scheduleDateParts(request[`${side}_date`], request[`${side}_time`]),
+            request[`${side}_service`],
+            request[`${side}_team`],
+        ].filter(Boolean).join(' · ');
+        const withdraw = (request, showName = false) => h('button', {
+            class: 'schedule-unavailable', type: 'button', text: showName ? `${t('withdrawRequest')}: ${request.target_person}` : t('withdrawRequest'),
+            'aria-label': `${t('withdrawRequest')}: ${request.target_person}`,
+            onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }),
         });
+        const outgoingDetails = (requests) => requests.map((request) => h('div', {},
+            h('div', { class: 'muted', text: t(request.request_kind === 'swap' ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub').replace('{name}', request.target_person) }),
+            request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeYouTake')}: ${swapSideDetails(request, 'target')}` }) : null));
+        const entries = me.assignments.map((assignment) => ({
+            date: assignment.service_date, time: assignment.service_time,
+            row: () => {
+                const requests = assignment.status === 'accepted' ? assignmentRequests(assignment.service_id, assignment.position_id) : [];
+                return h('div', { class: 'item schedule-assignment' },
+                    scheduleDate(assignment.service_date, assignment.service_time),
+                    h('div', { class: 'schedule-assignment-details' },
+                        h('div', { class: 'row' }, h('span', { class: 'name', text: assignment.position }),
+                            requests.length ? h('span', { class: 'badge schedule-exchange-badge', text: t('pendingSwap') }) : statusBadge(assignment.status)),
+                        h('div', { class: 'muted', text: [assignment.title, assignment.team].filter(Boolean).join(' · ') }),
+                        ...outgoingDetails(requests)),
+                    assignment.status === 'accepted'
+                        ? h('div', { class: 'schedule-actions' }, ...(requests.length ? requests.map((request) => withdraw(request, requests.length > 1))
+                            : [h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(assignment) })]))
+                        : assignment.status === 'pending' ? h('div', { class: 'schedule-actions' }, assignmentResponse(assignment)) : null);
+            },
+        }));
+        const unmatchedOutgoing = outgoing.filter((request) => !me.assignments.some((assignment) =>
+            assignment.status === 'accepted' &&
+            Number(request.requester_service_id) === Number(assignment.service_id) &&
+            Number(request.requester_position_id) === Number(assignment.position_id)));
+        for (const request of unmatchedOutgoing) {
+            entries.push({
+                date: request.requester_date, time: request.requester_time,
+                row: () => h('div', { class: 'item schedule-assignment' },
+                    scheduleDate(request.requester_date, request.requester_time),
+                    h('div', { class: 'schedule-assignment-details' },
+                        h('div', { class: 'row' }, h('span', { class: 'name', text: request.requester_position }),
+                            h('span', { class: 'badge schedule-exchange-badge', text: t('pendingSwap') })),
+                        h('div', { class: 'muted', text: [request.requester_service, request.requester_team].filter(Boolean).join(' · ') }),
+                        ...outgoingDetails([request])),
+                    h('div', { class: 'schedule-actions' }, withdraw(request))),
+            });
+        }
+        for (const request of exchanges.incoming || []) {
+            const side = request.request_kind === 'swap' ? 'requester' : 'target';
+            entries.push({
+                date: request[`${side}_date`], time: request[`${side}_time`],
+                row: () => h('div', { class: 'item schedule-assignment schedule-incoming' },
+                    scheduleDate(request[`${side}_date`], request[`${side}_time`]),
+                    h('div', { class: 'schedule-assignment-details' },
+                        h('div', { class: 'row' }, h('span', { class: 'name', text: request[`${side}_position`] }),
+                            h('span', { class: 'badge schedule-exchange-badge', text: t('swapRequestBadge') })),
+                        h('div', { class: 'muted', text: [request[`${side}_service`], request[`${side}_team`]].filter(Boolean).join(' · ') }),
+                        h('div', { class: 'muted', text: t(request.request_kind === 'swap' ? 'exchangeIncomingSwap' : 'exchangeIncomingSub').replace('{name}', request.requester_person) }),
+                        request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeTheyTake')}: ${swapSideDetails(request, 'target')}` }) : null),
+                    h('div', { class: 'schedule-actions' },
+                        h('button', { class: 'button small button-primary', type: 'button', text: t('accept'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
+                        h('button', { class: 'button small button-danger', type: 'button', text: t('decline'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) }))),
+            });
+        }
+        entries.sort((a, b) => {
+            if (!a.date || !b.date) return a.date ? -1 : b.date ? 1 : 0;
+            return a.date.localeCompare(b.date) || (a.time || '99:99:99').localeCompare(b.time || '99:99:99');
+        });
+        const items = entries.map((entry) => entry.row());
         let opener;
         const closeSettings = () => {
             const forms = [...dialog.querySelectorAll('form')];
@@ -126,47 +188,9 @@
                 signupCard.append(section);
             }
         }
-        const exchangeCard = h('div', { class: 'card stack', id: 'exchange-requests' }, h('h2', { text: t('swapSubstitute') }),
-            h('p', { class: 'muted', text: t('exchangeHelp') }));
-        if (exchanges.ready) {
-            const requests = [
-                ...exchanges.incoming.map((request) => ({ request, incoming: true })),
-                ...exchanges.outgoing.map((request) => ({ request, incoming: false })),
-            ].sort((a, b) => b.request.requested_at.localeCompare(a.request.requested_at) || Number(b.request.id) - Number(a.request.id));
-            if (!requests.length) exchangeCard.append(h('p', { class: 'muted', text: t('exchangeEmpty') }));
-            for (const { request, incoming } of requests) {
-                const swap = request.request_kind === 'swap';
-                const heading = incoming ? (swap ? 'exchangeIncomingSwap' : 'exchangeIncomingSub') : (swap ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub');
-                const person = incoming ? request.requester_person : request.target_person;
-                const assignment = (side, label, first) => h('div', { class: 'schedule-assignment schedule-exchange-assignment' },
-                    scheduleDate(request[`${side}_date`], request[`${side}_time`]),
-                    h('div', { class: 'schedule-assignment-details' },
-                        h('div', { class: 'row' }, h('span', { class: 'name', text: request[`${side}_position`] }), first ? statusBadge('pending') : null),
-                        h('div', { class: 'muted', text: [request[`${side}_service`], request[`${side}_team`]].filter(Boolean).join(' · ') }),
-                        first ? h('div', { text: t(heading).replace('{name}', person) }) : null,
-                        swap ? h('div', { class: 'muted', text: t(label) }) : null));
-                const details = swap
-                    ? [assignment(incoming ? 'requester' : 'target', 'exchangeYouTake', true),
-                        assignment(incoming ? 'target' : 'requester', 'exchangeTheyTake', false)]
-                    : [assignment('target', 'exchangeCover', true)];
-                if (incoming) {
-                    const actions = [
-                        h('button', { class: 'button small button-primary', type: 'button', text: t('acceptRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
-                        h('button', { class: 'button small button-danger', type: 'button', text: t('declineRequest'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) }),
-                    ];
-                    exchangeCard.append(h('div', { class: 'item stack' },
-                        ...details, h('div', { class: 'schedule-exchange-actions' }, h('div', { class: 'row' }, ...actions))));
-                } else {
-                    exchangeCard.append(h('div', { class: 'item schedule-exchange-outgoing' },
-                        h('div', { class: 'stack schedule-exchange-details' }, ...details),
-                        h('button', { class: 'schedule-unavailable', type: 'button', text: t('withdrawRequest'), onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }) })));
-                }
-            }
-        }
         return h('div', {},
             h('div', { class: 'card' }, items.length ? items : h('p', { class: 'muted', text: t('nothing') })),
             signupCard,
-            exchangeCard,
             opener, dialog);
     }
     function assignmentResponse(assignment) {
@@ -193,5 +217,5 @@
             dialog = showDialog(`${t('decline')}: ${assignment.title}`, form);
             note.focus();
         } });
-        return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row' }, accept, decline), errorBox);
+        return h('div', { class: 'stack' }, h('div', { class: 'row' }, accept, decline), errorBox);
     }
