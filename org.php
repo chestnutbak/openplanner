@@ -380,6 +380,7 @@ try {
             $teams = $teams->fetchAll();
             $leaderRestriction = positionLeaderRestrictionsReady($db) ? 'p.disallow_team_lead' : '0 AS disallow_team_lead';
             $leaderRestriction .= positionLeaderBookingReady($db) ? ', p.allow_team_lead' : ', 0 AS allow_team_lead';
+            $leaderRestriction .= serviceOrderPositionsReady($db) ? ', p.order_sermon, p.order_announcement' : ', 0 AS order_sermon, 0 AS order_announcement';
             $positions = $db->prepare("SELECT p.id, p.team_id, p.name, p.slots, p.priority, $leaderRestriction FROM positions p JOIN teams t ON t.id = p.team_id WHERE t.org_id = ? ORDER BY p.name");
             $positions->execute([$orgId]);
             $people = $db->prepare('SELECT id, user_id, name, phone, email, notify_pref, active FROM people WHERE org_id = ? ORDER BY name');
@@ -416,7 +417,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'worship_mode_ready' => worshipModeReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'worship_mode_ready' => worshipModeReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'service_order_positions_ready' => serviceOrderPositionsReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -472,8 +473,9 @@ try {
                 $assignmentVisibility = " AND (a.status = 'accepted' OR pe.user_id = ?)";
                 $assignmentArgs[] = $user['id'];
             }
+            $orderFields = serviceOrderPositionsReady($db) ? 'po.order_sermon, po.order_announcement' : '0 AS order_sermon, 0 AS order_announcement';
             $assignments = $db->prepare(
-                "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, a.decline_note, pe.name AS person, po.name AS position, t.name AS team
+                "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, a.decline_note, pe.name AS person, po.name AS position, t.name AS team, $orderFields
                    FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN people pe ON pe.id = a.person_id
                    JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id
                   WHERE s.org_id = ? AND $filter $assignmentVisibility ORDER BY t.position_order, t.name, t.id, $leaderOrder po.name, po.id"
@@ -517,6 +519,7 @@ try {
             }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                $service['order_people'] = serviceOrderPeople($service['assignments']);
                 $service['items'] = $itemsByService[(int) $service['id']] ?? [];
                 $service['attendance'] = $attendanceByService[(int) $service['id']] ?? null;
                 if (orgLevelAtLeast($level, 'scheduler')) {
@@ -854,6 +857,18 @@ try {
                 fail('invalid', 'Choose a valid position priority.');
             }
             $db->prepare('UPDATE positions SET priority = ? WHERE id = ?')->execute([$priority, intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'position_service_order':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceOrderPositionsReady($db)) fail('migration_required', 'Run migration 030_service_order_positions first.', 409);
+            $position = positionInOrg($db, intParam($input, 'id'), $orgId);
+            $type = $input['item_type'] ?? null;
+            if (!in_array($type, ['sermon', 'announcement'], true) || !is_bool($input['enabled'] ?? null)) {
+                fail('invalid', 'Choose a service item type and whether to show this position.');
+            }
+            $column = $type === 'sermon' ? 'order_sermon' : 'order_announcement';
+            $db->prepare("UPDATE positions SET $column = ? WHERE id = ?")->execute([(int) $input['enabled'], (int) $position['id']]);
             respond(['ok' => true]);
 
         case 'position_pair_group':

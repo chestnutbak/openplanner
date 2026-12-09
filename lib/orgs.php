@@ -31,6 +31,48 @@ function runningOrderReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_items'")->fetchColumn() === 1;
 }
 
+function serviceOrderPositionsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME IN ('order_sermon', 'order_announcement')")->fetchColumn() === 2;
+}
+
+function serviceOrderPeople(array $assignments): array
+{
+    $result = ['sermon' => [], 'announcement' => []];
+    foreach ($assignments as $assignment) {
+        if ($assignment['status'] === 'declined') continue;
+        foreach (array_keys($result) as $type) {
+            if (!empty($assignment['order_' . $type])) {
+                $result[$type][] = [
+                    'position' => $assignment['position'],
+                    'person' => $assignment['person'],
+                    'status' => $assignment['status'],
+                ];
+            }
+        }
+    }
+    return $result;
+}
+
+function serviceOrderPeopleForService(PDO $db, int $orgId, int $serviceId, string $level, int $userId): array
+{
+    if (!serviceOrderPositionsReady($db)) return serviceOrderPeople([]);
+    $visibility = orgLevelAtLeast($level, 'scheduler') ? '' : " AND (a.status = 'accepted' OR pe.user_id = ?)";
+    $statement = $db->prepare(
+        "SELECT a.status, pe.name AS person, po.name AS position, po.order_sermon, po.order_announcement
+           FROM service_assignments a JOIN services s ON s.id = a.service_id
+           JOIN people pe ON pe.id = a.person_id AND pe.org_id = s.org_id
+           JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id AND t.org_id = s.org_id
+          WHERE s.org_id = ? AND s.id = ? $visibility
+          ORDER BY t.position_order, t.name, t.id, po.name, po.id, pe.name, pe.id"
+    );
+    $args = [$orgId, $serviceId];
+    if ($visibility !== '') $args[] = $userId;
+    $statement->execute($args);
+    return serviceOrderPeople($statement->fetchAll());
+}
+
 function organizationViewersReady(PDO $db): bool
 {
     static $ready;

@@ -84,13 +84,11 @@
         .dialog-message { margin: 0; }
         .hidden { display: none !important; }
         main.wide { max-width: 1380px; padding-top: 24px; }
-        .plan-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
-        .playlist { position: sticky; top: 12px; max-height: calc(100vh - 24px); margin: 0; padding: 16px; overflow-y: auto; }
+        .playlist { margin: 0; padding: 16px; }
         .playlist h1 { margin: 0 48px 4px 0; font-size: 22px; overflow-wrap: anywhere; }
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
         .playlist .plan-row { flex-wrap: wrap; }
         .playlist .plan-row .grow { min-width: 120px; }
-        .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
         .service-details { position: relative; }
         .service-details .service-organization { margin: 0 48px 0 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -117,8 +115,10 @@
         .pl-item { flex-wrap: wrap; gap: 6px; padding: 10px 6px; border-radius: 5px; }
         .pl-item.active { background: var(--soft); box-shadow: inset 3px 0 0 var(--crimson); }
         .pl-item select { max-width: 130px; }
-        .workspace { min-width: 0; }
-        .song-frame { display: block; width: 100%; height: calc(100vh - 80px); min-height: 520px; border: 1px solid var(--line); border-radius: 5px; background: white; }
+        .song-dialog { width: min(1200px, calc(100% - 24px)); height: calc(100dvh - 24px); max-width: none; max-height: none; padding: 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--white); color: var(--ink); }
+        .song-dialog[open] { display: flex; flex-direction: column; }
+        .song-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+        .song-frame { display: block; flex: 1; width: 100%; min-height: 0; border: 1px solid var(--line); border-radius: 5px; background: white; }
         .workspace-empty { padding: 60px 20px; text-align: center; }
         .song-nav { margin-bottom: 8px; gap: 10px; }
         .nav-title { min-width: 0; overflow: hidden; color: var(--ink); font-family: var(--heading-font); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
@@ -146,8 +146,11 @@
         .play-list .item .num { width: 28px; color: var(--muted); font-weight: 600; }
         .play-list .item .grow { flex: 1; }
         .play-list .item .key { color: var(--muted); font-size: 14px; }
-        @media (max-width: 900px) { .plan-layout { grid-template-columns: minmax(0, 1fr); } .playlist { position: static; max-height: none; } .song-frame { height: 80vh; } }
-        @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 560px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .song-nav .nav-title { order: -1; flex: 1 0 100%; }
+            .song-nav .button { flex: 1; justify-content: center; padding-inline: 6px; }
+        }
         @media (max-width: 900px) {
             main.wide { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
             .plan-actions { position: fixed; inset: auto 0 0; z-index: 20; margin: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--white); box-shadow: 0 -3px 12px rgb(0 0 0 / 8%); }
@@ -205,6 +208,8 @@
     Object.assign(messages.th, { bpm: 'จังหวะต่อนาที', beatsPerBar: 'จังหวะต่อห้อง', metronome: 'เครื่องเคาะจังหวะ', startMetronome: 'เริ่ม', stopMetronome: 'หยุด' });
     Object.assign(messages.en, { annotation: 'Personal note', saveAnnotation: 'Save note', deleteAnnotation: 'Delete note', annotationSaved: 'Note saved.', annotationChanged: 'This note is from an earlier chart revision.' });
     Object.assign(messages.th, { annotation: 'บันทึกส่วนตัว', saveAnnotation: 'บันทึกโน้ต', deleteAnnotation: 'ลบโน้ต', annotationSaved: 'บันทึกโน้ตแล้ว', annotationChanged: 'โน้ตนี้มาจากเวอร์ชันคอร์ดก่อนหน้า' });
+    Object.assign(messages.en, { pendingAssignment: 'Pending', acceptedAssignment: 'Accepted' });
+    Object.assign(messages.th, { pendingAssignment: 'รอตอบ', acceptedAssignment: 'ตอบรับแล้ว' });
     let lang = WL.ui;
     const auth = { user: null, csrf: '' };
     const root = document.getElementById('root');
@@ -574,27 +579,43 @@
         let searchGeneration = 0;
         let currentSong = plan.songs[view?.selected ?? 0] || plan.songs[0] || null;
         const frame = h('iframe', { class: 'song-frame', title: t('workspace') });
-        const placeholder = h('p', { class: 'muted workspace-empty', text: t('pickSong') });
         const nav = h('div', { class: 'row between song-nav' });
-        const workspace = h('section', { class: 'workspace' });
+        const songSaveError = h('p', { class: 'message error hidden', role: 'alert' });
+        const songRetry = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
+        const songDialog = h('dialog', { class: 'song-dialog', 'aria-label': t('workspace') }, nav, songSaveError, songRetry, frame);
+        songDialog.addEventListener('close', () => {
+            document.body.append(saveToast);
+            setlist.querySelector(`[data-song-index="${plan.songs.indexOf(currentSong)}"] [data-action="select"]`)?.focus({ preventScroll: true });
+        });
+        frame.addEventListener('load', () => {
+            frame.contentWindow.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !frame.contentDocument.querySelector('dialog[open]')) {
+                    event.preventDefault();
+                    songDialog.close();
+                }
+            }, true);
+        });
 
         function loadFrame() {
-            if (!currentSong) { workspace.replaceChildren(placeholder); return; }
+            if (!currentSong || !songDialog.open) return;
             const src = `song?embed=1&id=${encodeURIComponent(currentSong.song_id)}&lang=${lang}&service=${plan.id}${currentSong.key ? `&key=${encodeURIComponent(currentSong.key)}` : ''}`;
-            if (!frame.isConnected) workspace.replaceChildren(nav, frame);
             if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
             renderNav();
         }
         function renderNav() {
             const index = plan.songs.indexOf(currentSong);
             nav.replaceChildren(
-                h('button', { class: 'button small', type: 'button', disabled: index <= 0, onclick: () => select(plan.songs[index - 1], true) }, WLIcons.create('arrow-left'), t('prev')),
+                h('button', { class: 'button small', type: 'button', disabled: index <= 0 || (!plan.songs[index - 1]?.id && hasPendingChanges()), onclick: () => select(plan.songs[index - 1]) }, WLIcons.create('arrow-left'), t('prev')),
                 h('strong', { class: 'nav-title', text: currentSong ? songTitle(currentSong) : '' }),
-                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1, onclick: () => select(plan.songs[index + 1], true) }, t('next'), WLIcons.create('arrow-right')));
+                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1 || (!plan.songs[index + 1]?.id && hasPendingChanges()), onclick: () => select(plan.songs[index + 1]) }, t('next'), WLIcons.create('arrow-right')),
+                h('button', { class: 'button small', type: 'button', onclick: () => songDialog.close() }, WLIcons.create('x'), t('close')));
         }
-        function select(song, scroll, focus = false) {
-            currentSong = song; loadFrame(); renderSetlist(focus ? { index: plan.songs.indexOf(song), action: 'select' } : null);
-            if (scroll && window.matchMedia('(max-width: 900px)').matches) workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        function select(song) {
+            if (!song || (!song.id && hasPendingChanges())) return;
+            currentSong = song;
+            if (!songDialog.open) { songDialog.append(saveToast); songDialog.showModal(); }
+            loadFrame();
+            renderSetlist();
         }
 
         function moveItem(index, direction) {
@@ -620,6 +641,7 @@
                             h('strong', { class: 'name', text: `${t(song.item_type)}: ${song.title}` }),
                             song.notes ? h('div', { class: 'muted', text: song.notes }) : null,
                             song.responsible ? h('div', { class: 'muted', text: `${t('responsible')}: ${song.responsible}` }) : null,
+                            (plan.order_people?.[song.item_type] || []).map((assignment) => h('div', { class: 'muted', text: `${assignment.position}: ${assignment.person} (${t(assignment.status === 'accepted' ? 'acceptedAssignment' : 'pendingAssignment')})` })),
                             song.duration_seconds !== null ? h('div', { class: 'muted', text: `${t('duration')}: ${song.duration_seconds}` }) : null,
                             manageService && setlistEditing ? h('details', {},
                                 h('summary', { text: t('editItem') }),
@@ -633,10 +655,10 @@
                         manageService && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'aria-label': `${t('remove')}: ${song.title}`, onclick: () => { plan.items.splice(orderIndex, 1); syncSongs(); renderSetlist(); changed(); } }, WLIcons.create('x')) : null);
                 }
                 const index = plan.songs.indexOf(song);
-                return h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-order-index': orderIndex, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button, input, textarea, details')) select(song, true); } },
+                return h('div', { class: `plan-row pl-item${song === currentSong ? ' active' : ''}`, 'data-order-index': orderIndex, 'data-song-index': index, style: 'cursor:pointer', onclick: (event) => { if (!event.target.closest('a, select, button, input, textarea, details')) select(song); } },
                 h('span', { class: 'num', text: String(orderIndex + 1) }),
                 h('div', { class: 'grow' },
-                    h('button', { class: 'name', type: 'button', 'data-action': 'select', 'aria-pressed': String(song === currentSong), text: songTitle(song), onclick: () => select(song, true, true) }),
+                    h('button', { class: 'name', type: 'button', 'data-action': 'select', 'aria-haspopup': 'dialog', text: songTitle(song), onclick: () => select(song) }),
                     h('span', { class: 'muted', text: song.artist || '' }),
                     song.notes ? h('div', { class: 'muted', text: song.notes }) : null,
                     song.responsible ? h('div', { class: 'muted', text: `${t('responsible')}: ${song.responsible}` }) : null,
@@ -904,9 +926,7 @@
         };
         root.className = 'wide';
         document.body.append(saveToast);
-        root.replaceChildren(h('div', { class: 'plan-layout' },
-            h('aside', { class: 'playlist card' }, form),
-            workspace), addDialog);
+        root.replaceChildren(h('section', { class: 'playlist card' }, form), addDialog, songDialog);
         form.addEventListener('input', (event) => {
             if (!manageService) return;
             if (event.target.name === 'title') { plan.title = event.target.value; heading.textContent = plan.title || t('unnamed'); }
@@ -924,18 +944,27 @@
         refreshSaveState = () => {
             saveStatus.textContent = saving ? t('saving') : hasPendingChanges() ? t('unsaved') : '';
             saveError.textContent = saveFailure;
+            songSaveError.textContent = saveFailure;
+            songSaveError.classList.toggle('hidden', !saveFailure);
             retryButton.classList.toggle('hidden', !saveFailure);
             dialogRetry.classList.toggle('hidden', !saveFailure);
+            songRetry.classList.toggle('hidden', !saveFailure);
             if (addDialog.open && (saving || saveFailure || !hasPendingChanges())) {
                 dialogMessage.className = `message ${saveFailure ? 'error' : 'ok'} dialog-message`;
                 dialogMessage.textContent = saveFailure || (saving ? t('saving') : '');
             }
             form.setAttribute('aria-busy', String(saving));
+            setlist.querySelectorAll('[data-song-index] [data-action="select"]').forEach((button) => {
+                const song = plan.songs[Number(button.closest('[data-song-index]').dataset.songIndex)];
+                button.disabled = !plan.id || (!song?.id && hasPendingChanges());
+            });
+            if (songDialog.open) renderNav();
             if (playButton) playButton.disabled = hasPendingChanges();
         };
         editorView = {
             capture: () => ({
                 selected: plan.songs.indexOf(currentSong), editing: setlistEditing,
+                songOpen: songDialog.open,
                 detailsOpen: form.querySelector('.plan-settings')?.open ?? false,
                 scrollY: window.scrollY, scrollX: window.scrollX,
                 playlistScroll: root.querySelector('.playlist').scrollTop,
@@ -945,7 +974,7 @@
             error: (text) => { message.className = 'message error'; message.textContent = text; },
         };
         renderSetlist();
-        loadFrame();
+        if (view?.songOpen && currentSong) { songDialog.append(saveToast); songDialog.showModal(); loadFrame(); }
         if (!saveToast.classList.contains('hidden')) saveToast.textContent = t('saved');
         refreshSaveState();
         if (view) {
