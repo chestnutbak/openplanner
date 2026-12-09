@@ -35,6 +35,15 @@ function serviceAttendanceReady(PDO $db): bool
     return $ready;
 }
 
+function serviceTemplatesReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_templates'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
+}
+
 function personForUser(PDO $db, int $orgId, int $userId): ?array
 {
     $statement = $db->prepare('SELECT * FROM people WHERE org_id = ? AND user_id = ?');
@@ -108,6 +117,19 @@ try {
             if ($all) respond(['ready' => true, 'total' => (object) $limits['total'], 'teams' => (object) $limits['teams']]);
             respond(['ready' => true, 'total' => $limits['total'][(int) $person['id']] ?? null,
                 'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
+        }
+
+        if ($action === 'templates') {
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) respond(['ready' => false, 'templates' => []]);
+            $templates = $db->prepare(
+                'SELECT t.id, t.name, t.notes, t.updated_at,
+                        COUNT(ti.id) AS item_count
+                   FROM service_templates t LEFT JOIN service_template_items ti ON ti.template_id = t.id
+                  WHERE t.org_id = ? GROUP BY t.id ORDER BY t.name, t.id'
+            );
+            $templates->execute([$orgId]);
+            respond(['ready' => true, 'templates' => $templates->fetchAll()]);
         }
 
         if ($action === 'attendance') {
@@ -1070,6 +1092,85 @@ try {
             if (!$delete->rowCount()) {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
+            respond(['ok' => true]);
+
+        case 'template_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $name = cleanText($input['name'] ?? '', 200);
+            if ($name === '') fail('invalid', 'Enter a template name.');
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $db->beginTransaction();
+            $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+            $insertTemplate = $db->prepare('INSERT INTO service_templates (org_id, name, notes, owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+            $insertTemplate->execute([$orgId, $name, $service['notes'] ?? '', $user['id'], $now, $now]);
+            $templateId = (int) $db->lastInsertId();
+            $items = [];
+            try {
+                $itemRows = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, responsible, song_id, song_key FROM service_items WHERE service_id = ? ORDER BY position, id');
+                $itemRows->execute([$service['id']]);
+                $items = $itemRows->fetchAll();
+            } catch (Throwable $error) {
+                $items = [];
+            }
+            if (!$items) {
+                $songRows = $db->prepare('SELECT song_id, position, song_key FROM service_songs WHERE service_id = ? ORDER BY position, id');
+                $songRows->execute([$service['id']]);
+                foreach ($songRows->fetchAll() as $song) {
+                    $items[] = ['item_type' => 'song', 'position' => (int) $song['position'], 'title' => '', 'notes' => '', 'duration_seconds' => null, 'responsible' => '', 'song_id' => (int) $song['song_id'], 'song_key' => $song['song_key']];
+                }
+            }
+            $insertItem = $db->prepare(
+                'INSERT INTO service_template_items (template_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            foreach ($items as $position => $item) {
+                $insertItem->execute([
+                    $templateId, $item['item_type'], $item['position'] ?? $position,
+                    $item['title'] ?? '', $item['notes'] ?? '', $item['duration_seconds'] ?? null,
+                    $item['responsible'] ?? '', $item['song_id'] ?: null, $item['song_key'] ?? ''
+                ]);
+            }
+            $db->commit();
+            respond(['id' => $templateId], 201);
+
+        case 'template_create':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $template = orgRow($db, 'service_templates', intParam($input, 'template_id'), $orgId);
+            $title = cleanText($input['title'] ?? '', 200);
+            $date = validDate($input['service_date'] ?? '');
+            $time = preg_match('/^\d{2}:\d{2}$/', (string) ($input['service_time'] ?? '')) ? $input['service_time'] . ':00' : null;
+            if ($title === '') fail('invalid', 'Enter a title.');
+            $db->beginTransaction();
+            $insert = $db->prepare('INSERT INTO services (org_id, title, service_date, service_time, notes, owner_id) VALUES (?, ?, ?, ?, ?, ?)');
+            $insert->execute([$orgId, $title, $date, $time, $template['notes'] ?? '', $user['id']]);
+            $serviceId = (int) $db->lastInsertId();
+            $items = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, responsible, song_id, song_key FROM service_template_items WHERE template_id = ? ORDER BY position, id');
+            $items->execute([$template['id']]);
+            $serviceItems = $db->prepare(
+                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $serviceSongs = $db->prepare('INSERT INTO service_songs (service_id, song_id, position, song_key) VALUES (?, ?, ?, ?)');
+            $songPosition = 0;
+            foreach ($items->fetchAll() as $item) {
+                $serviceItems->execute([
+                    $serviceId, $item['item_type'], $item['position'], $item['title'], $item['notes'],
+                    $item['duration_seconds'], $item['responsible'], $item['song_id'] ?: null, $item['song_key']
+                ]);
+                if ($item['item_type'] === 'song' && $item['song_id']) {
+                    $serviceSongs->execute([$serviceId, $item['song_id'], $songPosition++, $item['song_key']]);
+                }
+            }
+            $db->commit();
+            respond(['id' => $serviceId], 201);
+
+        case 'template_delete':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceTemplatesReady($db)) fail('migration_required', 'Run migration 024_service_templates first.', 409);
+            $template = orgRow($db, 'service_templates', intParam($input, 'template_id'), $orgId);
+            $db->prepare('DELETE FROM service_templates WHERE id = ?')->execute([$template['id']]);
             respond(['ok' => true]);
 
         case 'attendance_save':
