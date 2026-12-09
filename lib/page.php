@@ -618,11 +618,6 @@ header('X-Robots-Tag: noindex, nofollow');
                 document.getElementById('cancelDialog').textContent = t('cancel');
                 ui.dialogTitle.textContent = ui.songId.value ? t('editSongHeading') : t('customHeading');
             }
-            const accountLink = document.getElementById('accountLink');
-            accountLink.textContent = auth.user ? (auth.user.display_name || auth.user.username) : t('signIn');
-            accountLink.title = auth.user ? t('account') : '';
-            if (auth.user) accountLink.dataset.initial = Array.from(auth.user.display_name || auth.user.username)[0] || '';
-            else delete accountLink.dataset.initial;
             const addSong = document.getElementById('addSong');
             addSong.classList.toggle('hidden', !canEdit());
             addSong.title = addSong.ariaLabel = t('addSong');

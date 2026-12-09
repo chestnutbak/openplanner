@@ -654,7 +654,6 @@ if ($pageForbidden) http_response_code(403);
         const preserve = displayedView === view;
         if (!auth.user) { renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
-        document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
         document.title = `${t(tab)} – ${document.getElementById('siteBranding')?.dataset.name || 'OpenPlanner'}`;
         if (!orgs.length) {
             root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),

@@ -36,7 +36,7 @@ if ($invalidInvite) http_response_code(404);
         button, input { font: inherit; }
         button { cursor: pointer; }
         a { color: var(--link); }
-        .account-pill[data-initial]:hover::before { color: var(--navy); background: white; }        .hidden { display: none !important; }
+        .hidden { display: none !important; }
         .lang-switch { display: inline-flex; overflow: hidden; border: 1px solid rgb(255 255 255 / 55%); border-radius: 5px; }
         .lang-switch button { min-width: 40px; height: 36px; padding: 0 10px; border: 0; color: white; background: transparent; font-family: "Varela Round", "Noto Sans Thai", sans-serif; }
         .lang-switch button[aria-pressed="true"] { color: var(--navy); background: white; }

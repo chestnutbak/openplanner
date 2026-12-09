@@ -205,11 +205,6 @@
         function applyStatic() {
             document.documentElement.lang = lang;
             document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
-            if (me) {
-                const pill = document.getElementById('accountLink');
-                pill.textContent = me.display_name || me.username;
-                pill.dataset.initial = Array.from(pill.textContent)[0] || '';
-            }
         }
         function submitHandler(box, task) {
             return async (event) => {

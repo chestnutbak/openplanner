@@ -57,10 +57,9 @@ body dialog .icon-button { min-width: 44px; }
 .nav-link { color: white; font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .nav-link:hover { text-decoration: underline; }
 .nav-link[aria-current="page"] { text-decoration: underline; text-underline-offset: 6px; }
-.account-pill { display: inline-flex; max-width: 220px; min-height: 40px; align-items: center; gap: 8px; padding: 0 16px; overflow: hidden; border: 2px solid white; border-radius: 999px; color: var(--navy, #252B49); background: white; font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.account-pill:hover { color: white; background: transparent; }
-.account-pill[data-initial]::before { content: attr(data-initial); display: grid; flex: none; width: 24px; height: 24px; place-items: center; border-radius: 50%; color: white; background: var(--navy, #252B49); font-size: 13px; text-transform: uppercase; }
-.account-pill[data-initial]:hover::before { color: var(--navy, #252B49); background: white; }
+.account-name { font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-weight: 600; overflow-wrap: anywhere; }
+.account-menu-link { display: flex; box-sizing: border-box; min-height: 44px; align-items: center; gap: 6px; padding: 0 12px; border-radius: 5px; color: white; background: rgb(255 255 255 / 8%); font-family: var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); font-weight: 500; text-decoration: none; }
+.account-menu-link:hover, .account-menu-link[aria-current="page"] { background: rgb(255 255 255 / 18%); }
 .menu-btn { display: grid; width: 44px; height: 44px; padding: 0; place-items: center; border: 0; border-radius: 50%; color: white; background: transparent; cursor: pointer; }
 .menu-avatar { display: grid; width: 36px; height: 36px; place-items: center; border: 2px solid white; border-radius: 50%; font: 600 15px var(--heading-font, "Roboto", "Noto Sans Thai", sans-serif); text-transform: uppercase; }
 .menu-btn[aria-expanded="true"] .menu-avatar, .menu-btn.signed-in .menu-avatar { color: var(--navy, #252B49); background: white; }
@@ -68,8 +67,7 @@ body dialog .icon-button { min-width: 44px; }
 .top-tools { position: absolute; top: 100%; right: 32px; display: none; width: min(320px, calc(100vw - 28px)); box-sizing: border-box; padding: 16px; border-radius: 0 0 8px 8px; background: var(--navy, #252B49); box-shadow: 0 14px 28px rgb(0 0 0 / 30%); }
 .top-tools.open { display: flex; flex-wrap: wrap; }
 .top-tools[hidden] { display: none; }
-.top-tools .account-pill { flex-basis: 100%; max-width: none; }
-.top-tools #adminLink { flex-basis: 100%; padding: 10px 0; }
+.top-tools :is(.account-name, .account-menu-link) { flex-basis: 100%; }
 .top-tools .wl-pop { right: 0; max-width: calc(100vw - 48px); }
 
 @media (max-width: 1250px) {
@@ -94,8 +92,7 @@ body dialog .icon-button { min-width: 44px; }
     .top-tools .wl-btn > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .top-tools .theme-toggle { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
     .top-tools .wl-pop { position: absolute; top: calc(100% - 4px); right: 14px; left: 14px; width: auto !important; max-width: none; margin: 0; }
-    .top-tools .account-pill { grid-column: 1 / -1; max-width: none; min-height: 44px; justify-content: center; order: -1; }
-    .top-tools #adminLink { grid-column: 1 / -1; }
+    .top-tools :is(.account-name, .account-menu-link) { grid-column: 1 / -1; }
     .topbar-inner > #contentLangPicker { order: 4; width: 100%; padding: 6px 0 10px; }
 }
 @media (min-width: 1251px) {

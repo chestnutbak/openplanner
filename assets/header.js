@@ -7,9 +7,9 @@
         if (!event.metaKey && !event.ctrlKey && !event.altKey) document.documentElement.dataset.inputMethod = 'keyboard';
     }, true);
     const labels = {
-        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Admin', signIn: 'Sign in', tagline: 'Worship planning', account: 'Account', menu: 'Account and language' },
-        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'ผู้ดูแล', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชี', menu: 'บัญชีและภาษา' },
-        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
+        en: { songs: 'Songs', plans: 'Service plans', team: 'Team', admin: 'Administration', signIn: 'Sign in', tagline: 'Worship planning', account: 'My Account', menu: 'Account and language' },
+        th: { songs: 'เพลง', plans: 'แผนนมัสการ', team: 'ทีม', admin: 'การจัดการระบบ', signIn: 'เข้าสู่ระบบ', tagline: 'วางแผนนมัสการ', account: 'บัญชีของฉัน', menu: 'บัญชีและภาษา' },
+        my: { songs: 'သီချင်းများ', plans: 'ဝတ်ပြုမှုအစီအစဉ်', team: 'အဖွဲ့', admin: 'စီမံခန့်ခွဲမှု', signIn: 'ဝင်ရောက်ရန်', tagline: 'ဝတ်ပြုမှုအစီအစဉ်', account: 'ကျွန်ုပ်၏အကောင့်', menu: 'အကောင့်နှင့် ဘာသာစကား' },
     };
     let user = null;
     let offlineIdentity = false;
@@ -73,18 +73,21 @@
         window.WLTheme?.refresh();
         for (const node of document.querySelectorAll('[data-wl-nav]')) {
             const key = node.dataset.wlNav;
-            if (key === 'signIn' && user) continue;
             node.textContent = text(key);
         }
-        const pill = document.getElementById('accountLink');
+        const accountLink = document.getElementById('accountLink');
+        const accountName = document.getElementById('accountName');
         const avatar = document.getElementById('menuAvatar');
+        if (accountLink) accountLink.textContent = text(user ? 'account' : 'signIn');
+        if (accountName) {
+            accountName.textContent = user ? (user.display_name || user.username) : '';
+            accountName.classList.toggle('hidden', !user);
+        }
         if (user) {
             const name = user.display_name || user.username;
             const initial = Array.from(name)[0] || '';
-            if (pill) { pill.textContent = name; pill.dataset.initial = initial; pill.title = text('account'); }
             if (avatar) avatar.textContent = initial;
         } else {
-            if (pill) { delete pill.dataset.initial; pill.removeAttribute('title'); }
             if (avatar) avatar.innerHTML = personIcon;
         }
         button?.classList.toggle('signed-in', !!user);

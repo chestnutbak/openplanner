@@ -76,8 +76,9 @@ function renderHeader(string $active = '', array $options = []): void
             <span class="menu-avatar" id="menuAvatar" aria-hidden="true"><?= iconSvg('user-round', '', 22) ?></span>
         </button>
         <div class="top-tools" id="topTools" hidden>
-            <a class="account-pill" id="accountLink" href="login"<?= $current('account') ?> data-wl-nav="signIn">Sign in</a>
-            <a class="nav-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Admin</a>
+            <div class="account-name hidden" id="accountName"></div>
+            <a class="account-menu-link" id="accountLink" href="login"<?= $current('account') ?>>Sign in</a>
+            <a class="account-menu-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Administration</a>
             <button type="button" class="theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button>
             <span id="uiLangPicker"></span>
         </div>

@@ -340,9 +340,6 @@
     function renderChrome() {
         document.documentElement.lang = lang;
         for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
-        const pill = document.getElementById('accountLink');
-        pill.textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
-        if (auth.user) pill.dataset.initial = Array.from(pill.textContent)[0] || '';
         document.title = `${t('plans')} – ${t('brand')}`;
     }
 
