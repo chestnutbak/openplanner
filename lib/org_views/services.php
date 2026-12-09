@@ -8,6 +8,7 @@
             const ownAssignments = s.assignments.filter((a) => data.people.some((person) => person.id === a.person_id && person.user_id === auth.user.id));
             card.append(h('div', { class: 'row' },
                 ownAssignments.length ? ownAssignments.map((a) => h('span', {}, h('span', { text: `${t('yourPositions')}: ${a.position} ` }), statusBadge(a.status))) : h('span', { class: 'muted', text: t('noOwnPosition') }),
+                atLeast('admin') && s.attendance ? h('span', { class: 'muted', text: `${t('attendance')}: ${s.attendance.count}` }) : null,
                 data.can_view_songs ? h('span', { class: 'muted', text: `${s.songs.length} ${t('songCount')}` }) : null));
             const details = h('details', { class: 'section-details' }, h('summary', { text: t('serviceDetails') }));
             const expanded = h('div', { class: 'stack' });

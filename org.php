@@ -22,6 +22,19 @@ function validDate(mixed $value): ?string
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) && strtotime($text) !== false ? $text : null;
 }
 
+function serviceAttendanceReady(PDO $db): bool
+{
+    static $ready = null;
+    if ($ready !== null) return $ready;
+    $ready = false;
+    try {
+        $ready = (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'service_attendance'")->fetchColumn();
+    } catch (Throwable $error) {
+        $ready = false;
+    }
+    return $ready;
+}
+
 function personForUser(PDO $db, int $orgId, int $userId): ?array
 {
     $statement = $db->prepare('SELECT * FROM people WHERE org_id = ? AND user_id = ?');
@@ -95,6 +108,38 @@ try {
             if ($all) respond(['ready' => true, 'total' => (object) $limits['total'], 'teams' => (object) $limits['teams']]);
             respond(['ready' => true, 'total' => $limits['total'][(int) $person['id']] ?? null,
                 'teams' => (object) ($limits['teams'][(int) $person['id']] ?? [])]);
+        }
+
+        if ($action === 'attendance') {
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceAttendanceReady($db)) respond(['ready' => false]);
+            $serviceId = intParam($_GET, 'service');
+            $service = orgRow($db, 'services', $serviceId, $orgId);
+            $row = $db->prepare('SELECT attendee_count, revision FROM service_attendance WHERE service_id = ?');
+            $row->execute([$serviceId]);
+            $attendance = $row->fetch();
+            $from = validDate($_GET['from'] ?? '');
+            $to = validDate($_GET['to'] ?? '');
+            $historySql = 'SELECT h.id, h.old_count, h.new_count, h.changed_at, u.display_name, u.username
+                   FROM service_attendance_history h LEFT JOIN users u ON u.id = h.changed_by
+                  WHERE h.service_id = ?';
+            $historyArgs = [$serviceId];
+            if ($from) {
+                $historySql .= ' AND h.changed_at >= ?';
+                $historyArgs[] = $from . ' 00:00:00';
+            }
+            if ($to) {
+                $historySql .= ' AND h.changed_at < ?';
+                $historyArgs[] = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
+            }
+            $historySql .= ' ORDER BY h.changed_at DESC, h.id DESC LIMIT 100';
+            $history = $db->prepare($historySql);
+            $history->execute($historyArgs);
+            respond([
+                'ready' => true,
+                'attendance' => $attendance ? ['count' => (int) $attendance['attendee_count'], 'revision' => (int) $attendance['revision']] : null,
+                'history' => $history->fetchAll()
+            ]);
         }
 
         if ($action === 'availability') {
@@ -190,6 +235,21 @@ try {
             $services = $db->prepare("SELECT s.id, s.title, s.service_date, s.service_time FROM services s WHERE s.org_id = ? AND $filter ORDER BY s.service_date IS NULL, s.service_date, s.service_time, s.id" . $limit);
             $services->execute($args);
             $services = $services->fetchAll();
+            $attendanceByService = [];
+            if (serviceAttendanceReady($db)) {
+                $attendanceRows = $db->prepare(
+                    'SELECT sa.service_id, sa.attendee_count, sa.revision
+                       FROM service_attendance sa JOIN services s ON s.id = sa.service_id
+                      WHERE s.org_id = ?'
+                );
+                $attendanceRows->execute([$orgId]);
+                foreach ($attendanceRows->fetchAll() as $attendance) {
+                    $attendanceByService[(int) $attendance['service_id']] = [
+                        'count' => (int) $attendance['attendee_count'],
+                        'revision' => (int) $attendance['revision']
+                    ];
+                }
+            }
             $leaderOrder = teamLeadersReady($db) ? '(po.id = COALESCE(t.leader_position_id, 0)) DESC, ' : '';
             $assignmentVisibility = '';
             $assignmentArgs = $args;
@@ -229,6 +289,7 @@ try {
             }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                $service['attendance'] = $attendanceByService[(int) $service['id']] ?? null;
                 if (orgLevelAtLeast($level, 'scheduler')) {
                     foreach ($service['assignments'] as &$assignment) {
                         $assignment['leader_conflict'] = false;
@@ -1010,6 +1071,48 @@ try {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
             respond(['ok' => true]);
+
+        case 'attendance_save':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!serviceAttendanceReady($db)) fail('migration_required', 'Run migration 022_service_attendance first.', 409);
+            $service = orgRow($db, 'services', intParam($input, 'service_id'), $orgId);
+            $countText = (string) ($input['count'] ?? '');
+            if (!preg_match('/^\d{1,7}$/', $countText)) fail('invalid', 'Enter a non-negative attendance count.');
+            $count = (int) $countText;
+            if ($count > 10000000) fail('invalid', 'Enter a valid attendance count.');
+            $expected = filter_var($input['revision'] ?? 0, FILTER_VALIDATE_INT);
+            if ($expected === false || $expected < 0) fail('invalid', 'Refresh the attendance count and try again.');
+
+            $db->beginTransaction();
+            $lock = $db->prepare('SELECT id FROM services WHERE id = ? AND org_id = ? FOR UPDATE');
+            $lock->execute([$service['id'], $orgId]);
+            $current = $db->prepare('SELECT attendee_count, revision FROM service_attendance WHERE service_id = ? FOR UPDATE');
+            $current->execute([$service['id']]);
+            $attendance = $current->fetch();
+            $currentRevision = $attendance ? (int) $attendance['revision'] : 0;
+            if ((int) $expected !== $currentRevision) {
+                $db->rollBack();
+                fail('conflict', 'Attendance changed in another tab. Refresh before saving.', 409);
+            }
+            $oldCount = $attendance ? (int) $attendance['attendee_count'] : null;
+            if ($oldCount !== $count) {
+                $clock = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+                $nextRevision = $currentRevision + 1;
+                $db->prepare(
+                    'INSERT INTO service_attendance (service_id, attendee_count, revision, updated_by, updated_at)
+                     VALUES (?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE attendee_count = VALUES(attendee_count), revision = VALUES(revision),
+                                           updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)'
+                )->execute([$service['id'], $count, $nextRevision, $user['id'], $clock]);
+                $db->prepare(
+                    'INSERT INTO service_attendance_history (service_id, old_count, new_count, changed_by, changed_at)
+                     VALUES (?, ?, ?, ?, ?)'
+                )->execute([$service['id'], $oldCount, $count, $user['id'], $clock]);
+                $db->commit();
+                respond(['attendance' => ['count' => $count, 'revision' => $nextRevision]]);
+            }
+            $db->commit();
+            respond(['attendance' => ['count' => $count, 'revision' => $currentRevision]]);
 
         case 'service_delete':
             requireOrg($db, $user, $orgId, 'admin');

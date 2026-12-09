@@ -16,6 +16,57 @@
         const nodes = [h('div', {}, h('button', { class: 'button', type: 'button', text: `← ${t('backToServices')}`, onclick: closeEdit })),
             atLeast('admin') ? details : h('div', { class: 'card' }, h('h2', { text: s.title }), h('p', { class: 'muted', text: fmtDate(s.service_date, s.service_time) }))];
         if (!isNew) {
+            if (atLeast('admin')) {
+                let attendance = s.attendance;
+                let attendanceHistory = [];
+                if (typeof get === 'function') {
+                    try {
+                        const result = await get('attendance', `&service=${encodeURIComponent(s.id)}`);
+                        if (result.ready) {
+                            attendance = result.attendance;
+                            attendanceHistory = result.history || [];
+                        }
+                    } catch (error) {
+                        if (error.code !== 'forbidden') throw error;
+                    }
+                }
+                const count = h('input', { type: 'number', min: 0, max: 10000000, step: 1, value: attendance ? String(attendance.count) : '' });
+                const attendanceCard = h('div', { class: 'card stack' });
+                attendanceCard.append(h('h2', { text: t('attendance') }));
+                attendanceCard.append(h('form', { class: 'stack', onsubmit: act(async (e) => {
+                    e.preventDefault();
+                    const result = await post('attendance_save', { service_id: s.id, count: count.value, revision: attendance ? attendance.revision : 0 }, e.currentTarget);
+                    attendance = result.attendance;
+                    s.attendance = attendance;
+                    say(t('attendanceSaved'), true);
+                    await render();
+                }) }, field(t('attendanceCount'), count), h('div', { class: 'row' }, h('button', { class: 'button button-primary', text: t('saveAttendance') }))));
+                const historySection = h('section', { class: 'stack' });
+                historySection.append(h('h3', { text: t('attendanceHistory') }));
+                const historyList = h('div', { class: 'stack' });
+                const renderHistory = () => {
+                    historyList.replaceChildren();
+                    if (!attendanceHistory.length) {
+                        historyList.append(h('p', { class: 'muted', text: t('noAttendanceHistory') }));
+                    } else {
+                        historyList.append(...attendanceHistory.map((row) => h('div', { class: 'item' },
+                            h('div', { text: `${row.old_count === null ? t('attendanceUnrecorded') : row.old_count} → ${row.new_count}` }),
+                            h('div', { class: 'muted', text: `${row.changed_at || ''}${row.display_name || row.username ? ` · ${row.display_name || row.username}` : ''}` }))));
+                    }
+                };
+                const from = h('input', { type: 'date', value: '' });
+                const to = h('input', { type: 'date', value: '' });
+                historySection.append(h('div', { class: 'row' }, field(t('from'), from), field(t('to'), to),
+                    h('button', { class: 'button', type: 'button', text: t('filter'), onclick: act(async () => {
+                        const result = await get('attendance', `&service=${encodeURIComponent(s.id)}&from=${encodeURIComponent(from.value)}&to=${encodeURIComponent(to.value)}`);
+                        attendanceHistory = result.history || [];
+                        renderHistory();
+                    }) })));
+                historySection.append(historyList);
+                renderHistory();
+                attendanceCard.append(historySection);
+                nodes.push(attendanceCard);
+            }
             const card = h('div', { class: 'card stack' }, h('h2', { text: t('whoServes') }));
             if (!s.assignments.length) card.append(h('p', { class: 'muted', text: t('nobodyScheduled') }));
             for (const group of data.position_pair_groups || []) {
