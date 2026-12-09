@@ -69,7 +69,7 @@ function loadService(PDO $db, int $id): ?array
     $service['items'] = [];
     if ($runningOrderReady) {
         $items = $db->prepare(
-            'SELECT si.id, si.item_type, si.position, si.title, si.notes, si.duration_seconds,
+            'SELECT si.id, si.item_type, si.position, si.title, si.notes, si.duration_seconds, si.bpm, si.beats_per_bar,
                     si.responsible, si.song_id, si.song_key AS `key`, g.song_number, g.source_song_id,
                     g.title AS song_title, g.artist, g.original_key
                FROM service_items si LEFT JOIN songs g ON g.id = si.song_id
@@ -85,6 +85,8 @@ function loadService(PDO $db, int $id): ?array
                 $item['title'] = $item['title'] ?: $item['song_title'];
             }
             $item['duration_seconds'] = $item['duration_seconds'] === null ? null : (int) $item['duration_seconds'];
+            $item['bpm'] = $item['bpm'] === null ? null : (int) $item['bpm'];
+            $item['beats_per_bar'] = $item['beats_per_bar'] === null ? null : (int) $item['beats_per_bar'];
         }
         unset($item);
         $service['items'] = $itemRows;
@@ -118,6 +120,12 @@ function readRunningOrder(array $input): ?array
         $duration = $item['duration_seconds'] ?? null;
         if ($duration !== null && (!is_int($duration) && !ctype_digit((string) $duration))) fail('invalid', 'Enter a valid duration.');
         $duration = $duration === null ? null : min((int) $duration, 86400);
+        $bpm = $item['bpm'] ?? null;
+        $beats = $item['beats_per_bar'] ?? null;
+        if ($bpm !== null && (!is_int($bpm) && !ctype_digit((string) $bpm))) fail('invalid', 'Enter a valid tempo.');
+        if ($beats !== null && (!is_int($beats) && !ctype_digit((string) $beats))) fail('invalid', 'Enter a valid beat count.');
+        $bpm = $bpm === null ? null : min((int) $bpm, 300);
+        $beats = $beats === null ? null : min((int) $beats, 12);
         $songId = null;
         $key = '';
         if ($type === 'song') {
@@ -132,12 +140,23 @@ function readRunningOrder(array $input): ?array
             'title' => $title,
             'notes' => $notes,
             'duration_seconds' => $duration,
+            'bpm' => $bpm,
+            'beats_per_bar' => $beats,
             'responsible' => $responsible,
             'song_id' => $songId,
             'key' => $key,
         ];
     }
     return $clean;
+}
+
+function annotationsReady(PDO $db): bool
+{
+    try {
+        return (bool) $db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'personal_chart_annotations'")->fetchColumn();
+    } catch (Throwable $error) {
+        return false;
+    }
 }
 
 function runningOrderReady(PDO $db): bool
@@ -158,18 +177,19 @@ function mergeLegacySongs(array $existingItems, array $songs): array
             $merged[] = [
                 'id' => (int) $item['id'], 'item_type' => $item['item_type'], 'title' => $item['title'] ?? '',
                 'notes' => $item['notes'] ?? '', 'duration_seconds' => $item['duration_seconds'] === null ? null : (int) $item['duration_seconds'],
+                'bpm' => $item['bpm'] === null ? null : (int) $item['bpm'], 'beats_per_bar' => $item['beats_per_bar'] === null ? null : (int) $item['beats_per_bar'],
                 'responsible' => $item['responsible'] ?? '', 'song_id' => null, 'key' => ''
             ];
             continue;
         }
         if ($songIndex < count($songs)) {
             [$songId, $key] = $songs[$songIndex++];
-            $merged[] = ['id' => (int) $item['id'], 'item_type' => 'song', 'title' => '', 'notes' => '', 'duration_seconds' => null, 'responsible' => '', 'song_id' => $songId, 'key' => $key];
+            $merged[] = ['id' => (int) $item['id'], 'item_type' => 'song', 'title' => '', 'notes' => '', 'duration_seconds' => null, 'bpm' => $item['bpm'] ?? null, 'beats_per_bar' => $item['beats_per_bar'] ?? null, 'responsible' => '', 'song_id' => $songId, 'key' => $key];
         }
     }
     while ($songIndex < count($songs)) {
         [$songId, $key] = $songs[$songIndex++];
-        $merged[] = ['id' => null, 'item_type' => 'song', 'title' => '', 'notes' => '', 'duration_seconds' => null, 'responsible' => '', 'song_id' => $songId, 'key' => $key];
+        $merged[] = ['id' => null, 'item_type' => 'song', 'title' => '', 'notes' => '', 'duration_seconds' => null, 'bpm' => null, 'beats_per_bar' => null, 'responsible' => '', 'song_id' => $songId, 'key' => $key];
     }
     return $merged;
 }
@@ -180,23 +200,19 @@ function saveRunningOrder(PDO $db, int $serviceId, array $items): void
     $existingIds->execute([$serviceId]);
     $validIds = array_map('intval', $existingIds->fetchAll(PDO::FETCH_COLUMN));
     $keepIds = [];
-    $insert = $db->prepare(
-        'INSERT INTO service_items (id, service_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
     $update = $db->prepare(
-        'UPDATE service_items SET item_type = ?, position = ?, title = ?, notes = ?, duration_seconds = ?, responsible = ?, song_id = ?, song_key = ? WHERE id = ? AND service_id = ?'
+        'UPDATE service_items SET item_type = ?, position = ?, title = ?, notes = ?, duration_seconds = ?, bpm = ?, beats_per_bar = ?, responsible = ?, song_id = ?, song_key = ? WHERE id = ? AND service_id = ?'
     );
     foreach (array_values($items) as $position => $item) {
         $id = $item['id'];
         if ($id && in_array($id, $validIds, true)) {
             $keepIds[] = $id;
-            $update->execute([$item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['responsible'], $item['song_id'], $item['key'], $id, $serviceId]);
+            $update->execute([$item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['bpm'] ?? null, $item['beats_per_bar'] ?? null, $item['responsible'], $item['song_id'], $item['key'], $id, $serviceId]);
         } else {
             $db->prepare(
-                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([$serviceId, $item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['responsible'], $item['song_id'], $item['key']]);
+                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([$serviceId, $item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['bpm'] ?? null, $item['beats_per_bar'] ?? null, $item['responsible'], $item['song_id'], $item['key']]);
         }
     }
     if ($keepIds) {
@@ -206,11 +222,11 @@ function saveRunningOrder(PDO $db, int $serviceId, array $items): void
     } else {
         $db->prepare('DELETE FROM service_items WHERE service_id = ?')->execute([$serviceId]);
         $insert = $db->prepare(
-            'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         foreach (array_values($items) as $position => $item) {
-            $insert->execute([$serviceId, $item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['responsible'], $item['song_id'], $item['key']]);
+            $insert->execute([$serviceId, $item['item_type'], $position, $item['title'], $item['notes'], $item['duration_seconds'], $item['bpm'] ?? null, $item['beats_per_bar'] ?? null, $item['responsible'], $item['song_id'], $item['key']]);
         }
     }
     $db->prepare('DELETE FROM service_songs WHERE service_id = ?')->execute([$serviceId]);
@@ -264,6 +280,21 @@ try {
             $service['assignments'] = $assignments->fetchAll();
             respond(['service' => $service]);
         }
+        if (($_GET['action'] ?? '') === 'annotations') {
+            if (!annotationsReady($db)) respond(['ready' => false, 'annotations' => []]);
+            $serviceId = filter_var($_GET['service'] ?? null, FILTER_VALIDATE_INT);
+            $service = $serviceId ? loadService($db, (int) $serviceId) : null;
+            if (!$service) fail('not_found', 'Service not found.', 404);
+            $level = requireOrg($db, $user, (int) $service['org_id']);
+            if (!canAccessPlans($db, $user, (int) $service['org_id'])) fail('forbidden', 'You do not have permission to view this plan.', 403);
+            $rows = $db->prepare(
+                'SELECT id, service_item_id, chart_revision, section_key, note, created_at, updated_at
+                   FROM personal_chart_annotations
+                  WHERE user_id = ? AND service_id = ? ORDER BY service_item_id, updated_at DESC'
+            );
+            $rows->execute([$user['id'], $service['id']]);
+            respond(['annotations' => $rows->fetchAll()]);
+        }
         if (isset($_GET['id'])) {
             $service = loadService($db, (int) $_GET['id']);
             if (!$service || !$service['org_id']) {
@@ -273,6 +304,12 @@ try {
             if (!canAccessPlans($db, $user, (int) $service['org_id'])) fail('forbidden', 'You do not have permission to view this song plan.', 403);
             $service['can_edit'] = canEditSongPlan($level);
             $service['can_manage_service'] = orgLevelAtLeast($level, 'admin');
+            $service['annotations'] = [];
+            if (annotationsReady($db)) {
+                $annotations = $db->prepare('SELECT id, service_item_id, chart_revision, section_key, note, updated_at FROM personal_chart_annotations WHERE user_id = ? AND service_id = ?');
+                $annotations->execute([$user['id'], $service['id']]);
+                $service['annotations'] = $annotations->fetchAll();
+            }
             respond(['service' => $service]);
         }
         $orgId = (int) filter_var($_GET['org'] ?? 0, FILTER_VALIDATE_INT);
@@ -294,6 +331,40 @@ try {
     }
     requireCsrf();
     $input = jsonBody();
+
+    if (($input['action'] ?? '') === 'annotation_save') {
+        if (!annotationsReady($db)) fail('migration_required', 'Run migration 027_personal_chart_annotations first.', 409);
+        $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT);
+        $itemId = filter_var($input['service_item_id'] ?? null, FILTER_VALIDATE_INT);
+        $service = $serviceId ? loadService($db, (int) $serviceId) : null;
+        if (!$service || !$itemId) fail('not_found', 'Song item not found.', 404);
+        requireOrg($db, $user, (int) $service['org_id']);
+        $item = $db->prepare('SELECT id, item_type, song_id FROM service_items WHERE id = ? AND service_id = ?');
+        $item->execute([$itemId, $service['id']]);
+        $itemRow = $item->fetch();
+        if (!$itemRow || $itemRow['item_type'] !== 'song') fail('not_found', 'Song item not found.', 404);
+        $note = trim((string) ($input['note'] ?? ''));
+        if (mb_strlen($note) > 4000) fail('invalid', 'Keep the note under 4000 characters.');
+        $section = trim((string) ($input['section_key'] ?? ''));
+        if (mb_strlen($section) > 200) fail('invalid', 'Invalid section.');
+        $chartRevision = trim((string) ($input['chart_revision'] ?? ''));
+        if ($chartRevision === '') $chartRevision = (string) $service['plan_revision'] . ':' . $itemRow['song_id'];
+        $now = (string) $db->query("SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')")->fetchColumn();
+        $db->prepare(
+            'INSERT INTO personal_chart_annotations (user_id, service_id, service_item_id, chart_revision, section_key, note, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE chart_revision = VALUES(chart_revision), section_key = VALUES(section_key), note = VALUES(note), updated_at = VALUES(updated_at)'
+        )->execute([$user['id'], $service['id'], $itemId, $chartRevision, $section, $note, $now, $now]);
+        respond(['ok' => true]);
+    }
+    if (($input['action'] ?? '') === 'annotation_delete') {
+        if (!annotationsReady($db)) fail('migration_required', 'Run migration 027_personal_chart_annotations first.', 409);
+        $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT);
+        $itemId = filter_var($input['service_item_id'] ?? null, FILTER_VALIDATE_INT);
+        $delete = $db->prepare('DELETE FROM personal_chart_annotations WHERE user_id = ? AND service_id = ? AND service_item_id = ?');
+        $delete->execute([$user['id'], $serviceId, $itemId]);
+        respond(['ok' => true]);
+    }
 
     if ($method === 'POST') {
         $orgId = (int) filter_var($input['org'] ?? 0, FILTER_VALIDATE_INT);
@@ -362,6 +433,8 @@ try {
                     if ($incoming['id'] !== (int) $item['id'] || $incoming['item_type'] !== $item['item_type']
                         || $incoming['title'] !== $item['title'] || $incoming['notes'] !== $item['notes']
                         || (int) ($incoming['duration_seconds'] ?? 0) !== (int) ($item['duration_seconds'] ?? 0)
+                        || (int) ($incoming['bpm'] ?? 0) !== (int) ($item['bpm'] ?? 0)
+                        || (int) ($incoming['beats_per_bar'] ?? 0) !== (int) ($item['beats_per_bar'] ?? 0)
                         || $incoming['responsible'] !== $item['responsible']) {
                         $db->rollBack();
                         fail('forbidden', 'Song planners cannot change or remove running-order items.', 403);

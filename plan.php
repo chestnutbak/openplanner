@@ -126,6 +126,7 @@
             .play-bar { gap: 6px; }
         }
         .play-bar .button { min-height: 44px; border-color: rgb(255 255 255 / 50%); color: #fff; background: transparent; }
+        .pedal-mode { min-height: 44px; max-width: 110px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 5px; color: #fff; background: var(--navy); }
         .play-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
         .play-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--soft); }
         .play-nav .button { min-height: 56px; font-size: 18px; }
@@ -186,6 +187,12 @@
     Object.assign(messages.th, { runningOrder: 'ลำดับการนมัสการ', addItem: 'เพิ่มรายการ', sermon: 'คำเทศนา', announcement: 'ประกาศ', prayer: 'บทอธิษฐาน', other: 'อื่น ๆ / บันทึก', itemTitle: 'ชื่อ', itemNotes: 'บันทึก', responsible: 'ผู้รับผิดชอบ', duration: 'ระยะเวลา (วินาที)', moveUp: 'เลื่อนขึ้น', moveDown: 'เลื่อนลง', removeItem: 'เอารายการออก', itemRequired: 'กรุณาระบุชื่อสำหรับรายการในลำดับการนมัสการ' });
     Object.assign(messages.en, { listenHere: 'Listen in app', openProvider: (name) => `Open in ${name}`, playerHelp: 'Playback is provided by this service and may require sign-in, allow only a preview, or be unavailable for this recording. Use the external link if needed. Closing this window stops playback.', playerUnavailable: 'This link cannot be embedded. Open it in the provider to listen.' });
     Object.assign(messages.th, { listenHere: 'ฟังในแอป', openProvider: (name) => `เปิดใน ${name}`, playerHelp: 'เล่นผ่านบริการภายนอก อาจต้องเข้าสู่ระบบ เล่นได้เฉพาะตัวอย่าง หรือไม่รองรับเพลงนี้ หากเล่นไม่ได้ให้เปิดลิงก์ภายนอก ปิดหน้าต่างนี้เพื่อหยุดเล่น', playerUnavailable: 'ลิงก์นี้ไม่รองรับการเล่นในแอป กรุณาเปิดในบริการเพื่อฟัง' });
+    Object.assign(messages.en, { pedalMode: 'Pedal mode', pedalSongs: 'Songs', pedalScroll: 'Scroll chart' });
+    Object.assign(messages.th, { pedalMode: 'โหมดแป้นเหยียบ', pedalSongs: 'เพลง', pedalScroll: 'เลื่อนคอร์ด' });
+    Object.assign(messages.en, { bpm: 'BPM', beatsPerBar: 'Beats per bar', metronome: 'Metronome', startMetronome: 'Start', stopMetronome: 'Stop' });
+    Object.assign(messages.th, { bpm: 'จังหวะต่อนาที', beatsPerBar: 'จังหวะต่อห้อง', metronome: 'เครื่องเคาะจังหวะ', startMetronome: 'เริ่ม', stopMetronome: 'หยุด' });
+    Object.assign(messages.en, { annotation: 'Personal note', saveAnnotation: 'Save note', deleteAnnotation: 'Delete note', annotationSaved: 'Note saved.', annotationChanged: 'This note is from an earlier chart revision.' });
+    Object.assign(messages.th, { annotation: 'บันทึกส่วนตัว', saveAnnotation: 'บันทึกโน้ต', deleteAnnotation: 'ลบโน้ต', annotationSaved: 'บันทึกโน้ตแล้ว', annotationChanged: 'โน้ตนี้มาจากเวอร์ชันคอร์ดก่อนหน้า' });
     let lang = WL.ui;
     const auth = { user: null, csrf: '' };
     const root = document.getElementById('root');
@@ -274,14 +281,14 @@
             if (item.item_type === 'song') {
                 const song = songs[songIndex++];
                 if (!song) continue;
-                items.push({ id: item.id || null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '', song_id: song.song_id, key: song.key });
+                items.push({ id: item.id || null, item_type: 'song', title: '', notes: '', duration_seconds: null, bpm: item.bpm ?? null, beats_per_bar: item.beats_per_bar ?? null, responsible: '', song_id: song.song_id, key: song.key });
             } else {
-                items.push({ id: item.id || null, item_type: item.item_type, title: item.title || '', notes: item.notes || '', duration_seconds: item.duration_seconds ?? null, responsible: item.responsible || '', song_id: null, key: '' });
+                items.push({ id: item.id || null, item_type: item.item_type, title: item.title || '', notes: item.notes || '', duration_seconds: item.duration_seconds ?? null, bpm: item.bpm ?? null, beats_per_bar: item.beats_per_bar ?? null, responsible: item.responsible || '', song_id: null, key: '' });
             }
         }
         while (songIndex < songs.length) {
             const song = songs[songIndex++];
-            items.push({ id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '', song_id: song.song_id, key: song.key });
+            items.push({ id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '', song_id: song.song_id, key: song.key });
         }
         if (!items.length && !songs.length && plan?.running_order_ready) items.length = 0;
         return JSON.stringify({
@@ -325,9 +332,11 @@
     function showList() { if (approveNavigation()) location.href = `organization_services.php?org=${orgId}`; }
 
     let wakeLock = null;
+    let metroStop = null;
     async function keepAwake() { if (wakeLock && !wakeLock.released) return; try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (error) { wakeLock = null; } }
     function endPlay(service) {
         document.body.classList.remove('playing');
+        if (metroStop) metroStop();
         document.removeEventListener('keydown', playKeys);
         document.removeEventListener('visibilitychange', playVisible);
         wakeLock?.release?.().catch(() => {}); wakeLock = null;
@@ -353,6 +362,55 @@
         const prev = h('button', { class: 'button', type: 'button', text: `← ${t('prev')}`, onclick: () => go(index - 1) });
         const next = h('button', { class: 'button button-primary', type: 'button', text: `${t('next')} →`, onclick: () => go(index + 1) });
         const list = h('div', { id: 'playSongList', class: 'play-list hidden', role: 'region', 'aria-label': t('songList') });
+        let pedalMode = localStorage.getItem('wl_pedal_mode') === 'scroll' ? 'scroll' : 'songs';
+        const pedal = h('select', { class: 'pedal-mode', 'aria-label': t('pedalMode'), title: t('pedalMode'), onchange: () => { pedalMode = pedal.value; localStorage.setItem('wl_pedal_mode', pedalMode); } },
+            h('option', { value: 'songs', text: t('pedalSongs'), selected: pedalMode === 'songs' }),
+            h('option', { value: 'scroll', text: t('pedalScroll'), selected: pedalMode === 'scroll' }));
+        let metroRunning = false;
+        let metroTimer = null;
+        let metroContext = null;
+        let metroBeat = 0;
+        const metro = h('button', { class: 'button', type: 'button', 'aria-pressed': 'false', text: t('startMetronome') });
+        metroStop = () => {
+            if (metroTimer) clearInterval(metroTimer);
+            metroTimer = null;
+            metroRunning = false;
+            metroBeat = 0;
+            metro.setAttribute('aria-pressed', 'false');
+            metro.textContent = t('startMetronome');
+            try { metroContext?.close?.(); } catch (error) {}
+            metroContext = null;
+        };
+        metro.onclick = () => {
+            if (metroRunning) { metroStop(); return; }
+            const songItems = (plan.items || []).filter((item) => item.item_type === 'song');
+            const override = songItems[index] || {};
+            const bpm = Number(override.bpm || 120);
+            const beats = Number(override.beats_per_bar || 4);
+            try {
+                metroContext = new (window.AudioContext || window.webkitAudioContext)();
+                metroRunning = true;
+                metro.setAttribute('aria-pressed', 'true');
+                metro.textContent = t('stopMetronome');
+                const tick = () => {
+                    if (!metroContext) return;
+                    const osc = metroContext.createOscillator();
+                    const gain = metroContext.createGain();
+                    osc.frequency.value = metroBeat === 0 ? 1000 : 700;
+                    gain.gain.setValueAtTime(0.0001, metroContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.18, metroContext.currentTime + 0.002);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, metroContext.currentTime + 0.055);
+                    osc.connect(gain).connect(metroContext.destination);
+                    osc.start();
+                    osc.stop(metroContext.currentTime + 0.06);
+                    metroBeat = (metroBeat + 1) % beats;
+                };
+                tick();
+                metroTimer = setInterval(tick, Math.max(100, Math.round(60000 / Math.max(30, Math.min(300, bpm)))));
+            } catch (error) {
+                metroStop();
+            }
+        };
         const listToggle = h('button', { class: 'button', type: 'button', 'aria-label': t('songList'), title: t('songList'), 'aria-controls': 'playSongList', 'aria-expanded': 'false', onclick: () => { buildList(); toggleList(list.classList.contains('hidden')); } },
             h('span', { 'aria-hidden': 'true', text: '☰' }), h('span', { class: 'play-action-label', text: t('songList') }));
         function toggleList(open, focus = false) {
@@ -366,7 +424,7 @@
             h('div', { class: 'play-bar' },
                 h('button', { class: 'button', type: 'button', 'aria-label': t('exitPlay'), title: t('exitPlay'), onclick: () => endPlay(service) },
                     h('span', { 'aria-hidden': 'true', text: '×' }), h('span', { class: 'play-action-label', text: t('exitPlay') })), title, WLTheme.button(),
-                listToggle),
+                pedal, metro, listToggle),
             plan.songs.length ? frame : h('p', { class: 'muted workspace-empty', text: t('playEmpty') }),
             h('div', { class: 'play-nav' }, prev, next), list);
         function buildList() {
@@ -379,13 +437,24 @@
             const song = plan.songs[i];
             const src = playSrc(song);
             if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+            if (metroRunning) { metroStop(); metro.click(); }
             title.replaceChildren(songTitle(song), h('small', { text: t('ofN', i + 1, plan.songs.length) }));
             prev.disabled = i === 0; next.disabled = i === plan.songs.length - 1;
         }
         editorView = { playIndex: () => index };
         playKeys = (event) => {
             if (event.key === 'Escape' && !list.classList.contains('hidden')) { event.preventDefault(); toggleList(false, true); return; }
-            if (event.target.closest?.('input, textarea, select')) return;
+            if (event.target.closest?.('input, textarea, select, dialog')) return;
+            if (pedalMode === 'scroll') {
+                if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key)) {
+                    event.preventDefault();
+                    frame.contentWindow?.scrollBy({ top: frame.contentWindow.innerHeight * 0.7, behavior: 'smooth' });
+                } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) {
+                    event.preventDefault();
+                    frame.contentWindow?.scrollBy({ top: -frame.contentWindow.innerHeight * 0.7, behavior: 'smooth' });
+                }
+                return;
+            }
             if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
             else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
         };
@@ -394,6 +463,7 @@
         });
         frame.addEventListener('load', () => {
             frame.contentWindow.addEventListener('pointerdown', () => toggleList(false));
+            frame.contentWindow.addEventListener('keydown', (event) => playKeys(event));
         });
         playVisible = () => { if (document.visibilityState === 'visible') keepAwake(); };
         document.addEventListener('keydown', playKeys);
@@ -418,9 +488,16 @@
     function showEditor(source, view = null) {
         plan = { ...source, songs: source.songs.map((s) => ({ ...s })),
             items: (source.items && source.items.length ? source.items : source.songs.map((song) => ({
-                id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, responsible: '',
+                id: null, item_type: 'song', title: '', notes: '', duration_seconds: null, bpm: null, beats_per_bar: null, responsible: '',
                 song_id: song.song_id, key: song.key || '',
             }))).map((item) => ({ ...item })) };
+        const songItems = plan.items.filter((item) => item.item_type === 'song');
+        plan.songs.forEach((song, index) => {
+            if (songItems[index]) {
+                song.bpm = songItems[index].bpm;
+                song.beats_per_bar = songItems[index].beats_per_bar;
+            }
+        });
         if (plan.id) history.replaceState(null, '', planUrl(plan.id));
         const offline = document.documentElement.dataset.offline === 'true';
         const editable = !offline && (plan.id ? !!plan.can_edit : canEdit);
@@ -436,6 +513,8 @@
         const runningNotes = h('textarea', { maxlength: 2000, placeholder: t('itemNotes'), 'aria-label': t('itemNotes') });
         const runningResponsible = h('input', { maxlength: 200, placeholder: t('responsible'), 'aria-label': t('responsible') });
         const runningDuration = h('input', { type: 'number', min: 0, max: 86400, step: 1, placeholder: t('duration'), 'aria-label': t('duration') });
+        const runningBpm = h('input', { type: 'number', min: 30, max: 300, step: 1, placeholder: t('bpm'), 'aria-label': t('bpm') });
+        const runningBeats = h('input', { type: 'number', min: 1, max: 12, step: 1, placeholder: t('beatsPerBar'), 'aria-label': t('beatsPerBar') });
         function moveRunningItem(index, direction) {
             const item = plan.items.splice(index, 1)[0];
             plan.items.splice(index + direction, 0, item);
@@ -524,6 +603,32 @@
                     h('option', { value: '', text: `${t('original')} (${song.original_key})`, selected: !song.key }),
                     keys.map((k) => h('option', { value: k, text: k, selected: song.key === k })))
                     : h('span', { class: 'planned-key', text: `${t('key')}: ${song.key || song.original_key || '–'}` }),
+                plan.id && !offline ? (() => {
+                    const item = plan.items.filter((entry) => entry.item_type === 'song')[index];
+                    const existing = (plan.annotations || []).find((annotation) => Number(annotation.service_item_id) === Number(item?.id));
+                    return h('button', { class: 'button small', type: 'button', text: existing ? `✎ ${t('annotation')}` : `+ ${t('annotation')}`, title: existing?.chart_revision !== `${plan.plan_revision}:${song.song_id}` ? t('annotationChanged') : t('annotation'), onclick: async () => {
+                        if (!item?.id) { message.textContent = t('annotation'); return; }
+                        const note = window.prompt(t('annotation'), existing?.note || '');
+                        if (note === null) return;
+                        if (!note.trim()) await send('POST', { action: 'annotation_delete', service_id: plan.id, service_item_id: item.id });
+                        else await send('POST', { action: 'annotation_save', service_id: plan.id, service_item_id: item.id, chart_revision: `${plan.plan_revision}:${song.song_id}`, section_key: '', note: note.trim() });
+                        await openPlan(plan.id);
+                        message.className = 'message ok';
+                        message.textContent = t('annotationSaved');
+                    } });
+                })() : null,
+                editable && setlistEditing ? h('input', { type: 'number', min: 30, max: 300, value: song.bpm || '', 'aria-label': `${t('bpm')}: ${songTitle(song)}`, onchange: (event) => {
+                    song.bpm = event.target.value ? Number(event.target.value) : null;
+                    const item = plan.items.filter((entry) => entry.item_type === 'song')[index];
+                    if (item) item.bpm = song.bpm;
+                    refreshSaveState();
+                } }) : null,
+                editable && setlistEditing ? h('input', { type: 'number', min: 1, max: 12, value: song.beats_per_bar || '', 'aria-label': `${t('beatsPerBar')}: ${songTitle(song)}`, onchange: (event) => {
+                    song.beats_per_bar = event.target.value ? Number(event.target.value) : null;
+                    const item = plan.items.filter((entry) => entry.item_type === 'song')[index];
+                    if (item) item.beats_per_bar = song.beats_per_bar;
+                    refreshSaveState();
+                } }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'up', title: t('up'), 'aria-label': `${t('up')}: ${songTitle(song)}`, text: '↑', disabled: index === 0, onclick: () => moveSong(index, -1) }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small', type: 'button', 'data-action': 'down', title: t('down'), 'aria-label': `${t('down')}: ${songTitle(song)}`, text: '↓', disabled: index === plan.songs.length - 1, onclick: () => moveSong(index, 1) }) : null,
                 editable && setlistEditing ? h('button', { class: 'button small button-danger', type: 'button', 'data-action': 'remove', title: t('remove'), 'aria-label': `${t('remove')}: ${songTitle(song)}`, text: '×', onclick: () => {
@@ -656,11 +761,14 @@
                 h('div', { class: 'form-grid' },
                     h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
                     h('div', { class: 'field' }, h('label', { text: t('duration') }), runningDuration)),
+                h('div', { class: 'form-grid' },
+                    h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
+                    h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
                 h('button', { class: 'button', type: 'button', text: `+ ${t('addItem')}`, onclick: () => {
                     if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
                     runningTitle.setCustomValidity('');
-                    plan.items.push({ id: null, item_type: runningType, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value ? Number(runningDuration.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
-                    runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = '';
+                    plan.items.push({ id: null, item_type: runningType, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value ? Number(runningDuration.value) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
+                    runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
                     renderRunningOrder(); refreshSaveState();
                 } }))) : null;
         const form = h('form', { class: 'stack', onsubmit: async (event) => {

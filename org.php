@@ -1314,7 +1314,7 @@ try {
             $templateId = (int) $db->lastInsertId();
             $items = [];
             try {
-                $itemRows = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, responsible, song_id, song_key FROM service_items WHERE service_id = ? ORDER BY position, id');
+                $itemRows = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key FROM service_items WHERE service_id = ? ORDER BY position, id');
                 $itemRows->execute([$service['id']]);
                 $items = $itemRows->fetchAll();
             } catch (Throwable $error) {
@@ -1328,13 +1328,14 @@ try {
                 }
             }
             $insertItem = $db->prepare(
-                'INSERT INTO service_template_items (template_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO service_template_items (template_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             foreach ($items as $position => $item) {
                 $insertItem->execute([
                     $templateId, $item['item_type'], $item['position'] ?? $position,
                     $item['title'] ?? '', $item['notes'] ?? '', $item['duration_seconds'] ?? null,
+                    $item['bpm'] ?? null, $item['beats_per_bar'] ?? null,
                     $item['responsible'] ?? '', $item['song_id'] ?: null, $item['song_key'] ?? ''
                 ]);
             }
@@ -1353,18 +1354,19 @@ try {
             $insert = $db->prepare('INSERT INTO services (org_id, title, service_date, service_time, notes, owner_id) VALUES (?, ?, ?, ?, ?, ?)');
             $insert->execute([$orgId, $title, $date, $time, $template['notes'] ?? '', $user['id']]);
             $serviceId = (int) $db->lastInsertId();
-            $items = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, responsible, song_id, song_key FROM service_template_items WHERE template_id = ? ORDER BY position, id');
+            $items = $db->prepare('SELECT item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key FROM service_template_items WHERE template_id = ? ORDER BY position, id');
             $items->execute([$template['id']]);
             $serviceItems = $db->prepare(
-                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, responsible, song_id, song_key)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO service_items (service_id, item_type, position, title, notes, duration_seconds, bpm, beats_per_bar, responsible, song_id, song_key)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $serviceSongs = $db->prepare('INSERT INTO service_songs (service_id, song_id, position, song_key) VALUES (?, ?, ?, ?)');
             $songPosition = 0;
             foreach ($items->fetchAll() as $item) {
                 $serviceItems->execute([
                     $serviceId, $item['item_type'], $item['position'], $item['title'], $item['notes'],
-                    $item['duration_seconds'], $item['responsible'], $item['song_id'] ?: null, $item['song_key']
+                    $item['duration_seconds'], $item['bpm'] ?? null, $item['beats_per_bar'] ?? null,
+                    $item['responsible'], $item['song_id'] ?: null, $item['song_key']
                 ]);
                 if ($item['item_type'] === 'song' && $item['song_id']) {
                     $serviceSongs->execute([$serviceId, $item['song_id'], $songPosition++, $item['song_key']]);
