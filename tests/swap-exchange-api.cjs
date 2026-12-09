@@ -102,6 +102,9 @@ async function main() {
         assert.deepEqual(ownSub.pending_exchanges.map((e) => [e.kind, e.person]), [['substitute', 'Exchange test sub']]);
         assert.deepEqual(ownSwap.pending_exchanges.map((e) => [e.kind, e.person, e.service]), [['swap', 'Exchange test swap2', 'Exchange test three']]);
         assert.deepEqual(theirSwap.pending_exchanges.map((e) => [e.kind, e.person, e.service]), [['swap', 'Exchange test requester', 'Exchange test two']]);
+        assert(Number.isInteger(ownSwap.pending_exchanges[0].id));
+        assert.equal(ownSwap.pending_exchanges[0].id, theirSwap.pending_exchanges[0].id);
+        assert.notEqual(ownSub.pending_exchanges[0].id, ownSwap.pending_exchanges[0].id);
         assert.deepEqual(assignment(next, services.three, people.swap1).pending_exchanges, []);
         const normal = await owner.get('schedule', '&scope=month');
         assert(!('pending_exchanges' in assignment(normal.data.services, services.one, people.requester)));

@@ -83,7 +83,9 @@ if ($pageForbidden) http_response_code(403);
         details.team-draft-container > summary::after { content: ' •'; color: #a35400; }
         .service-card.is-past { border-style: dashed; }
         .service-month { margin: 24px 0 12px; }
-        .planner-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; }
+        .planner-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+        .planner-summary button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); background: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+        .planner-summary button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
         .ui-dialog textarea { width: 100%; min-height: 90px; padding: 10px; font: inherit; }
         summary { cursor: pointer; }
         .section-details > summary { padding: 8px 0; font-weight: 600; color: var(--link); }
@@ -148,27 +150,34 @@ if ($pageForbidden) http_response_code(403);
         .planner-scroll { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
         .planner-table { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; }
         .planner-table th, .planner-table td { min-width: 0; padding: 6px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
-        .planner-table tr > th:first-child { width: 130px; }
+        .planner-table thead th:first-child, .planner-table tbody th[scope="row"] { width: 130px; }
         .planner-table th > *, .planner-table td > * { min-width: 0; max-width: 100%; }
         .planner-table select { width: 100%; min-width: 0; max-width: 100%; padding-inline: 0; appearance: none; }
-        .planner-table .badge { max-width: 100%; padding-inline: 0; white-space: normal; }
+        .planner-table .badge { max-width: 100%; white-space: normal; }
         .planner-table thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); }
-        .planner-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
+        .planner-table tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--soft); }
         .planner-table thead th:first-child { left: 0; z-index: 3; }
+        .planner-table .planner-team th { padding: 7px 10px; background: var(--soft); }
+        .planner-team span { position: sticky; left: 10px; }
         .planner-table .item:first-child { padding-top: 0; }
         .planner-table .item { padding: 4px 0; }
         .planner-table .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
         .planner-table p { margin: 4px 0; }
         .planner-table .message:empty { display: none; }
-        .planner-table .item .badge { margin-top: 2px; background: transparent; font-weight: 400; }
-        .planner-table .item .badge.declined { font-weight: 600; }
-        .planner-table .item .schedule-exchange-badge { background: #fff3cd; font-weight: 600; }
-        html[data-theme="dark"] .planner-table .item .schedule-exchange-badge { background: #594115; }
+        .planner-table .item .badge { margin-top: 2px; }
+        .planner-table .badge.pending { color: #805500; background: #fff3cd; }
+        html[data-theme="dark"] .planner-table .badge.pending { color: #ffe4a3; background: #594115; }
         .planner-exchange { margin-top: 4px; font-size: .8125rem; }
+        .planner-assign > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--link); font-size: 13px; list-style: none; }
+        .planner-assign > summary::-webkit-details-marker { display: none; }
+        .planner-assign > summary:hover, .planner-assign[open] > summary { border-color: var(--link); background: var(--soft); }
+        .planner-assign .item { border-bottom: 0; }
+        .planner-table td.planner-highlight { background: #fff7db; box-shadow: inset 0 0 0 2px #c08a20; }
+        html[data-theme="dark"] .planner-table td.planner-highlight { background: #4a3a1c; box-shadow: inset 0 0 0 2px #dfb75d; }
         @media (max-width: 1199px) {
             .planner-table { table-layout: auto; }
             .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
-            .planner-table tr > th:first-child { min-width: 130px; max-width: 130px; }
+            .planner-table thead th:first-child, .planner-table tbody th[scope="row"] { min-width: 130px; max-width: 130px; }
             .planner-table select { padding-inline: 8px; appearance: auto; }
             .planner-table .badge { padding-inline: 8px; }
         }
@@ -627,6 +636,7 @@ if ($pageForbidden) http_response_code(403);
         editId = service ? (service[1] === 'new' ? 'new' : +service[1]) : null;
     }
     function disclosureKey(node) {
+        if (node.dataset.disclosureKey) return node.dataset.disclosureKey;
         const owner = node.closest('[data-person-id], [data-team-id], [data-service-id]');
         const prefix = owner ? `${owner.dataset.personId ? 'person' : owner.dataset.teamId ? 'team' : 'service'}-${owner.dataset.personId || owner.dataset.teamId || owner.dataset.serviceId}` : 'root';
         return `${prefix}-${owner === node ? 'self' : [...(owner || root).querySelectorAll('details')].indexOf(node)}`;
@@ -668,6 +678,8 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'All dated services in the selected month, including completed services. Desktop columns fit the page width; on tablet and mobile, scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว บนเดสก์ท็อปคอลัมน์พอดีกับความกว้างหน้า บนแท็บเล็ตและมือถือให้เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
+    Object.assign(messages.en, { plannerAssign: 'Assign', plannerHighlights: 'Highlight planner cells' });
+    Object.assign(messages.th, { plannerAssign: 'มอบหมาย', plannerHighlights: 'เน้นช่องในตาราง' });
     Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service', serviceAvailabilityWindowHelp: 'All dated services this month are shown, including completed services. Next month appears during the final seven days of this month.' });
     Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้', serviceAvailabilityWindowHelp: 'แสดงการนมัสการที่ระบุวันที่ทั้งหมดในเดือนนี้ รวมรายการที่ผ่านมาแล้ว เดือนถัดไปจะแสดงในช่วงเจ็ดวันสุดท้ายของเดือนนี้' });
     Object.assign(messages.en, { plannerTeams: 'Planner teams', plannerTeamsHelp: 'Select one or more teams for a planner. Planners can assign and auto-schedule only these teams; shared services, song plans and roster edits require an admin.', plannerTeamsMigration: 'Run migration 006_planner_teams in Admin → System to configure planner teams.', noPlannerTeams: 'Ask an organization admin to select your planner teams.', plannerInviteHelp: 'Invite new planners as members, then select their planner role and teams after they join.', scheduler: 'Planner' });
@@ -827,7 +839,10 @@ if ($pageForbidden) http_response_code(403);
         updateTeamDrafts();
         for (const [index, control] of [...root.querySelectorAll('input, select, textarea, button, summary, a')].entries()) {
             const form = control.closest('form[data-form-key]');
-            control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}` : `control-${index}`;
+            const disclosure = control.closest('details[data-disclosure-key]');
+            control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}`
+                : disclosure ? `${disclosure.dataset.disclosureKey}-${[...disclosure.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}`
+                : `control-${index}`;
         }
         if (focusKey) [...root.querySelectorAll('[data-focus-key]')].find((control) => control.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
         if (scroll) { window.scrollTo(scroll.x, scroll.y); if (scroll.planner !== undefined && root.querySelector('.planner-scroll')) root.querySelector('.planner-scroll').scrollLeft = scroll.planner; }

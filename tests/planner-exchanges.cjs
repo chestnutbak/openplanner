@@ -5,27 +5,39 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'org_views', 'planner.php'), 'utf8');
 const viewSource = source.slice(source.indexOf('    async function viewPlanner()'));
-const h = (tag, attrs = {}, ...children) => ({ tag, ...attrs, children: children.flat().filter(Boolean) });
 const nodes = (node) => [node, ...(node.children || []).flatMap(nodes)];
+const h = (tag, attrs = {}, ...children) => ({
+    tag, ...attrs, children: children.flat().filter(Boolean),
+    dataset: { plannerKinds: attrs['data-planner-kinds'] || '' },
+    setAttribute(name, value) { this[name] = value; },
+    classList: { toggle(name, active) { this[name] = active; } },
+    querySelectorAll() { return nodes(this).filter((node) => node.tag === 'td'); },
+});
 
 async function main() {
-    const position = { id: 1, team_id: 1, name: 'Guitar', slots: 2 };
+    const position = { id: 1, team_id: 1, name: 'Guitar', slots: 4 };
+    const otherPosition = { id: 2, team_id: 2, name: 'Greeter', slots: 1 };
     const service = { id: 1, title: 'Sunday', service_date: '2030-01-01', service_time: '09:00',
         assignments: [
             { person_id: 1, position_id: 1, person: 'Alice', status: 'accepted', pending_exchanges: [
-                { kind: 'substitute', person: 'Bob' },
-                { kind: 'swap', person: 'Charlie', service: 'Next Sunday', date: '2030-02-01', time: '10:00' },
+                { id: 10, kind: 'substitute', person: 'Bob' },
+                { id: 11, kind: 'swap', person: 'Charlie', service: 'Next Sunday', date: '2030-02-01', time: '10:00' },
             ] },
-            { person_id: 2, position_id: 1, person: 'Dana', status: 'accepted', pending_exchanges: [] },
-        ], unavailable_person_ids: [] };
+            { person_id: 2, position_id: 1, person: 'Dana', status: 'accepted', pending_exchanges: [
+                { id: 11, kind: 'swap', person: 'Alice', service: 'Sunday', date: '2030-01-01', time: '09:00' },
+            ] },
+            { person_id: 3, position_id: 1, person: 'Eli', status: 'pending', pending_exchanges: [] },
+        ], unavailable_person_ids: [2] };
     const context = {
-        h, leaseActive: true, plannerDraft: null, plannerMonth: null, plannerTeam: '', lang: 'en',
-        data: { teams: [{ id: 1, name: 'Worship' }], positions: [position], position_pair_groups: [] },
+        h, leaseActive: true, plannerDraft: null, plannerMonth: null, plannerTeam: '', plannerHighlights: new Set(), lang: 'en',
+        data: { teams: [{ id: 1, name: 'Worship' }, { id: 2, name: 'Welcome' }], positions: [position, otherPosition], position_pair_groups: [] },
         get: async () => ({ services: [service], month: '2030-01', previous_month: null, next_month: '2030-02', database_now: '2030-01-01' }),
         t: (key) => ({ pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute',
             plannerSwapWith: 'With {name}: {service}', plannerSubstituteWith: 'Waiting for {name} to cover' }[key] || key),
-        teamPositions: () => [position], disabledTeamLeader: () => false, atLeast: () => false,
-        pairState: () => null, canPlanTeam: () => false, statusBadge: (status) => h('span', { text: status }),
+        teamPositions: (team) => team.id === 1 ? [position] : [otherPosition], disabledTeamLeader: () => false, atLeast: () => false,
+        pairState: () => null, canPlanTeam: () => true, statusBadge: (status) => h('span', { text: status }),
+        assignmentPicker: () => h('select', { text: 'Person selector' }),
+        scheduleDateParts: (date, time) => [date, time],
         fmtDate: (date, time) => [date, time].filter(Boolean).join(' '),
         act: (fn) => fn,
     };
@@ -38,7 +50,33 @@ async function main() {
     assert(rendered.includes('With Charlie: Next Sunday · 2030-02-01 10:00'));
     assert(rendered.includes('Alice'));
     assert(rendered.includes('Dana'));
-    assert.equal(rendered.filter((text) => text === 'accepted').length, 2);
+    assert(rendered.includes('accepted'));
+    assert(rendered.includes('pending'));
+    assert(rendered.includes('Worship'));
+    assert(rendered.includes('Welcome'));
+    assert(!rendered.includes('unassigned'));
+    assert(rendered.includes('+ addPerson'));
+    assert(rendered.includes('+ plannerAssign'));
+    assert(rendered.includes('pendingResponses: 3'));
+    const disclosures = nodes(view).filter((node) => node.tag === 'details' && node.class === 'planner-assign');
+    assert.equal(new Set(disclosures.map((node) => node['data-disclosure-key'])).size, disclosures.length);
+    const table = nodes(view).find((node) => node.tag === 'table');
+    const cells = nodes(table).filter((node) => node.tag === 'td');
+    assert.equal(cells[0].dataset.plannerKinds, 'openSlots pendingResponses conflicts');
+    assert.equal(cells[1].dataset.plannerKinds, 'openSlots');
+    const pending = nodes(view).find((node) => node.tag === 'button' && node.text === 'pendingResponses: 3');
+    pending.onclick({ currentTarget: pending });
+    assert.equal(pending['aria-pressed'], 'true');
+    assert.equal(cells[0].classList['planner-highlight'], true);
+    assert.equal(cells[1].classList['planner-highlight'], false);
+    const open = nodes(view).find((node) => node.tag === 'button' && node.text === 'openSlots: 2');
+    open.onclick({ currentTarget: open });
+    assert.equal(cells[1].classList['planner-highlight'], true);
+    pending.onclick({ currentTarget: pending });
+    assert.equal(cells[0].classList['planner-highlight'], true);
+    context.canPlanTeam = () => false;
+    const readOnly = await viewPlanner();
+    assert.equal(nodes(readOnly).filter((node) => node.tag === 'details' && node.class === 'planner-assign').length, 0);
     console.log('Planner exchange rendering tests passed');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

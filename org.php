@@ -501,7 +501,7 @@ try {
             $exchangesByAssignment = [];
             if ($plannerMonth && swapRequestsReady($db)) {
                 $pendingExchanges = $db->prepare(
-                    "SELECT r.request_kind, r.requester_person_id, r.requester_service_id, r.requester_position_id,
+                    "SELECT r.id, r.request_kind, r.requester_person_id, r.requester_service_id, r.requester_position_id,
                             r.target_person_id, r.target_service_id, r.target_position_id,
                             requester.name AS requester_name, target.name AS target_name,
                             rs.title AS requester_title, rs.service_date AS requester_date, rs.service_time AS requester_time,
@@ -518,13 +518,13 @@ try {
                 foreach ($pendingExchanges->fetchAll() as $exchange) {
                     $requesterKey = implode(':', [$exchange['requester_service_id'], $exchange['requester_position_id'], $exchange['requester_person_id']]);
                     $exchangesByAssignment[$requesterKey][] = [
-                        'kind' => $exchange['request_kind'], 'person' => $exchange['target_name'],
+                        'id' => (int) $exchange['id'], 'kind' => $exchange['request_kind'], 'person' => $exchange['target_name'],
                         'service' => $exchange['target_title'], 'date' => $exchange['target_date'], 'time' => $exchange['target_time'],
                     ];
                     if ($exchange['request_kind'] === 'swap') {
                         $targetKey = implode(':', [$exchange['target_service_id'], $exchange['target_position_id'], $exchange['target_person_id']]);
                         $exchangesByAssignment[$targetKey][] = [
-                            'kind' => 'swap', 'person' => $exchange['requester_name'],
+                            'id' => (int) $exchange['id'], 'kind' => 'swap', 'person' => $exchange['requester_name'],
                             'service' => $exchange['requester_title'], 'date' => $exchange['requester_date'], 'time' => $exchange['requester_time'],
                         ];
                     }

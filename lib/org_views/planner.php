@@ -143,6 +143,7 @@
         return h('div', { class: 'stack' }, h('p', { class: 'muted', text: t('autoHelp') }), h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), onclick: perform }), errorBox, out);
     }
 
+    const plannerHighlights = new Set();
     async function viewPlanner() {
         if (!leaseActive) {
             try { await acquirePlannerLease(); }
@@ -185,7 +186,7 @@
                 h('button', { class: 'button', type: 'button', text: t('currentMonth'), onclick: changeMonth(null) }),
                 h('button', { class: 'button', type: 'button', text: t('nextMonth'), onclick: changeMonth(next_month) })),
             h('div', { class: 'field' }, teamFilter),
-            h('button', { class: 'button', type: 'button', text: t('autoSchedule'), disabled: !!plannerDraft, onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
+            h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), disabled: !!plannerDraft, onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
             h('details', { class: 'section-details planner-help' }, h('summary', { text: t('help') }),
                 h('p', { class: 'muted', text: t('plannerHelp') }), h('p', { class: 'muted', text: t('schedulingHelp') }), h('p', { class: 'muted', text: t('plannerFilterHelp') })));
         const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
@@ -195,6 +196,7 @@
         const positionIds = new Set(visiblePositions.map((position) => position.id));
         const hasConflict = (service, assignment) => assignment.status !== 'declined' && (assignment.leader_conflict || service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date));
         let openSlots = 0, pending = 0, conflicts = 0;
+        const pendingRequests = new Set();
         for (const service of services) {
             const assignments = service.assignments.filter((assignment) => positionIds.has(assignment.position_id));
             const countedGroups = new Set();
@@ -207,10 +209,23 @@
                 } else openSlots += Math.max(0, position.slots - assignments.filter((assignment) => assignment.position_id === position.id && assignment.status !== 'declined').length);
             }
             pending += assignments.filter((assignment) => assignment.status === 'pending').length;
+            for (const assignment of assignments) {
+                for (const exchange of assignment.pending_exchanges || []) pendingRequests.add(exchange.id);
+            }
             conflicts += assignments.filter((assignment) => hasConflict(service, assignment)).length;
         }
-        const summary = h('p', { class: 'planner-summary', role: 'status' },
-            ...[[openSlots, 'openSlots'], [pending, 'pendingResponses'], [conflicts, 'conflicts']].map(([count, label]) => h('span', { text: `${t(label)}: ${count}` })));
+        pending += pendingRequests.size;
+        const summary = h('div', { class: 'planner-summary', role: 'group', 'aria-label': t('plannerHighlights') },
+            ...[[openSlots, 'openSlots'], [pending, 'pendingResponses'], [conflicts, 'conflicts']].map(([count, label]) => h('button', {
+                type: 'button', text: `${t(label)}: ${count}`, 'aria-pressed': String(plannerHighlights.has(label)),
+                onclick: (event) => {
+                    if (plannerHighlights.has(label)) plannerHighlights.delete(label); else plannerHighlights.add(label);
+                    event.currentTarget.setAttribute('aria-pressed', String(plannerHighlights.has(label)));
+                    for (const cell of table.querySelectorAll('td[data-planner-kinds]')) {
+                        cell.classList.toggle('planner-highlight', cell.dataset.plannerKinds.split(' ').some((kind) => plannerHighlights.has(kind)));
+                    }
+                },
+            })));
         const draftControls = plannerDraft ? h('div', { class: 'card stack' },
             h('strong', { text: t('draftTitle') }), h('p', { class: 'muted', text: t('draftHelp') }),
             h('div', { class: 'row' },
@@ -235,18 +250,31 @@
                 ? bases[0] : positions.map((p) => p.name).join(' / ');
             rowsForPositions.push({ positions, name });
         }
-        const rows = rowsForPositions.map(({ positions, name }) => {
+        let lastTeamId = null;
+        const rowGroups = [];
+        for (const { positions, name } of rowsForPositions) {
             const position = positions[0];
             const ids = new Set(positions.map((p) => p.id));
-            return h('tr', {},
-            h('th', { scope: 'row' }, h('div', { class: 'name', text: name }), h('div', { class: 'muted', text: data.teams.find((team) => team.id === position.team_id)?.name || '' })),
+            if (lastTeamId !== position.team_id) {
+                rowGroups.push([h('tr', { class: 'planner-team' }, h('th', { scope: 'rowgroup', colspan: services.length + 1 },
+                    h('span', { text: data.teams.find((team) => team.id === position.team_id)?.name || '' })))]);
+            }
+            lastTeamId = position.team_id;
+            const row = h('tr', {},
+            h('th', { scope: 'row' }, h('div', { class: 'name', text: name })),
             services.map((service) => {
                 const assignments = service.assignments.filter((assignment) => ids.has(assignment.position_id));
                 const removedAssignments = (service.removed_assignments || []).filter((assignment) => ids.has(assignment.position_id));
                 const filledSlots = assignments.filter((assignment) => assignment.status !== 'declined').length;
                 const pair = pairState(service, position.id);
                 const incomplete = pair?.active.length === 1 && pairState(service, pair.group.pairs[pair.active[0]][0])?.incomplete;
-                return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
+                const hasOpenSlot = !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots;
+                const kinds = [
+                    hasOpenSlot ? 'openSlots' : '',
+                    assignments.some((assignment) => assignment.status === 'pending' || assignment.pending_exchanges?.length) ? 'pendingResponses' : '',
+                    assignments.some((assignment) => hasConflict(service, assignment)) ? 'conflicts' : '',
+                ].filter(Boolean);
+                return h('td', { 'data-planner-kinds': kinds.join(' '), class: kinds.some((kind) => plannerHighlights.has(kind)) ? 'planner-highlight' : '' }, assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), assignment.draft ? h('span', { class: 'badge', text: t('draftAssignment') }) : statusBadge(assignment.status),
                     ...(assignment.pending_exchanges || []).map((exchange) => h('div', { class: 'planner-exchange' },
                         h('span', { class: 'badge schedule-exchange-badge', text: t(exchange.kind === 'swap' ? 'pendingSwap' : 'pendingSubstitute') }),
@@ -266,7 +294,7 @@
                             else next.removals.push({ id: assignment.id, status: assignment.status });
                             await updatePlannerDraft(next);
                         } finally { button.disabled = false; }
-                    }) }) : null)) : h('p', { class: 'muted', text: t('unassigned') }),
+                    }) }) : null)),
                     removedAssignments.map((assignment) => h('div', { class: 'item' },
                         h('div', { class: 'name', text: assignment.person }), h('span', { class: 'badge', text: t('draftRemoved') }),
                         positions.length > 1 ? h('div', { class: 'muted', text: assignment.position }) : null,
@@ -276,16 +304,19 @@
                             finally { button.disabled = false; }
                         }) }))),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
-                    !pair?.conflict && (positions.length > 1 || !pair?.blocked) && filledSlots < position.slots && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
-                        ? assignmentPicker(service, position, positions.length > 1 ? positions : null, name, plannerDraft ? async (addition) => {
-                            await updatePlannerDraft({ ...plannerDraft, additions: [...plannerDraft.additions, addition] });
-                        } : null) : null);
+                    hasOpenSlot && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
+                        ? h('details', { class: 'planner-assign', 'data-disclosure-key': `planner-${service.id}-${positions.map((p) => p.id).join('-')}` },
+                            h('summary', { text: `+ ${t(filledSlots ? 'addPerson' : 'plannerAssign')}` }),
+                            assignmentPicker(service, position, positions.length > 1 ? positions : null, name, plannerDraft ? async (addition) => {
+                                await updatePlannerDraft({ ...plannerDraft, additions: [...plannerDraft.additions, addition] });
+                            } : null)) : null);
             }));
-        });
+            rowGroups[rowGroups.length - 1].push(row);
+        }
         const table = h('table', { class: 'planner-table', 'aria-label': t('masterPlanner') },
             h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: t('positions') }), services.map((service) => h('th', { scope: 'col' },
-                h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: fmtDate(service.service_date, service.service_time) || t('undated') }))))),
-            h('tbody', {}, rows));
+                h('div', { class: 'name', text: service.title }), h('div', { class: 'muted', text: scheduleDateParts(service.service_date, service.service_time).join(' · ') }))))),
+            rowGroups.map((rows) => h('tbody', {}, rows)));
         return h('div', { class: 'stack' }, navigation, draftControls, summary,
             h('div', { class: 'planner-scroll', tabindex: '0', role: 'region', 'aria-label': t('masterPlanner') }, table));
     }
