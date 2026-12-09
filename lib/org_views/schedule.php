@@ -6,6 +6,7 @@
         const serviceAvailability = await get('service_availability');
         const signup = await get('signup');
         const exchanges = await get('swap_exchange');
+        const assignmentDetails = (position, date, time, title) => [position, fmtDate(date, time), title].filter(Boolean).join(' · ');
         const openUnavailable = (assignment) => {
             const swapOptions = (exchanges.options || []).filter((option) => Number(option.position_id) === Number(assignment.position_id));
             const substituteOptions = (exchanges.substitute_people || []).filter((person) => Number(person.position_id) === Number(assignment.position_id));
@@ -16,7 +17,7 @@
                 h('option', { value: '', text: t('chooseAssignment') }),
                 ...swapOptions.map((option) => h('option', {
                     value: `${option.service_id}:${option.position_id}`,
-                    text: `${option.title} · ${fmtDate(option.service_date, option.service_time)} · ${option.position} — ${option.person}`,
+                    text: `${assignmentDetails(option.position, option.service_date, option.service_time, option.title)} — ${option.person}`,
                 })));
             const error = h('p', { class: 'message error', role: 'alert' });
             const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !substituteOptions.length, onclick: act(async () => {
@@ -47,7 +48,7 @@
             }) });
             const content = h('form', { class: 'stack', onsubmit: (event) => event.preventDefault() },
                 h('p', { class: 'muted', text: t('unavailableHelp') }),
-                h('div', { class: 'item', text: `${assignment.title} · ${fmtDate(assignment.service_date, assignment.service_time)} · ${assignment.team} – ${assignment.position}` }),
+                h('div', { class: 'item', text: `${assignmentDetails(assignment.position, assignment.service_date, assignment.service_time, assignment.title)} · ${assignment.team}` }),
                 h('div', { class: 'item stack' }, h('h3', { text: t('requestSubstitute') }),
                     h('p', { class: 'muted', text: t('substituteHelp') }),
                     substituteOptions.length ? field(t('chooseSubstitute'), substituteSelect) : h('p', { class: 'muted', text: t('noSubstituteOptions') }),
@@ -61,8 +62,8 @@
             (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
         };
         const items = me.assignments.map((a) => h('div', { class: 'item' },
-            h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
-            h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
+            h('div', { class: 'row between' }, h('span', { class: 'name', text: a.position }), statusBadge(a.status)),
+            h('div', { class: 'muted', text: [fmtDate(a.service_date, a.service_time), a.title, a.team].filter(Boolean).join(' · ') }),
             a.status === 'accepted' ? h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'button small', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) })) : null,
             a.status === 'pending' ? assignmentResponse(a) : null));
         let opener;
@@ -116,7 +117,7 @@
             for (const { request, incoming } of requests) {
                 const swap = request.request_kind === 'swap';
                 const heading = incoming ? (swap ? 'exchangeIncomingSwap' : 'exchangeIncomingSub') : (swap ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub');
-                const describe = (side) => [request[`${side}_service`], fmtDate(request[`${side}_date`], request[`${side}_time`]), request[`${side}_position`]].filter(Boolean).join(' · ');
+                const describe = (side) => assignmentDetails(request[`${side}_position`], request[`${side}_date`], request[`${side}_time`], request[`${side}_service`]);
                 const details = swap
                     ? [h('div', { text: `${t('exchangeYouTake')}: ${describe(incoming ? 'requester' : 'target')}` }),
                         h('div', { text: `${t('exchangeTheyTake')}: ${describe(incoming ? 'target' : 'requester')}` })]
