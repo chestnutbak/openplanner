@@ -196,7 +196,16 @@ try {
                       WHERE pe.org_id = ? AND pe.active = 1 AND pe.id <> ? ORDER BY pe.name, pp.position_id'
                 );
                 $substituteRows->execute([$orgId, $person['id']]);
-                $substitutePeople = $substituteRows->fetchAll();
+                foreach ($substituteRows->fetchAll() as $substitutePerson) {
+                    $eligible = true;
+                    foreach ($own as $ownAssignment) {
+                        if (personAssignedToService($db, (int) $substitutePerson['person_id'], (int) $ownAssignment['service_id'])) {
+                            $eligible = false;
+                            break;
+                        }
+                    }
+                    if ($eligible) $substitutePeople[] = $substitutePerson;
+                }
             }
             $incoming = [];
             $outgoing = [];
