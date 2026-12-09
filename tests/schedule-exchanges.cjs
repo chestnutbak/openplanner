@@ -8,6 +8,7 @@ const viewSource = source.slice(0, source.indexOf('    function assignmentRespon
 const h = (tag, attrs = {}, ...children) => ({
     tag, ...attrs, children: children.flat().filter(Boolean),
     setAttribute(name, value) { this[name] = value; },
+    focus() {},
 });
 const assignment = (id, date, time, position) => ({
     id, service_id: id, position_id: id, service_date: date, service_time: time,
@@ -44,8 +45,10 @@ async function main() {
     const context = {
         h, lang: 'en', orgId: 1, mySettingsOpen: false, mySettingsTab: 'availability',
         scheduleDateParts: (date, time) => [date || 'No date', time].filter(Boolean),
+        fmtDate: (date, time) => [date, time].filter(Boolean).join(' '),
         t: (key) => ({
-            pendingSwap: 'Pending swap', swapRequestBadge: 'Swap request', withdrawRequest: 'Withdraw request',
+            pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute', pendingExchanges: 'Pending requests',
+            swapRequestBadge: 'Swap request', substituteRequestBadge: 'Substitute request', withdrawRequest: 'Withdraw request',
             exchangeOutgoingSwap: 'Waiting for {name} to swap', exchangeOutgoingSub: 'Waiting for {name} to cover',
             exchangeIncomingSwap: '{name} asks to swap', exchangeIncomingSub: '{name} asks for cover',
             exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take',
@@ -55,7 +58,10 @@ async function main() {
         act: (fn) => fn, render: async () => {}, statusBadge: (status) => h('span', { text: status }),
         assignmentResponse: () => h('div'), schedulingSettings: () => h('div'),
         servingLimitsEditor: () => h('div'), availabilityEditor: () => h('div'),
+        field: (label, input) => h('div', { label }, input),
     };
+    let modalContent;
+    context.showDialog = (title, content) => { modalContent = content; return { close() {} }; };
     const viewMy = vm.runInNewContext(`${viewSource}\nviewMy`, context);
     const rows = (view) => view.children[0].children.filter((child) => child.class?.includes('schedule-assignment'));
     let view = await viewMy();
@@ -65,9 +71,11 @@ async function main() {
     assert.equal(descendants(view).some((node) => node.text === 'Swap / substitute'), false);
     assert(texts(list[0]).some((text) => text.includes('They would take: Guitar')));
     assert(texts(list[3]).some((text) => text.includes('You would take: Guitar')));
-    assert(texts(list[3]).includes('Pending swap'));
+    assert(texts(list[3]).includes('Pending requests'));
     assert.equal(descendants(list[3]).filter((node) => node.tag === 'button').length, 2);
-    assert(texts(list[4]).includes('Pending swap'));
+    assert(texts(list[4]).includes('Pending substitute'));
+    assert(texts(list[2]).includes('Substitute request'));
+    assert(texts(list[0]).includes('Swap request'));
 
     await descendants(list[3]).find((node) => node['aria-label'] === 'Withdraw request: Volunteer 11').onclick();
     assert.deepEqual(posts.pop(), { action: 'swap_withdraw', request_id: 11 });
@@ -82,6 +90,33 @@ async function main() {
     list = rows(view);
     assert(texts(list[1]).includes('accepted'));
     assert(texts(list[1]).includes('I am Unavailable'));
+
+    data.swap_exchange.options = [
+        { requester_service_id: 2, requester_position_id: 2, service_id: 10, position_id: 2, person_id: 20, person: 'Eligible swap', position: 'Vocals', title: 'Other service' },
+        { requester_service_id: 1, requester_position_id: 2, service_id: 11, position_id: 2, person_id: 21, person: 'Other assignment', position: 'Vocals', title: 'Different service' },
+    ];
+    data.swap_exchange.substitute_people = [
+        { requester_service_id: 2, position_id: 2, person_id: 30, name: 'Eligible substitute' },
+        { requester_service_id: 1, position_id: 2, person_id: 31, name: 'Other substitute' },
+    ];
+    view = await viewMy();
+    list = rows(view);
+    descendants(list[0]).find((node) => node.text === 'I am Unavailable').onclick();
+    let selects = descendants(modalContent).filter((node) => node.tag === 'select');
+    assert(texts(selects[0]).includes('Eligible substitute'));
+    assert(!texts(selects[0]).includes('Other substitute'));
+    assert(texts(selects[1]).some((text) => text.includes('Eligible swap')));
+    assert(!texts(selects[1]).some((text) => text.includes('Other assignment')));
+    selects[0].value = '30';
+    await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSubstitute').onclick();
+    assert.deepEqual(posts.pop(), { action: 'swap_request', kind: 'substitute', target_service_id: 2,
+        target_position_id: 2, target_person_id: 30, requester_service_id: 2, requester_position_id: 2 });
+    descendants(list[0]).find((node) => node.text === 'I am Unavailable').onclick();
+    selects = descendants(modalContent).filter((node) => node.tag === 'select');
+    selects[1].value = '10:2:20';
+    await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSwap').onclick();
+    assert.deepEqual(posts.pop(), { action: 'swap_request', kind: 'swap', target_service_id: 10,
+        target_position_id: 2, target_person_id: 20, requester_service_id: 2, requester_position_id: 2 });
     console.log('Schedule exchange tests passed');
 }
 

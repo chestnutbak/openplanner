@@ -115,26 +115,32 @@ if ($pageForbidden) http_response_code(403);
         .schedule-exchange-note { font-style: italic; }
         .schedule-incoming { background: #f3f6fd; box-shadow: inset 3px 0 #91a5d2; }
         html[data-theme="dark"] .schedule-incoming { background: #202c41; box-shadow: inset 3px 0 #7892c8; }
-        .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+        .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; min-width: 0; }
         .schedule-actions .message:empty { display: none; }
         .schedule-response { gap: 4px; }
-        .schedule-action { position: relative; isolation: isolate; display: inline-flex; min-width: 0; max-width: 100%; min-height: 32px; align-items: center; justify-content: center; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+        .schedule-response .row { gap: 12px; }
+        .schedule-action { position: relative; isolation: isolate; display: inline-flex; min-width: 0; max-width: 100%; min-height: 32px; align-items: center; justify-content: center; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
         body main .schedule-actions .schedule-action { min-height: 32px !important; }
         .schedule-action:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
         .schedule-action:disabled { cursor: wait; opacity: .6; }
         .schedule-accept { color: #1a6035; }
         .schedule-accept::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 6px; background: #e2f4e7; }
         .schedule-accept:hover:not(:disabled)::before { background: #ccebd5; }
-        .schedule-decline { color: var(--crimson); }
-        .schedule-decline:hover:not(:disabled), .schedule-withdraw:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .schedule-decline { border: 1px solid #e8b3bd; color: var(--crimson); background: #fff; }
+        .schedule-decline:hover:not(:disabled) { border-color: #c76b7d; background: #fbe5e8; }
+        .schedule-unavailable { border: 1px solid transparent; color: #dc2626; background: transparent; font-weight: 500; }
+        .schedule-unavailable:hover:not(:disabled), .schedule-unavailable:focus:not(:disabled) { border-color: #fecaca; background: #fef2f2; }
+        .schedule-withdraw:hover { text-decoration: underline; text-underline-offset: 3px; }
         .schedule-withdraw { color: var(--link); }
         html[data-theme="dark"] .schedule-accept { color: #b6efc8; }
         html[data-theme="dark"] .schedule-accept::before { background: #183d30; }
         html[data-theme="dark"] .schedule-accept:hover:not(:disabled)::before { background: #24543f; }
+        html[data-theme="dark"] .schedule-decline { border-color: #a65c73; color: #ffd1da; background: #201b24; }
+        html[data-theme="dark"] .schedule-decline:hover:not(:disabled) { border-color: #db91a1; background: #4a2534; }
         @media (max-width: 600px) {
             .schedule-assignment { grid-template-columns: 90px minmax(0, 1fr); }
             .schedule-actions { grid-column: 2; justify-content: flex-start; }
-            .schedule-actions > .schedule-action { margin-left: -8px; }
+            .schedule-actions > .schedule-withdraw { margin-left: -8px; }
         }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
@@ -156,6 +162,9 @@ if ($pageForbidden) http_response_code(403);
         .planner-table .message:empty { display: none; }
         .planner-table .item .badge { margin-top: 2px; background: transparent; font-weight: 400; }
         .planner-table .item .badge.declined { font-weight: 600; }
+        .planner-table .item .schedule-exchange-badge { background: #fff3cd; font-weight: 600; }
+        html[data-theme="dark"] .planner-table .item .schedule-exchange-badge { background: #594115; }
+        .planner-exchange { margin-top: 4px; font-size: .8125rem; }
         @media (max-width: 1199px) {
             .planner-table { table-layout: auto; }
             .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
@@ -252,8 +261,9 @@ if ($pageForbidden) http_response_code(403);
         @media (min-width: 700px) { main { padding-top: 28px; } }
         @media (pointer: coarse) {
             .button.small, summary { min-height: 44px; }
-            body main .schedule-actions .schedule-action { min-height: 44px !important; }
-            .schedule-accept::before { inset: 6px 0; }
+            body main .schedule-actions .schedule-action { min-width: 44px; }
+            .schedule-action::after { content: ''; position: absolute; inset: -6px 0; }
+            .schedule-decline::after, .schedule-unavailable::after { inset: -7px -1px; }
         }
     </style>
 </head>
@@ -330,12 +340,12 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { volunteerSignup: 'ลงชื่อรับใช้', openSignup: 'เปิดรับลงชื่อ', closeSignup: 'ปิดรับลงชื่อ', requestPosition: 'ขอรับตำแหน่งนี้', withdrawRequest: 'ถอนคำขอ', signupPending: 'รออนุมัติ', signupApproved: 'อนุมัติแล้ว', signupRejected: 'ปฏิเสธ', signupRequests: 'คำขอลงชื่อ', approve: 'อนุมัติ', reject: 'ปฏิเสธ', noSignupOpen: 'ไม่มีการนมัสการที่เปิดรับลงชื่อ' });
     Object.assign(messages.en, { swapSubstitute: 'Swap / substitute', iAmUnavailable: 'I am Unavailable', unavailableHelp: 'Choose a substitute for this position or an accepted assignment to swap. The selected person must accept the request.', chooseAssignment: 'Assignment to swap', chooseSubstitute: 'Person to substitute', requestSubstitute: 'Request substitute', requestSwap: 'Request swap', chooseOwnAssignment: 'Choose your assignment', incomingRequests: 'Incoming exchange requests', outgoingRequests: 'Outgoing exchange requests', acceptSwap: 'Accept exchange', rejectSwap: 'Reject exchange', noExchangeOptions: 'No other accepted assignments are available.', noExchangeRequests: 'No exchange requests.' });
     Object.assign(messages.th, { swapSubstitute: 'สลับ / ทดแทน', iAmUnavailable: 'ฉันไม่สะดวก', unavailableHelp: 'เลือกผู้ทดแทนสำหรับตำแหน่งนี้ หรือเลือกเวรที่ได้รับตอบรับเพื่อแลกเปลี่ยน บุคคลที่เลือกต้องตอบรับคำขอ', chooseAssignment: 'เวรที่ต้องการแลก', chooseSubstitute: 'ผู้ทดแทน', requestSubstitute: 'ขอผู้รับใช้แทน', requestSwap: 'ขอแลกเวร', chooseOwnAssignment: 'เลือกเวรของคุณ', incomingRequests: 'คำขอสลับ/ทดแทนเข้ามา', outgoingRequests: 'คำขอสลับ/ทดแทนที่ส่งไป', acceptSwap: 'ตอบรับการสลับ', rejectSwap: 'ปฏิเสธการสลับ', noExchangeOptions: 'ไม่มีเวรที่ได้รับตอบรับจากผู้อื่นให้เลือก', noExchangeRequests: 'ไม่มีคำขอสลับหรือทดแทน' });
-    Object.assign(messages.en, { pendingSwap: 'Pending swap', swapRequestBadge: 'Swap request' });
-    Object.assign(messages.th, { pendingSwap: 'รอการสลับ / ทดแทน', swapRequestBadge: 'คำขอสลับ / ทดแทน' });
+    Object.assign(messages.en, { pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute', pendingExchanges: 'Pending requests', swapRequestBadge: 'Swap request', substituteRequestBadge: 'Substitute request', plannerSwapWith: 'With {name}: {service}', plannerSubstituteWith: 'Waiting for {name} to cover' });
+    Object.assign(messages.th, { pendingSwap: 'รอการแลกเวร', pendingSubstitute: 'รอผู้ทดแทน', pendingExchanges: 'คำขอที่รอตอบ', swapRequestBadge: 'คำขอแลกเวร', substituteRequestBadge: 'คำขอรับใช้แทน', plannerSwapWith: 'แลกกับ {name}: {service}', plannerSubstituteWith: 'รอ {name} รับใช้แทน' });
     Object.assign(messages.en, { exchangeHelp: 'To request a swap or substitute, select “I am Unavailable” on an accepted assignment. Your schedule changes only after the other person accepts.', exchangeEmpty: 'No pending requests.', exchangeIncomingSwap: '{name} asks to swap assignments with you', exchangeIncomingSub: '{name} asks you to cover their assignment', exchangeOutgoingSwap: 'Waiting for {name} to accept your swap request', exchangeOutgoingSub: 'Waiting for {name} to cover your assignment', exchangeCover: 'Assignment needing cover', exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take', acceptRequest: 'Accept request', declineRequest: 'Decline request' });
     Object.assign(messages.th, { exchangeHelp: 'หากต้องการแลกเวรหรือหาผู้ทดแทน ให้เลือก “ฉันไม่สะดวก” ในเวรที่ตอบรับแล้ว ตารางจะเปลี่ยนเมื่ออีกฝ่ายตอบรับเท่านั้น', exchangeEmpty: 'ไม่มีคำขอที่รอตอบ', exchangeIncomingSwap: '{name} ขอแลกเวรกับคุณ', exchangeIncomingSub: '{name} ขอให้คุณรับใช้แทน', exchangeOutgoingSwap: 'กำลังรอ {name} ตอบรับคำขอแลกเวรของคุณ', exchangeOutgoingSub: 'กำลังรอ {name} ตอบรับคำขอรับใช้แทน', exchangeCover: 'เวรที่ต้องการผู้ทดแทน', exchangeYouTake: 'คุณจะรับเวร', exchangeTheyTake: 'อีกฝ่ายจะรับเวร', acceptRequest: 'ตอบรับคำขอ', declineRequest: 'ปฏิเสธคำขอ' });
-    Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this assignment for you.', swapHelp: 'Exchange this assignment for someone else’s assignment at another service.', noSubstituteOptions: 'No eligible substitutes are available.' });
-    Object.assign(messages.th, { substituteHelp: 'ขอให้ใครสักคนรับใช้แทนคุณในเวรนี้', swapHelp: 'แลกเวรนี้กับเวรของผู้อื่นในการนมัสการอื่น', noSubstituteOptions: 'ไม่มีผู้ทดแทนที่มีคุณสมบัติให้เลือก' });
+    Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this assignment; you do not take one of theirs.', swapHelp: 'Exchange assignments: they cover this service and you take theirs at another service.', noSubstituteOptions: 'No eligible substitutes are available.' });
+    Object.assign(messages.th, { substituteHelp: 'ขอให้ผู้อื่นรับใช้แทนในเวรนี้ โดยคุณไม่ต้องรับเวรของเขา', swapHelp: 'แลกเวรกัน: เขารับเวรนี้แทนคุณ และคุณรับเวรของเขาในการนมัสการอื่น', noSubstituteOptions: 'ไม่มีผู้ทดแทนที่มีคุณสมบัติให้เลือก' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', discardChanges: 'Discard your unsaved changes?', autoSaved: 'Changes save automatically.', copyLink: 'Copy link', copied: 'Link copied.', copyFailed: 'Could not copy. Select the link and copy it manually.', declineHelp: 'Declining tells your planner that you cannot serve. Your note is optional.', searchServices: 'Search title or date', allServices: 'All services', upcomingServices: 'Upcoming', pastServices: 'Past', noServiceMatch: 'No matching services.', openSlots: 'Open slots', pendingResponses: 'Pending responses', conflicts: 'Assignments with conflicts', viewServices: 'View services', rosterHelp: 'Ask an organization admin to add or link your roster entry. You can still view services.', noServicesHelp: 'No services yet. An organization admin can add the first service.', noPositionsHelp: 'Add a team and positions in Settings > Teams to start planning.' });
     Object.assign(messages.th, { unsaved: 'มีการแก้ไขที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', discardChanges: 'ละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', autoSaved: 'บันทึกการเปลี่ยนแปลงอัตโนมัติ', copyLink: 'คัดลอกลิงก์', copied: 'คัดลอกลิงก์แล้ว', copyFailed: 'คัดลอกไม่สำเร็จ กรุณาเลือกลิงก์แล้วคัดลอกด้วยตนเอง', declineHelp: 'การปฏิเสธจะแจ้งผู้วางแผนว่าคุณรับใช้ไม่ได้ ระบุเหตุผลได้หากต้องการ', searchServices: 'ค้นหาชื่อหรือวันที่', allServices: 'ทุกการนมัสการ', upcomingServices: 'กำลังจะมาถึง', pastServices: 'ที่ผ่านมาแล้ว', noServiceMatch: 'ไม่พบการนมัสการที่ตรงกัน', openSlots: 'ตำแหน่งที่ยังว่าง', pendingResponses: 'รอการตอบรับ', conflicts: 'เวรที่มีข้อขัดแย้ง', viewServices: 'ดูการนมัสการ', rosterHelp: 'ขอให้ผู้ดูแลองค์กรเพิ่มหรือเชื่อมโยงชื่อของคุณ คุณยังดูการนมัสการได้', noServicesHelp: 'ยังไม่มีการนมัสการ ผู้ดูแลองค์กรเพิ่มการนมัสการแรกได้', noPositionsHelp: 'เพิ่มทีมและตำแหน่งใน การตั้งค่า > ทีม เพื่อเริ่มวางแผน' });
     Object.assign(messages.en, { accessUnavailable: 'This page requires organization access. Ask an organization admin if you need additional permissions.', memberRoleHelp: 'Members can respond to their own assignments and manage their availability.', adminRoleHelp: 'Admins manage people, teams, services, song plans and organization access.', ownerRoleHelp: 'Owners have admin access and can also manage organization ownership.', plannerFilterHelp: 'The team filter changes the chart and totals only. Auto-schedule still previews all teams you are allowed to plan.' });

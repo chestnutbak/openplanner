@@ -12,15 +12,15 @@
             return h('div', { class: 'schedule-assignment-date' }, h('span', { class: 'name', text: dateText }), dayTime ? h('span', { class: 'muted', text: dayTime }) : null);
         };
         const openUnavailable = (assignment) => {
-            const swapOptions = (exchanges.options || []).filter((option) => Number(option.position_id) === Number(assignment.position_id));
-            const substituteOptions = (exchanges.substitute_people || []).filter((person) => Number(person.position_id) === Number(assignment.position_id));
+            const swapOptions = (exchanges.options || []).filter((option) => Number(option.requester_service_id) === Number(assignment.service_id) && Number(option.requester_position_id) === Number(assignment.position_id));
+            const substituteOptions = (exchanges.substitute_people || []).filter((person) => Number(person.requester_service_id) === Number(assignment.service_id) && Number(person.position_id) === Number(assignment.position_id));
             const substituteSelect = h('select', { required: true, 'aria-label': t('chooseSubstitute') },
                 h('option', { value: '', text: t('chooseSubstitute') }),
                 ...substituteOptions.map((person) => h('option', { value: person.person_id, text: person.name })));
             const swapSelect = h('select', { required: true, 'aria-label': t('chooseAssignment') },
                 h('option', { value: '', text: t('chooseAssignment') }),
                 ...swapOptions.map((option) => h('option', {
-                    value: `${option.service_id}:${option.position_id}`,
+                    value: `${option.service_id}:${option.position_id}:${option.person_id}`,
                     text: `${assignmentDetails(option.position, option.service_date, option.service_time, option.title)} — ${option.person}`,
                 })));
             const error = h('p', { class: 'message error', role: 'alert' });
@@ -39,11 +39,12 @@
             }) });
             const swap = h('button', { class: 'button', type: 'button', text: t('requestSwap'), disabled: !swapOptions.length, onclick: act(async () => {
                 if (!swapSelect.value) { error.textContent = t('chooseAssignment'); return; }
-                const [targetServiceId, targetPositionId] = swapSelect.value.split(':').map(Number);
+                const [targetServiceId, targetPositionId, targetPersonId] = swapSelect.value.split(':').map(Number);
                 await post('swap_request', {
                     kind: 'swap',
                     target_service_id: targetServiceId,
                     target_position_id: targetPositionId,
+                    target_person_id: targetPersonId,
                     requester_service_id: assignment.service_id,
                     requester_position_id: assignment.position_id,
                 });
@@ -83,6 +84,10 @@
         const outgoingDetails = (requests) => requests.map((request) => h('div', {},
             h('div', { class: 'muted schedule-exchange-note', text: t(request.request_kind === 'swap' ? 'exchangeOutgoingSwap' : 'exchangeOutgoingSub').replace('{name}', request.target_person) }),
             request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeYouTake')}: ${swapSideDetails(request, 'target')}` }) : null));
+        const outgoingBadge = (requests) => {
+            const kinds = new Set(requests.map((request) => request.request_kind));
+            return t(kinds.size > 1 ? 'pendingExchanges' : kinds.has('substitute') ? 'pendingSubstitute' : 'pendingSwap');
+        };
         const entries = me.assignments.map((assignment) => ({
             date: assignment.service_date, time: assignment.service_time,
             row: () => {
@@ -91,12 +96,12 @@
                     scheduleDate(assignment.service_date, assignment.service_time),
                     h('div', { class: 'schedule-assignment-details' },
                         h('div', { class: 'row' }, h('span', { class: 'name', text: assignment.position }),
-                            requests.length ? h('span', { class: 'badge schedule-exchange-badge', text: t('pendingSwap') }) : statusBadge(assignment.status)),
+                            requests.length ? h('span', { class: 'badge schedule-exchange-badge', text: outgoingBadge(requests) }) : statusBadge(assignment.status)),
                         h('div', { class: 'muted', text: [assignment.title, assignment.team].filter(Boolean).join(' · ') }),
                         ...outgoingDetails(requests)),
                     assignment.status === 'accepted'
                         ? h('div', { class: 'schedule-actions' }, ...(requests.length ? requests.map((request) => withdraw(request, requests.length > 1))
-                            : [h('button', { class: 'schedule-action schedule-decline', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(assignment) })]))
+                            : [h('button', { class: 'schedule-action schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(assignment) })]))
                         : assignment.status === 'pending' ? h('div', { class: 'schedule-actions' }, assignmentResponse(assignment)) : null);
             },
         }));
@@ -111,7 +116,7 @@
                     scheduleDate(request.requester_date, request.requester_time),
                     h('div', { class: 'schedule-assignment-details' },
                         h('div', { class: 'row' }, h('span', { class: 'name', text: request.requester_position }),
-                            h('span', { class: 'badge schedule-exchange-badge', text: t('pendingSwap') })),
+                            h('span', { class: 'badge schedule-exchange-badge', text: outgoingBadge([request]) })),
                         h('div', { class: 'muted', text: [request.requester_service, request.requester_team].filter(Boolean).join(' · ') }),
                         ...outgoingDetails([request])),
                     h('div', { class: 'schedule-actions' }, withdraw(request))),
@@ -125,7 +130,7 @@
                     scheduleDate(request[`${side}_date`], request[`${side}_time`]),
                     h('div', { class: 'schedule-assignment-details' },
                         h('div', { class: 'row' }, h('span', { class: 'name', text: request[`${side}_position`] }),
-                            h('span', { class: 'badge schedule-exchange-badge', text: t('swapRequestBadge') })),
+                            h('span', { class: 'badge schedule-exchange-badge', text: t(request.request_kind === 'swap' ? 'swapRequestBadge' : 'substituteRequestBadge') })),
                         h('div', { class: 'muted', text: [request[`${side}_service`], request[`${side}_team`]].filter(Boolean).join(' · ') }),
                         h('div', { class: 'muted schedule-exchange-note', text: t(request.request_kind === 'swap' ? 'exchangeIncomingSwap' : 'exchangeIncomingSub').replace('{name}', request.requester_person) }),
                         request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeTheyTake')}: ${swapSideDetails(request, 'target')}` }) : null),

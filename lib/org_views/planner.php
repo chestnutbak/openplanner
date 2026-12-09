@@ -248,6 +248,11 @@
                 const incomplete = pair?.active.length === 1 && pairState(service, pair.group.pairs[pair.active[0]][0])?.incomplete;
                 return h('td', {}, assignments.length ? assignments.map((assignment) => h('div', { class: 'item' },
                     h('div', { class: 'name', text: assignment.person }), assignment.draft ? h('span', { class: 'badge', text: t('draftAssignment') }) : statusBadge(assignment.status),
+                    ...(assignment.pending_exchanges || []).map((exchange) => h('div', { class: 'planner-exchange' },
+                        h('span', { class: 'badge schedule-exchange-badge', text: t(exchange.kind === 'swap' ? 'pendingSwap' : 'pendingSubstitute') }),
+                        h('div', { class: 'muted', text: exchange.kind === 'swap'
+                            ? t('plannerSwapWith').replace('{name}', exchange.person).replace('{service}', [exchange.service, fmtDate(exchange.date, exchange.time)].filter(Boolean).join(' · '))
+                            : t('plannerSubstituteWith').replace('{name}', exchange.person) }))),
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
