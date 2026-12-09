@@ -85,11 +85,14 @@
         main.wide { max-width: 1380px; padding-top: 24px; }
         .plan-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
         .playlist { position: sticky; top: 12px; max-height: calc(100vh - 24px); margin: 0; padding: 16px; overflow-y: auto; }
-        .playlist h1 { margin-bottom: 14px; font-size: 22px; overflow-wrap: anywhere; }
+        .playlist h1 { margin: 0 48px 4px 0; font-size: 22px; overflow-wrap: anywhere; }
         .playlist h2 { margin: 6px 0 0; font-size: 16px; }
         .playlist .form-grid { grid-template-columns: 1fr; }
         .plan-settings { padding: 8px 0; }
-        .service-details { position: relative; padding-right: 48px; }
+        .service-details { position: relative; }
+        .service-details .service-organization { margin: 0 48px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+        .service-details #planOrganizationPicker { max-width: calc(100% - 48px); }
+        .service-date { margin: 0 0 12px; }
         .service-details .plan-settings > summary { position: absolute; top: 0; right: 0; display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; margin: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--white); list-style: none; }
         .service-details .plan-settings > summary::-webkit-details-marker { display: none; }
         .service-details .plan-settings > summary:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
@@ -783,9 +786,14 @@
         const setlistToolbar = h('div', { class: 'row between setlist-toolbar' },
             h('h2', { text: t('setlist') }),
             h('div', { class: 'setlist-actions' }, addSongsButton, editSetlistButton));
-        const dateDisplay = h('dd', { text: dateDraft || '–' });
+        const formatServiceDate = () => [dateDraft, String(plan.service_time || '').slice(0, 5)].filter(Boolean).join(' ') || '–';
+        const dateDisplay = h('p', { class: 'muted service-date', text: formatServiceDate() });
         const notesDisplay = h('dd', { text: plan.notes || '–' });
         const heading = h('h1', { text: plan.id ? plan.title : t('newPlan') });
+        const picker = h('select', { id: 'planOrganizationPicker', 'aria-label': lang === 'th' ? 'เปลี่ยนองค์กร' : 'Switch organization', onchange: event => {
+            if (!approveNavigation()) { event.target.value = String(orgId); return; }
+            location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
+        } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
         const detailsEditor = manageService ? h('details', { class: 'plan-settings', open: view?.detailsOpen ?? !plan.id },
             h('summary', { title: t('editDetails'), 'aria-label': t('editDetails'), text: '✎' }),
             h('div', { class: 'stack' },
@@ -822,13 +830,15 @@
             } catch (error) { editorView?.error?.(error.message); }
             finally { saving = false; refreshSaveState(); }
         } },
-            offline ? h('p', { role: 'status', text: lang === 'th' ? 'ออฟไลน์ — ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — saved service, read-only.' }) : null,
-            plan.order_conflict ? h('p', { class: 'message error', role: 'alert', text: t('orderConflict') }) : null,
             h('div', { class: 'service-details' },
+                h('p', { class: 'muted service-organization', text: orgs.find((o) => +o.id === +orgId)?.name || '' }),
+                orgs.length > 1 ? picker : null,
+                heading, dateDisplay,
                 h('dl', { class: 'service-information', 'aria-label': t('planDetails') },
-                    h('dt', { text: t('date') }), dateDisplay,
                     h('dt', { text: t('notes') }), notesDisplay),
                 detailsEditor),
+            offline ? h('p', { role: 'status', text: lang === 'th' ? 'ออฟไลน์ — ข้อมูลการนมัสการที่บันทึกไว้ ดูได้อย่างเดียว' : 'Offline — saved service, read-only.' }) : null,
+            plan.order_conflict ? h('p', { class: 'message error', role: 'alert', text: t('orderConflict') }) : null,
             planActions,
             setlistToolbar, setlist,
             !editable ? h('p', { class: 'muted', text: t('readOnly') }) : null,
@@ -840,18 +850,14 @@
                 } }) : null,
                 h('button', { class: 'button', type: 'button', text: `← ${t('cancel')}`, onclick: () => showList() })));
         root.className = 'wide';
-        const picker = h('select', { id: 'planOrganizationPicker', 'aria-label': lang === 'th' ? 'เปลี่ยนองค์กร' : 'Switch organization', onchange: event => {
-            if (!approveNavigation()) { event.target.value = String(orgId); return; }
-            location.href = `organization_services.php?org=${encodeURIComponent(event.target.value)}`;
-        } }, orgs.map(org => h('option', { value: org.id, selected: +org.id === +orgId, text: org.name })));
         root.replaceChildren(h('div', { class: 'plan-layout' },
-            h('aside', { class: 'playlist card' }, h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => +o.id === +orgId)?.name || '' }), orgs.length > 1 ? picker : null, heading, form),
+            h('aside', { class: 'playlist card' }, form),
             workspace), addDialog);
         form.addEventListener('input', (event) => {
             if (!manageService) return;
             if (event.target.name === 'title') { plan.title = event.target.value; heading.textContent = plan.title || t('unnamed'); }
             else if (event.target.name === 'notes') { plan.notes = event.target.value; notesDisplay.textContent = plan.notes || '–'; }
-            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); dateDisplay.textContent = dateDraft || '–'; }
+            else if (event.target.name === 'date') { dateDraft = event.target.value; plan.service_date = dmyToIso(dateDraft); dateDisplay.textContent = formatServiceDate(); }
             refreshSaveState();
         });
         form.addEventListener('invalid', (event) => {
