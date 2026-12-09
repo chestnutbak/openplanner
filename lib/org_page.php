@@ -103,8 +103,8 @@ if ($pageForbidden) http_response_code(403);
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
         .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
         .badge.declined { color: var(--crimson); background: #fbe5e8; }
-        .schedule-exchange-badge { color: #805500; background: #fff3cd; }
-        html[data-theme="dark"] .schedule-exchange-badge { color: #ffe4a3; background: #594115; }
+        .schedule-assignment .badge.pending, .schedule-exchange-badge { color: #805500; background: #fff3cd; }
+        html[data-theme="dark"] .schedule-assignment .badge.pending, html[data-theme="dark"] .schedule-exchange-badge { color: #ffe4a3; background: #594115; }
         .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
         .item:last-child { border-bottom: 0; }
         .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
@@ -116,14 +116,25 @@ if ($pageForbidden) http_response_code(403);
         .schedule-incoming { background: #f3f6fd; box-shadow: inset 3px 0 #91a5d2; }
         html[data-theme="dark"] .schedule-incoming { background: #202c41; box-shadow: inset 3px 0 #7892c8; }
         .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
-        .schedule-actions .button { min-height: 44px; }
-        .schedule-unavailable { display: inline-flex; min-width: 0; max-width: 100%; min-height: 44px; align-items: center; padding: 0 8px; border: 0; color: var(--link); background: transparent; font-size: 13px; text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
-        .schedule-unavailable:hover { color: var(--ink); }
-        .schedule-unavailable:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+        .schedule-actions .message:empty { display: none; }
+        .schedule-response { gap: 4px; }
+        .schedule-action { position: relative; isolation: isolate; display: inline-flex; min-width: 0; max-width: 100%; min-height: 32px; align-items: center; justify-content: center; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+        body main .schedule-actions .schedule-action { min-height: 32px !important; }
+        .schedule-action:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+        .schedule-action:disabled { cursor: wait; opacity: .6; }
+        .schedule-accept { color: #1a6035; }
+        .schedule-accept::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 6px; background: #e2f4e7; }
+        .schedule-accept:hover:not(:disabled)::before { background: #ccebd5; }
+        .schedule-decline { color: var(--crimson); }
+        .schedule-decline:hover:not(:disabled), .schedule-withdraw:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .schedule-withdraw { color: var(--link); }
+        html[data-theme="dark"] .schedule-accept { color: #b6efc8; }
+        html[data-theme="dark"] .schedule-accept::before { background: #183d30; }
+        html[data-theme="dark"] .schedule-accept:hover:not(:disabled)::before { background: #24543f; }
         @media (max-width: 600px) {
             .schedule-assignment { grid-template-columns: 90px minmax(0, 1fr); }
             .schedule-actions { grid-column: 2; justify-content: flex-start; }
-            .schedule-unavailable { margin-left: -8px; }
+            .schedule-actions > .schedule-action { margin-left: -8px; }
         }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
@@ -239,7 +250,11 @@ if ($pageForbidden) http_response_code(403);
         }
         .scheduling-dialog [hidden] { display: none !important; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
-        @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
+        @media (pointer: coarse) {
+            .button.small, summary { min-height: 44px; }
+            body main .schedule-actions .schedule-action { min-height: 44px !important; }
+            .schedule-accept::before { inset: 6px 0; }
+        }
     </style>
 </head>
 <body>

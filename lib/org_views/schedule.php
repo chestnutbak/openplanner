@@ -76,7 +76,7 @@
             request[`${side}_team`],
         ].filter(Boolean).join(' · ');
         const withdraw = (request, showName = false) => h('button', {
-            class: 'schedule-unavailable', type: 'button', text: showName ? `${t('withdrawRequest')}: ${request.target_person}` : t('withdrawRequest'),
+            class: 'schedule-action schedule-withdraw', type: 'button', text: showName ? `${t('withdrawRequest')}: ${request.target_person}` : t('withdrawRequest'),
             'aria-label': `${t('withdrawRequest')}: ${request.target_person}`,
             onclick: act(async () => { await post('swap_withdraw', { request_id: request.id }); await render(); }),
         });
@@ -96,7 +96,7 @@
                         ...outgoingDetails(requests)),
                     assignment.status === 'accepted'
                         ? h('div', { class: 'schedule-actions' }, ...(requests.length ? requests.map((request) => withdraw(request, requests.length > 1))
-                            : [h('button', { class: 'schedule-unavailable', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(assignment) })]))
+                            : [h('button', { class: 'schedule-action schedule-decline', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(assignment) })]))
                         : assignment.status === 'pending' ? h('div', { class: 'schedule-actions' }, assignmentResponse(assignment)) : null);
             },
         }));
@@ -130,8 +130,8 @@
                         h('div', { class: 'muted schedule-exchange-note', text: t(request.request_kind === 'swap' ? 'exchangeIncomingSwap' : 'exchangeIncomingSub').replace('{name}', request.requester_person) }),
                         request.request_kind === 'swap' ? h('div', { class: 'muted', text: `${t('exchangeTheyTake')}: ${swapSideDetails(request, 'target')}` }) : null),
                     h('div', { class: 'schedule-actions' },
-                        h('button', { class: 'button small button-primary', type: 'button', text: t('accept'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
-                        h('button', { class: 'button small button-danger', type: 'button', text: t('decline'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) }))),
+                        h('button', { class: 'schedule-action schedule-accept', type: 'button', text: t('accept'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'accepted' }); await render(); }) }),
+                        h('button', { class: 'schedule-action schedule-decline', type: 'button', text: t('decline'), onclick: act(async () => { await post('swap_review', { request_id: request.id, decision: 'rejected' }); await render(); }) }))),
             });
         }
         entries.sort((a, b) => {
@@ -206,13 +206,13 @@
     }
     function assignmentResponse(assignment) {
         const errorBox = h('p', { class: 'message error', role: 'alert' });
-        const accept = h('button', { class: 'button small button-primary', text: t('accept'), onclick: async () => {
+        const accept = h('button', { class: 'schedule-action schedule-accept', type: 'button', text: t('accept'), onclick: async () => {
             accept.disabled = true; errorBox.textContent = '';
             try { await post('respond', { id: assignment.id, status: 'accepted' }); await render(); say(t('saved'), true); }
             catch (error) { errorBox.textContent = error.message; }
             finally { accept.disabled = false; }
         } });
-        const decline = h('button', { class: 'button small button-danger', text: t('decline'), onclick: () => {
+        const decline = h('button', { class: 'schedule-action schedule-decline', type: 'button', text: t('decline'), onclick: () => {
             const note = h('textarea', { maxlength: 500, 'aria-label': t('declineNote') });
             const error = h('p', { class: 'message error', role: 'alert' });
             let dialog;
@@ -228,5 +228,5 @@
             dialog = showDialog(`${t('decline')}: ${assignment.title}`, form);
             note.focus();
         } });
-        return h('div', { class: 'stack' }, h('div', { class: 'row' }, accept, decline), errorBox);
+        return h('div', { class: 'stack schedule-response' }, h('div', { class: 'row' }, accept, decline), errorBox);
     }

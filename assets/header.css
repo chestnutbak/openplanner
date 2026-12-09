@@ -1,4 +1,4 @@
-@import url("theme.css");
+@import url("theme.css?v=2");
 /* Shared site header styles. Page-specific styles may still override these. */
 .hidden { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -10,11 +10,11 @@ dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px
 }
 .skip-link { position: fixed; top: 8px; left: 8px; z-index: 1000; padding: 12px 18px; border-radius: 5px; background: white; color: #252b49; transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
-body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--crimson, #a91b30) !important; outline-offset: 3px; }
+body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--link, #3d4459) !important; outline-offset: 3px; }
 @media (max-width: 1250px), (pointer: coarse) {
     html[data-input-method="touch"] body :is(input, select, textarea):focus { outline: none !important; box-shadow: none !important; }
 }
-.topbar :is(a, button):focus-visible { outline-color: white !important; }
+.topbar :is(a, button):focus-visible, html[data-theme="dark"] .topbar :is(a, button):focus-visible { outline-color: white !important; }
 body .muted, body .source-meta { color: #626262; }
 body .button {
     box-sizing: border-box;

@@ -72,5 +72,5 @@
     html[data-theme="dark"] :is(.removed, .diff-cell.del, .diff-meta .del, pre.diff .del, .badge.declined) { background: #4a2534; color: #ffd1da; }
     html[data-theme="dark"] :is(.message.ok, .new) { color: #98e3b2; }
     html[data-theme="dark"] #supportMessage.error { color: var(--crimson); }
-    html[data-theme="dark"] body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #ffb1c0 !important; }
+    html[data-theme="dark"] body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--link, #bbccf4) !important; }
 }
