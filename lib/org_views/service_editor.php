@@ -133,7 +133,7 @@
             }
             card.append(h('strong', { text: t('addPerson') }), h('p', { class: 'muted', text: t('schedulingHelp') }), assignmentPicker(s));
             nodes.push(card);
-            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('planSongs')}` }) : null,
+            nodes.push(h('div', { class: 'row' }, data.can_view_songs ? h('a', { class: 'button', href: `plan?org=${orgId}&id=${s.id}`, text: `♪ ${t('serviceOrder')}` }) : null,
                 atLeast('admin') ? h('button', { class: 'button button-danger', type: 'button', text: t('del'), onclick: act(async () => { if (!confirm(`${t('confirmDeleteService')}\n\n${s.title}`)) return; await post('service_delete', { id: s.id }); closeEdit(); }) }) : null));
         }
         return h('div', { class: 'stack' }, nodes);

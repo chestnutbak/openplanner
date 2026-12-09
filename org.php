@@ -374,6 +374,7 @@ try {
             $leaderFields .= optionalTeamLeadersReady($db) ? ', leader_enabled' : ', 1 AS leader_enabled';
             $leaderFields .= teamAutoScheduleReady($db) ? ', auto_schedule_enabled' : ', 1 AS auto_schedule_enabled';
             $leaderFields .= teamSongAccessReady($db) ? ', song_access' : ', 0 AS song_access';
+            $leaderFields .= worshipModeReady($db) ? ', worship_mode_access' : ', 0 AS worship_mode_access';
             $teams = $db->prepare("SELECT id, name $leaderFields FROM teams WHERE org_id = ? ORDER BY position_order, name");
             $teams->execute([$orgId]);
             $teams = $teams->fetchAll();
@@ -415,7 +416,7 @@ try {
                 foreach ($members as &$member) $member['team_ids'] = $byUser[(int) $member['id']] ?? [];
                 unset($member);
             }
-            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
+            respond(['level' => $level, 'song_planners_ready' => $songPlannersReady, 'viewers_ready' => organizationViewersReady($db), 'can_view_songs' => canAccessPlans($db, $user, $orgId), 'team_song_access_ready' => teamSongAccessReady($db), 'worship_mode_ready' => worshipModeReady($db), 'team_auto_schedule_ready' => teamAutoScheduleReady($db), 'planner_teams_ready' => plannerTeamsReady($db), 'planner_team_ids' => plannerTeamIds($db, $user, $orgId, $level), 'five_level_priority_ready' => fiveLevelPriorityReady($db), 'team_leaders_ready' => teamLeadersReady($db), 'optional_team_leaders_ready' => optionalTeamLeadersReady($db), 'position_leader_restrictions_ready' => positionLeaderRestrictionsReady($db), 'position_leader_booking_ready' => positionLeaderBookingReady($db), 'position_skill_levels_ready' => positionSkillLevelsReady($db), 'position_pair_groups_ready' => positionPairGroupsReady($db), 'position_pair_groups' => positionPairGroups($db, $orgId), 'teams' => $teams, 'positions' => $positions->fetchAll(), 'people' => $people, 'members' => $members]);
         }
 
         if ($action === 'schedule') {
@@ -487,6 +488,19 @@ try {
             $schedulingAssignments = orgLevelAtLeast($level, 'scheduler') ? schedulingAssignments($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
             $songsByService = [];
+            $itemsByService = [];
+            if (runningOrderReady($db)) {
+                $itemRows = $db->prepare("SELECT si.service_id, si.item_type, si.title, si.notes, si.duration_seconds, si.responsible, g.title AS song_title
+                    FROM service_items si JOIN services s ON s.id = si.service_id LEFT JOIN songs g ON g.id = si.song_id
+                    WHERE s.org_id = ? AND $filter ORDER BY si.position, si.id");
+                $itemRows->execute($args);
+                foreach ($itemRows->fetchAll() as $item) {
+                    $itemServiceId = (int) $item['service_id'];
+                    $item['title'] = $item['title'] ?: ($item['song_title'] ?? '');
+                    unset($item['service_id'], $item['song_title']);
+                    $itemsByService[$itemServiceId][] = $item;
+                }
+            }
             $canViewSongs = canAccessPlans($db, $user, $orgId);
             if ($canViewSongs) {
                 $songRows = $db->prepare("SELECT ss.service_id, ss.song_id, ss.song_key, g.song_number, g.source_song_id, g.title, g.artist, g.original_key
@@ -503,6 +517,7 @@ try {
             }
             foreach ($services as &$service) {
                 $service['assignments'] = $byService[(int) $service['id']] ?? [];
+                $service['items'] = $itemsByService[(int) $service['id']] ?? [];
                 $service['attendance'] = $attendanceByService[(int) $service['id']] ?? null;
                 if (orgLevelAtLeast($level, 'scheduler')) {
                     foreach ($service['assignments'] as &$assignment) {
@@ -801,6 +816,14 @@ try {
             orgRow($db, 'teams', intParam($input, 'id'), $orgId);
             if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether song access is enabled.');
             $db->prepare('UPDATE teams SET song_access = ? WHERE id = ?')->execute([(int) $input['enabled'], intParam($input, 'id')]);
+            respond(['ok' => true]);
+
+        case 'team_worship_mode_access':
+            requireOrg($db, $user, $orgId, 'admin');
+            if (!worshipModeReady($db)) fail('migration_required', 'Run migration 029_worship_mode_access first.', 409);
+            $team = orgRow($db, 'teams', intParam($input, 'id'), $orgId);
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether worship mode is enabled.');
+            $db->prepare('UPDATE teams SET worship_mode_access = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $team['id']]);
             respond(['ok' => true]);
 
         case 'team_delete':
