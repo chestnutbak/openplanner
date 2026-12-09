@@ -214,17 +214,19 @@ try {
                     'SELECT r.id, r.request_kind, r.requester_person_id, r.target_service_id,
                             r.target_position_id, r.target_person_id, r.requester_service_id,
                             r.requester_position_id, r.status, r.requested_at,
-                            ts.title AS target_service, ts.service_date AS target_date, ts.service_time AS target_time, tp.name AS target_position,
+                            ts.title AS target_service, ts.service_date AS target_date, ts.service_time AS target_time, tp.name AS target_position, tt.name AS target_team,
                             rp.name AS requester_person,
                             targetp.name AS target_person,
-                            rs.title AS requester_service, rs.service_date AS requester_date, rs.service_time AS requester_time, rpo.name AS requester_position
+                            rs.title AS requester_service, rs.service_date AS requester_date, rs.service_time AS requester_time, rpo.name AS requester_position, rt.name AS requester_team
                        FROM service_swap_requests r
                        JOIN services ts ON ts.id = r.target_service_id
                        JOIN positions tp ON tp.id = r.target_position_id
+                       JOIN teams tt ON tt.id = tp.team_id
                        JOIN people rp ON rp.id = r.requester_person_id
                        JOIN people targetp ON targetp.id = r.target_person_id
                        LEFT JOIN services rs ON rs.id = r.requester_service_id
                        LEFT JOIN positions rpo ON rpo.id = r.requester_position_id
+                       LEFT JOIN teams rt ON rt.id = rpo.team_id
                       WHERE r.org_id = ? AND (r.requester_person_id = ? OR r.target_person_id = ?)
                         AND r.status = \'pending\' ORDER BY r.requested_at DESC'
                 );
