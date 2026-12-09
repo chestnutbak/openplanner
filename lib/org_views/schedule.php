@@ -64,8 +64,8 @@
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'name', text: a.title }),
             h('div', { class: 'muted', text: fmtDate(a.service_date, a.service_time) }),
-            h('div', { class: 'row', style: 'margin-top:8px' },
-                h('span', { text: [a.position, a.team].filter(Boolean).join(' · ') }), statusBadge(a.status),
+            h('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-end' },
+                h('span', { style: 'min-width:0;overflow-wrap:anywhere;text-align:right', text: [a.position, a.team].filter(Boolean).join(' · ') }), statusBadge(a.status),
                 a.status === 'accepted' ? h('button', { class: 'button small', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) }) : null),
             a.status === 'pending' ? assignmentResponse(a) : null));
         let opener;
@@ -163,5 +163,5 @@
             dialog = showDialog(`${t('decline')}: ${assignment.title}`, form);
             note.focus();
         } });
-        return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row' }, accept, decline), errorBox);
+        return h('div', { class: 'stack', style: 'margin-top:8px' }, h('div', { class: 'row', style: 'justify-content:flex-end' }, accept, decline), errorBox);
     }
