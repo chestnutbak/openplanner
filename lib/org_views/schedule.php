@@ -58,7 +58,7 @@
         const items = me.assignments.map((a) => h('div', { class: 'item' },
             h('div', { class: 'row between' }, h('span', { class: 'name', text: a.title }), statusBadge(a.status)),
             h('div', { class: 'muted', text: `${fmtDate(a.service_date, a.service_time)} · ${a.team} – ${a.position}` }),
-            a.status === 'accepted' ? h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'button small', type: 'button', text: t('unavailable'), onclick: () => openUnavailable(a) })) : null,
+            a.status === 'accepted' ? h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'button small', type: 'button', text: t('iAmUnavailable'), onclick: () => openUnavailable(a) })) : null,
             a.status === 'pending' ? assignmentResponse(a) : null));
         let opener;
         const closeSettings = () => {
