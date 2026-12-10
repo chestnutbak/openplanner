@@ -151,6 +151,7 @@ if ($pageForbidden) http_response_code(403);
         .planner-table { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; }
         .planner-table th, .planner-table td { min-width: 0; padding: 6px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
         .planner-table thead th:first-child, .planner-table tbody th[scope="row"] { width: 130px; }
+        .planner-table thead th, .planner-table tbody th[scope="row"] { padding: 10px 12px; }
         .planner-table th > *, .planner-table td > * { min-width: 0; max-width: 100%; }
         .planner-table select { width: 100%; min-width: 0; max-width: 100%; padding-inline: 0; appearance: none; }
         .planner-table .badge { max-width: 100%; white-space: normal; }
