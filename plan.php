@@ -170,7 +170,7 @@
 <script src="assets/langs.js"></script>
 <script src="assets/datepick.js"></script>
 <script src="assets/media-player.js"></script>
-<script src="assets/service-offline.js"></script>
+<script src="assets/service-offline.js?v=<?= applicationVersion() ?>"></script>
 <script>
 (() => {
     const messages = {

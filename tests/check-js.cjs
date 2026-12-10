@@ -12,7 +12,7 @@ for (const name of fs.readdirSync(path.join(root, 'lib', 'org_views')).filter((n
 }
 for (const file of [...fs.readdirSync(root).filter((n) => n.endsWith('.php')), 'lib/page.php', 'lib/org_page.php']) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
-    for (const [, attributes, body] of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    for (const [, attributes, body] of text.matchAll(/<script\b((?:<\?[\s\S]*?\?>|[^>])*)>([\s\S]*?)<\/script>/gi)) {
         if (attributes.includes('application/ld+json') || attributes.includes('application/json')) continue;
         try { new Function(body.replace(/<\?[\s\S]*?\?>/g, 'null')); }
         catch (error) { throw new Error(`${file}: ${error.message}`); }
