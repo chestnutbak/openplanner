@@ -77,5 +77,5 @@
     }
 
     function openEdit(id) { if (!canLeave()) return; editId = id; writeRoute(); render().catch((error) => say(error.message)); }
-    function closeEdit() { if (!canLeave()) return; editId = null; writeRoute(); render().catch((error) => say(error.message)); }
+    function closeEdit() { if (!canLeave()) return; editId = null; writeRoute(); render().catch((error) => WLSaveToast.error(error.message)); }
 

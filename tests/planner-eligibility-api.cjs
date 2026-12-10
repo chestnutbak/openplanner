@@ -24,6 +24,12 @@ async function main() {
     csrf = (await request('auth.php?action=me')).data.csrf;
     assert.equal((await request('auth.php?action=login', 'POST', { username: 'planner_fixture_owner', password, website: '' })).data.step, 'done');
     csrf = (await request('auth.php?action=me')).data.csrf;
+    for (const action of ['signup', 'signup_review_list']) {
+        assert.equal((await get(action)).status, 404, `${action} must no longer exist`);
+    }
+    for (const action of ['signup_open_save', 'signup_request', 'signup_withdraw', 'signup_review']) {
+        assert.equal((await post(action, {})).status, 404, `${action} must no longer exist`);
+    }
     token = crypto.randomBytes(32).toString('hex');
     assert.equal((await post('planner_lease', { token })).status, 200);
     try {

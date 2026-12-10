@@ -216,6 +216,36 @@ if ($pageForbidden) http_response_code(403);
         .service-card .service-section h3 { margin: 0; font-size: 16px; line-height: 1.4; }
         .service-card p { margin: 0; }
         .service-card-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+        main.service-editor { max-width: 1380px; }
+        .service-workspace-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .service-workspace-header h1, .service-workspace-header p { margin: 0; }
+        .service-workspace-header p { margin-top: 6px; }
+        .service-workspace-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+        .service-workspace-columns > * { min-width: 0; }
+        .service-workspace .card { margin-bottom: 16px; }
+        .service-workspace .card h2, .service-workspace .card p { margin: 0; }
+        .service-back, .service-delete { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--link); font: inherit; }
+        .service-delete:hover { color: #dc2626; background: rgb(220 38 38 / 8%); }
+        .service-details-card { position: relative; }
+        .service-details-card h2 { padding-right: 100px; }
+        .service-detail-summary { display: grid; gap: 8px; margin: 12px 0 0; }
+        .service-detail-summary[hidden] { display: none; }
+        .service-detail-summary > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; }
+        .service-detail-summary dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+        .service-detail-summary dd { margin: 0; overflow-wrap: anywhere; }
+        .service-details-edit > summary { position: absolute; top: 8px; right: 8px; list-style: none; }
+        .service-details-edit > summary::-webkit-details-marker { display: none; }
+        .service-details-edit[open] > form { margin-top: 12px; }
+        .service-detail-fields .field, .service-history-filter .field { flex: 1; min-width: 130px; }
+        .service-add-help { margin: 0; }
+        .service-assignment-selects { display: flex; flex-wrap: wrap; gap: 8px; }
+        .service-assignment-selects select { flex: 1; min-width: min(100%, 180px); min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+        .service-assignment-selects select[hidden] { display: none; }
+        .service-workspace .message:empty { display: none; }
+        .service-template-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+        .service-template-form .field { flex: 1 1 0; min-width: 0; }
+        .service-template-form .save-state { flex-basis: 100%; }
+        @media (min-width: 1024px) { .service-workspace-columns { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); } }
         .service-availability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; }
         .service-availability-grid > div { min-width: 0; }
         .service-availability-grid .field label { overflow-wrap: anywhere; }
@@ -372,8 +402,10 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { attendance: 'ผู้เข้าร่วม', attendanceCount: 'จำนวนผู้เข้าร่วม', saveAttendance: 'บันทึกผู้เข้าร่วม', attendanceSaved: 'บันทึกผู้เข้าร่วมแล้ว', attendanceHistory: 'ประวัติการแก้ไข', noAttendanceHistory: 'ยังไม่มีประวัติการแก้ไขผู้เข้าร่วม', attendanceUnrecorded: 'ยังไม่บันทึก', filter: 'กรอง' });
     Object.assign(messages.en, { templates: 'Templates', template: 'Template', saveAsTemplate: 'Save as template', templateName: 'Template name', createFromTemplate: 'Create from template', noTemplates: 'No saved templates.', templateSaved: 'Template saved.' });
     Object.assign(messages.th, { templates: 'แม่แบบ', template: 'แม่แบบ', saveAsTemplate: 'บันทึกเป็นแม่แบบ', templateName: 'ชื่อแม่แบบ', createFromTemplate: 'สร้างจากแม่แบบ', noTemplates: 'ยังไม่มีแม่แบบ', templateSaved: 'บันทึกแม่แบบแล้ว' });
-    Object.assign(messages.en, { volunteerSignup: 'Volunteer signup', openSignup: 'Open for signup', closeSignup: 'Close signup', requestPosition: 'Request this position', withdrawRequest: 'Withdraw request', signupPending: 'Pending approval', signupApproved: 'Approved', signupRejected: 'Rejected', signupRequests: 'Signup requests', approve: 'Approve', reject: 'Reject', noSignupOpen: 'No services are open for signup.' });
-    Object.assign(messages.th, { volunteerSignup: 'ลงชื่อรับใช้', openSignup: 'เปิดรับลงชื่อ', closeSignup: 'ปิดรับลงชื่อ', requestPosition: 'ขอรับตำแหน่งนี้', withdrawRequest: 'ถอนคำขอ', signupPending: 'รออนุมัติ', signupApproved: 'อนุมัติแล้ว', signupRejected: 'ปฏิเสธ', signupRequests: 'คำขอลงชื่อ', approve: 'อนุมัติ', reject: 'ปฏิเสธ', noSignupOpen: 'ไม่มีการนมัสการที่เปิดรับลงชื่อ' });
+    Object.assign(messages.en, { serviceDetailHeading: 'Service details', serviceSchedulingHelp: 'Choose an eligible person for a position.' });
+    Object.assign(messages.th, { serviceDetailHeading: 'รายละเอียดการนมัสการ', serviceSchedulingHelp: 'เลือกผู้ที่มีคุณสมบัติเหมาะสมสำหรับตำแหน่ง' });
+    Object.assign(messages.en, { withdrawRequest: 'Withdraw request' });
+    Object.assign(messages.th, { withdrawRequest: 'ถอนคำขอ' });
     Object.assign(messages.en, { swapSubstitute: 'Swap / substitute', iAmUnavailable: "Can't make it?", unavailableHelp: 'Choose a substitute for this position or an accepted assignment to swap. The selected person must accept the request.', chooseAssignment: 'Assignment to swap', chooseSubstitute: 'Person to substitute', requestSubstitute: 'Request substitute', requestSwap: 'Request swap', chooseOwnAssignment: 'Choose your assignment', incomingRequests: 'Incoming exchange requests', outgoingRequests: 'Outgoing exchange requests', acceptSwap: 'Accept exchange', rejectSwap: 'Reject exchange', noExchangeOptions: 'No other accepted assignments are available.', noExchangeRequests: 'No exchange requests.' });
     Object.assign(messages.th, { swapSubstitute: 'สลับ / ทดแทน', iAmUnavailable: 'มาไม่ได้ใช่ไหม?', unavailableHelp: 'เลือกผู้ทดแทนสำหรับตำแหน่งนี้ หรือเลือกเวรที่ได้รับตอบรับเพื่อแลกเปลี่ยน บุคคลที่เลือกต้องตอบรับคำขอ', chooseAssignment: 'เวรที่ต้องการแลก', chooseSubstitute: 'ผู้ทดแทน', requestSubstitute: 'ขอผู้รับใช้แทน', requestSwap: 'ขอแลกเวร', chooseOwnAssignment: 'เลือกเวรของคุณ', incomingRequests: 'คำขอสลับ/ทดแทนเข้ามา', outgoingRequests: 'คำขอสลับ/ทดแทนที่ส่งไป', acceptSwap: 'ตอบรับการสลับ', rejectSwap: 'ปฏิเสธการสลับ', noExchangeOptions: 'ไม่มีเวรที่ได้รับตอบรับจากผู้อื่นให้เลือก', noExchangeRequests: 'ไม่มีคำขอสลับหรือทดแทน' });
     Object.assign(messages.en, { pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute', pendingExchanges: 'Pending requests', swapRequestBadge: 'Swap request', substituteRequestBadge: 'Substitute request', plannerSwapWith: 'With {name}: {service}', plannerSubstituteWith: 'Waiting for {name} to cover' });
@@ -848,8 +880,9 @@ if ($pageForbidden) http_response_code(403);
         const focusKey = preserve && root.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
         const scroll = preserve ? { x: scrollX, y: scrollY, planner: root.querySelector('.planner-scroll')?.scrollLeft } : null;
         root.classList.toggle('master-planner', tab === 'planner');
+        root.classList.toggle('service-editor', tab === 'services' && editId !== null && editId !== 'new');
         const orgName = h('p', { class: 'muted', style: 'margin:0;font-weight:600', text: orgs.find((o) => o.id === orgId)?.name || '' });
-        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, h('h1', { text: t(tab === 'planner' ? 'masterPlanner' : tab) })),
+        root.replaceChildren(...[h('div', { class: 'row between' }, h('div', {}, orgName, tab === 'services' && editId !== null && editId !== 'new' ? null : h('h1', { text: t(tab === 'planner' ? 'masterPlanner' : tab) })),
             h('div', { class: 'row' }, orgs.length > 1 ? field(t('switchOrg'), picker) : null)),
             data.level === 'scheduler' && !data.planner_team_ids.length ? h('p', { class: 'message error', text: data.planner_teams_ready ? t('noPlannerTeams') : t('plannerTeamsMigration') }) : null,
             body, msg].filter((node) => node !== null));

@@ -38,7 +38,7 @@ async function main() {
         exchange(22, 'swap', assignment(7, '2026-12-09', '09:00:00', 'Guitar'), own)];
     const data = {
         my: { person: { id: 1 }, assignments: [own, undated, earlier], blockouts: [] },
-        serving_limits: {}, service_availability: {}, signup: { ready: false },
+        serving_limits: {}, service_availability: {},
         swap_exchange: { ready: true, incoming, outgoing, options: [], substitute_people: [] },
     };
     const posts = [], errors = [];
@@ -54,7 +54,10 @@ async function main() {
             exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take',
             iAmUnavailable: "Can't make it?", accept: 'Accept', decline: 'Decline', undated: 'No date',
         }[key] || key),
-        get: async (key) => data[key], post: async (action, body) => posts.push({ action, ...body }),
+        get: async (key) => {
+            assert(Object.hasOwn(data, key), `Unexpected schedule request: ${key}`);
+            return data[key];
+        }, post: async (action, body) => posts.push({ action, ...body }),
         WLFieldErrors: { show: (field, message) => errors.push({ field, message }) },
         act: (fn) => fn, render: async () => {}, statusBadge: (status) => h('span', { text: status }),
         assignmentResponse: () => h('div'), schedulingSettings: () => h('div'),

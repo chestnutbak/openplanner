@@ -1,4 +1,4 @@
-    function assignmentPicker(service, position, alternatives = null, displayName = null, draftAdd = null) {
+    function assignmentPicker(service, position, alternatives = null, displayName = null, draftAdd = null, compact = false) {
         const pos = position ? null : h('select', { 'aria-label': t('positions') }, h('option', { value: '', text: t('pickPosition') }),
             data.teams.filter((team) => canPlanTeam(team.id)).map((team) => {
                 const positions = teamPositions(team).filter((p) => !disabledTeamLeader(p));
@@ -28,8 +28,11 @@
                 await post('assign', body);
                 say(t('saved'), true);
                 await render();
-            } catch (error) { errorBox.className = 'message error'; errorBox.textContent = error.message; }
-            finally { if (errorBox.textContent === t('saving')) errorBox.textContent = ''; who.value = ''; who.disabled = false; if (pos) pos.disabled = false; }
+            } catch (error) {
+                if (compact) WLSaveToast.error(error.message);
+                else { errorBox.className = 'message error'; errorBox.textContent = error.message; }
+            }
+            finally { if (errorBox.textContent === t('saving')) errorBox.textContent = ''; who.value = ''; if (pos) pos.disabled = false; fill(); }
         });
         const fill = () => {
             const positions = alternatives || (position ? [position] : data.positions.filter((p) => p.id === +pos.value));
@@ -46,7 +49,10 @@
             });
             who.replaceChildren(h('option', { value: '', text: choices.length ? t('pickPerson') : t('noAvailablePeople') }), ...choices);
             who.disabled = !choices.length;
+            if (compact) who.hidden = !pos.value;
         };
         pos?.addEventListener('change', fill); fill();
-        return h('div', { class: 'stack item' }, pos, who, errorBox);
+        return compact
+            ? h('div', { class: 'stack item' }, h('div', { class: 'service-assignment-selects' }, pos, who), errorBox)
+            : h('div', { class: 'stack item' }, pos, who, errorBox);
     }
