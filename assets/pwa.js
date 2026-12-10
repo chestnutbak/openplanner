@@ -173,8 +173,9 @@
         });
         const close = document.createElement('button');
         close.type = 'button';
-        close.className = 'button';
-        close.textContent = th ? 'ปิด' : (invitation ? 'Not now' : 'Close');
+        close.className = 'wl-dialog-close';
+        close.setAttribute('aria-label', th ? 'ปิด' : 'Close');
+        close.textContent = '×';
         close.addEventListener('click', () => dialog.close());
         dialog.append(title, help, instructions, install, close, errorBox);
         dialog.addEventListener('close', () => {

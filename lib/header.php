@@ -50,6 +50,7 @@ function renderHeader(string $active = '', array $options = []): void
     <script type="application/json" id="orgNavigation"><?= json_encode($headerOrgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <?php if (!$publicPage): ?><script src="assets/session.js?v=<?= applicationVersion() ?>" data-app-version="<?= applicationVersion() ?>"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
+    <script src="assets/save-toast.js?v=<?= applicationVersion() ?>"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
     <header class="topbar"><div class="topbar-inner">
         <a class="brand" href="./">
@@ -76,8 +77,9 @@ function renderHeader(string $active = '', array $options = []): void
             <span class="menu-avatar" id="menuAvatar" aria-hidden="true"><?= iconSvg('user-round', '', 22) ?></span>
         </button>
         <div class="top-tools" id="topTools" hidden>
-            <a class="account-pill" id="accountLink" href="login"<?= $current('account') ?> data-wl-nav="signIn">Sign in</a>
-            <a class="nav-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Admin</a>
+            <div class="account-name hidden" id="accountName"></div>
+            <a class="account-menu-link" id="accountLink" href="login"<?= $current('account') ?>>Sign in</a>
+            <a class="account-menu-link hidden" id="adminLink" href="admin"<?= $current('admin') ?> data-wl-nav="admin">Administration</a>
             <button type="button" class="theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button>
             <span id="uiLangPicker"></span>
         </div>
@@ -88,6 +90,6 @@ function renderHeader(string $active = '', array $options = []): void
 
 function renderSharedScripts(): void
 {
-    echo '<script src="assets/header.js" defer></script>' . "\n";
-    echo '<script src="assets/pwa.js" defer></script>' . "\n";
+    echo '<script src="assets/header.js?v=' . applicationVersion() . '" defer></script>' . "\n";
+    echo '<script src="assets/pwa.js?v=' . applicationVersion() . '" defer></script>' . "\n";
 }

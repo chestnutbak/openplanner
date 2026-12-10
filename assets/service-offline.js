@@ -64,8 +64,16 @@
                     : (th ? 'พร้อมใช้ออฟไลน์ · สื่อใช้อินเทอร์เน็ต' : 'Offline ready · media needs internet'));
             } catch (error) {
                 console.error('Service offline preparation failed:', error);
-                paint(th ? 'บันทึกออฟไลน์ไม่ครบ กรุณาเชื่อมต่อแล้วเปิดการนมัสการอีกครั้ง' : 'Offline save incomplete. Stay connected and reopen the service to retry.',
-                    th ? 'บันทึกออฟไลน์ไม่ครบ · เปิดอีกครั้ง' : 'Offline save incomplete · reopen to retry');
+                if (!('serviceWorker' in navigator) && window.isSecureContext === false) {
+                    paint(th ? 'ไม่สามารถบันทึกออฟไลน์ผ่าน HTTP ได้ กรุณาเปิดแอปผ่าน HTTPS หรือ localhost' : 'Offline saving requires HTTPS or localhost. Open the app using a secure address.',
+                        th ? 'ออฟไลน์ต้องใช้ HTTPS หรือ localhost' : 'Offline saving requires HTTPS or localhost');
+                } else if (!('serviceWorker' in navigator)) {
+                    paint(th ? 'เบราว์เซอร์นี้ไม่รองรับการบันทึกออฟไลน์' : 'Offline saving is not supported by this browser.',
+                        th ? 'เบราว์เซอร์ไม่รองรับออฟไลน์' : 'Offline saving is not supported');
+                } else {
+                    paint(th ? 'บันทึกออฟไลน์ไม่ครบ กรุณาเชื่อมต่อแล้วเปิดการนมัสการอีกครั้ง' : 'Offline save incomplete. Stay connected and reopen the service to retry.',
+                        th ? 'บันทึกออฟไลน์ไม่ครบ · เปิดอีกครั้ง' : 'Offline save incomplete · reopen to retry');
+                }
                 status.setAttribute('role', 'alert');
             }
         },

@@ -39,7 +39,7 @@ if ($page === 'song') {
     $canUseWorshipMode = $worshipOrg !== 0 && canUseWorshipMode(db(), $pageUser, $worshipOrg);
     if ($embed && isset($_GET['play']) && !$canUseWorshipMode) {
         http_response_code(403);
-        exit('Worship Team Mode is available to designated worship and production teams.');
+        exit('Stage Mode is available to designated worship and production teams.');
     }
 }
 header('X-Robots-Tag: noindex, nofollow');
@@ -64,7 +64,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Sarabun:wght@400;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root {
             color-scheme: light;
@@ -332,7 +332,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <?php renderHeader($page === 'home' ? 'home' : 'songs', ['note' => true, 'content' => true, 'embedded' => $embed]); ?>
     <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"><?= iconSvg('plus', '', 24) ?></button>
     <dialog id="addDialog" aria-labelledby="addDialogTitle">
-        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
+        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="wl-dialog-close" id="closeAdd" aria-label="Close" data-i18n-attr="aria-label:close">×</button></div>
         <div class="song-form">
             <form class="field" id="osdSearchForm"><label for="osdSearch" data-i18n="importOsdLabel">Search by title or artist</label>
                 <div class="inline-row"><input id="osdSearch" type="search" autocomplete="off"><button type="submit" class="button button-primary" data-i18n="importOsdSearch">Search</button></div></form>
@@ -381,7 +381,7 @@ header('X-Robots-Tag: noindex, nofollow');
 <?php endif; ?>
             <div class="toolbar-actions song-toolbar-actions">
 <?php if (!$embed): ?>
-                <?php if ($canUseWorshipMode): ?><button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><?= iconSvg('play') ?> <span data-i18n="songPlay">Worship Team Mode</span></button><?php endif; ?>
+                <?php if ($canUseWorshipMode): ?><button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><?= iconSvg('play') ?> <span data-i18n="songPlay">Stage Mode</span></button><?php endif; ?>
 <?php endif; ?>
                 <div class="toolbar-actions hidden" id="toolbarActions">
                     <button class="button" id="editSong" data-i18n-attr="title:editTitle"><?= iconSvg('pencil') ?> <span data-i18n="edit">Edit</span></button>
@@ -391,7 +391,7 @@ header('X-Robots-Tag: noindex, nofollow');
         </div>
         <div class="source-meta" id="sourceMeta"></div>
 <?php if (!$embed): ?>
-        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><?= iconSvg('x') ?><span class="play-action-label" data-i18n="exitSongPlay">Exit Worship Team Mode</span></button><div class="single-play-settings"></div></div>
+        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><?= iconSvg('x') ?><span class="play-action-label" data-i18n="exitSongPlay">Exit Stage Mode</span></button><div class="single-play-settings"></div></div>
 <?php endif; ?>
         <div id="songView" class="reader" aria-live="polite"></div>
 <?php endif; ?>
@@ -400,7 +400,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <?php renderSharedScripts(); ?>
 <?php if ($page === 'song'): ?>
     <dialog id="songDialog" aria-labelledby="dialogTitle">
-        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="button icon-button" id="closeDialog" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
+        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="wl-dialog-close" id="closeDialog" aria-label="Close" data-i18n-attr="aria-label:close">×</button></div>
         <p class="draft-note" id="draftNote" role="status"></p>
         <form class="song-form" id="songForm">
             <input id="songId" type="hidden">
@@ -543,8 +543,8 @@ header('X-Robots-Tag: noindex, nofollow');
         messages.en.noOrganizationUpcoming = 'You are not part of an organization yet. Ask your church for an invitation link.';
         messages.th.noOrganizationUpcoming = 'คุณยังไม่ได้เป็นสมาชิกขององค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
         <?php endif; ?>
-        Object.assign(messages.en, { songPlay: 'Worship Team Mode', exitSongPlay: 'Exit Worship Team Mode' });
-        Object.assign(messages.th, { songPlay: 'โหมดทีมสรรเสริญ', exitSongPlay: 'ออกจากโหมดทีมสรรเสริญ' });
+        Object.assign(messages.en, { songPlay: 'Stage Mode', exitSongPlay: 'Exit Stage Mode' });
+        Object.assign(messages.th, { songPlay: 'โหมดเวที', exitSongPlay: 'ออกจากโหมดเวที' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
         Object.assign(messages.th, { chartColumns: 'คอลัมน์', columnsAuto: 'อัตโนมัติ', columnsOne: '1 คอลัมน์', columnsTwo: '2 คอลัมน์' });
         Object.assign(messages.en, { textSize: 'Text size' });
@@ -618,11 +618,6 @@ header('X-Robots-Tag: noindex, nofollow');
                 document.getElementById('cancelDialog').textContent = t('cancel');
                 ui.dialogTitle.textContent = ui.songId.value ? t('editSongHeading') : t('customHeading');
             }
-            const accountLink = document.getElementById('accountLink');
-            accountLink.textContent = auth.user ? (auth.user.display_name || auth.user.username) : t('signIn');
-            accountLink.title = auth.user ? t('account') : '';
-            if (auth.user) accountLink.dataset.initial = Array.from(auth.user.display_name || auth.user.username)[0] || '';
-            else delete accountLink.dataset.initial;
             const addSong = document.getElementById('addSong');
             addSong.classList.toggle('hidden', !canEdit());
             addSong.title = addSong.ariaLabel = t('addSong');
@@ -689,9 +684,7 @@ header('X-Robots-Tag: noindex, nofollow');
         };
         const lt = (key) => (libraryLabels[lang] || libraryLabels.en)[key] || key;
         function showEditorError(message) {
-            ui.status.textContent = message;
-            const box = document.getElementById('editorError');
-            if (box && ui.songDialog.open) box.textContent = message;
+            WLSaveToast.error(message);
         }
         const directiveLabels = { chorus: 'Chorus', verse: 'Verse', bridge: 'Bridge', tab: 'Tab', grid: 'Grid' };
         const hiddenDirectives = new Set(['title', 't', 'subtitle', 'st', 'artist', 'key', 'capo', 'tempo', 'time', 'duration', 'album', 'year', 'copyright', 'composer', 'lyricist', 'meta', 'define', 'chord', 'new_song', 'ns', 'columns', 'col', 'np', 'new_page', 'npp', 'ng', 'new_physical_page', 'column_break', 'cb_']);
@@ -1363,7 +1356,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 link.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
             } catch (error) {
-                ui.status.textContent = t('requestFailed');
+                WLSaveToast.error(t('requestFailed'));
             }
         }
         function canEdit() { return document.documentElement.dataset.offline !== 'true' && Boolean(auth.user) && ['admin', 'editor'].includes(auth.user.role); }
@@ -1435,7 +1428,6 @@ header('X-Robots-Tag: noindex, nofollow');
                 return node;
             };
             if (upcomingError) {
-                card.append(element('p', upcomingError, 'editor-error'));
                 return;
             }
             if (upcomingService === undefined) {
@@ -1531,6 +1523,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 upcomingError = '';
             } catch (error) {
                 upcomingError = error.message;
+                WLSaveToast.error(error.message);
             }
             renderUpcoming();
         }
@@ -1579,7 +1572,7 @@ header('X-Robots-Tag: noindex, nofollow');
                     listState.matched = 0;
                     renderList();
                     ui.status.textContent = '';
-                } catch (error) { ui.status.textContent = error.message; }
+                } catch (error) { ui.status.textContent = ''; WLSaveToast.error(error.message); }
                 return;
             }
             if (more && (listState.loading || !listState.hasMore)) return;
@@ -1609,7 +1602,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 ui.status.textContent = data.fuzzy ? lt('similar') : countLabel(listState.matched);
                 watchSentinel();
             } catch (error) {
-                if (token === listState.token) ui.status.textContent = error.message;
+                if (token === listState.token) { ui.status.textContent = ''; WLSaveToast.error(error.message); }
             } finally {
                 if (token === listState.token) {
                     listState.loading = false;
@@ -1692,7 +1685,8 @@ header('X-Robots-Tag: noindex, nofollow');
             } catch (error) {
                 selectedSong = null;
                 songMissing = true;
-                ui.status.textContent = error.message;
+                ui.status.textContent = '';
+                WLSaveToast.error(error.message);
             }
             renderSong();
         }
@@ -1795,7 +1789,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 try {
                     await api({ method: 'DELETE', body: JSON.stringify({ id: selectedSong.id }) });
                     location.href = 'songs';
-                } catch (error) { ui.status.textContent = error.message; event.target.disabled = false; }
+                } catch (error) { WLSaveToast.error(error.message); event.target.disabled = false; }
             });
             document.getElementById('closeDialog').addEventListener('click', () => ui.songDialog.close());
             document.getElementById('cancelDialog').addEventListener('click', () => ui.songDialog.close());
@@ -1808,7 +1802,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 const id = ui.songId.value;
                 const releaseIso = dmyToIso(ui.releaseDate.value);
                 if (releaseIso === null) {
-                    showEditorError('dd/mm/yyyy');
+                    WLFieldErrors.show(ui.releaseDate, 'dd/mm/yyyy');
                     document.getElementById('editorCredits').open = true;
                     ui.releaseDate.focus();
                     return;
@@ -1829,7 +1823,7 @@ header('X-Robots-Tag: noindex, nofollow');
                             await Promise.all(requests.filter((request) => new URL(request.url).searchParams.get('id') === String(id)).map((request) => cache.delete(request)));
                         } catch (error) {
                             console.warn('Local song saved but offline cache invalidation failed.', error);
-                            ui.status.textContent = t('offlineCacheError');
+                            WLSaveToast.error(t('offlineCacheError'));
                         }
                     }
                     if (id) await loadSong(id);
@@ -1904,7 +1898,8 @@ header('X-Robots-Tag: noindex, nofollow');
                         previewLanguages = languageParams;
                         importStatus.textContent = '';
                     } catch (error) {
-                        importStatus.textContent = errorText(error.message);
+                        importStatus.textContent = '';
+                        WLSaveToast.error(errorText(error.message));
                         previewButton.disabled = false;
                         return;
                     }
@@ -1931,7 +1926,8 @@ header('X-Robots-Tag: noindex, nofollow');
                         action.replaceWith(osdLibraryLink(result.song.id, t('osdImported')));
                         if (PAGE !== 'song') loadSongs();
                     } catch (error) {
-                        importStatus.textContent = errorText(error.message);
+                        importStatus.textContent = '';
+                        WLSaveToast.error(errorText(error.message));
                         action.disabled = false;
                     }
                 });
@@ -1955,7 +1951,8 @@ header('X-Robots-Tag: noindex, nofollow');
                 importStatus.textContent = songs.length ? '' : t('noMatches');
                 osdResults.replaceChildren(...songs.map(osdRow));
             } catch (error) {
-                importStatus.textContent = errorText(error.message);
+                importStatus.textContent = '';
+                WLSaveToast.error(errorText(error.message));
             }
         });
         document.getElementById('addSong').addEventListener('click', () => { importStatus.textContent = ''; addDialog.showModal(); osdSearchInput.focus(); });

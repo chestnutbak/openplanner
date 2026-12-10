@@ -98,12 +98,68 @@ async function main() {
         service = (await client.request(`services.php?id=${serviceId}`)).data.service;
         assert.equal(Number(service.items[3].id), ids[0]);
         assert.equal(service.items[3].notes, 'Disposable note');
+        if (process.env.OPENPLANNER_TEST_LINKED_USER && process.env.OPENPLANNER_TEST_PLANNER && process.env.OPENPLANNER_TEST_NONTEAM) {
+            const linkedName = process.env.OPENPLANNER_TEST_LINKED_USER;
+            const overview = (await client.request(`org.php?action=overview&org=${org}`)).data;
+            assert.equal(overview.service_order_positions_ready, true);
+            const user = overview.members.find((member) => member.username === linkedName);
+            const person = overview.people.find((row) => Number(row.user_id) === Number(user?.id));
+            const position = overview.positions.find((row) => person?.position_ids.includes(Number(row.id)));
+            assert.ok(position, 'Linked test user needs a disposable roster position');
+            const linked = new Client(), planner = new Client(), member = new Client();
+            await linked.login(linkedName, password);
+            await planner.login(process.env.OPENPLANNER_TEST_PLANNER, password);
+            await member.login(process.env.OPENPLANNER_TEST_NONTEAM, password);
+            const setPosition = (who, type, enabled) => who.request('org.php?action=position_service_order', 'POST',
+                { org, id: Number(position.id), item_type: type, enabled });
+            try {
+                assert.equal((await setPosition(planner, 'sermon', true)).status, 403);
+                assert.equal((await setPosition(client, 'prayer', true)).status, 422);
+                assert.equal((await setPosition(client, 'sermon', true)).status, 200);
+                assert.equal((await setPosition(client, 'announcement', true)).status, 200);
+                assert.equal((await client.request('org.php?action=assign', 'POST', {
+                    org, service_id: serviceId, person_id: Number(person.id), position_id: Number(position.id),
+                })).status, 201);
+                const schedule = (await client.request(`org.php?action=schedule&org=${org}&scope=month`)).data;
+                const assignment = schedule.services.find((row) => Number(row.id) === serviceId).assignments
+                    .find((row) => Number(row.person_id) === Number(person.id));
+                assert.ok(assignment);
+                const readOrder = async (who) => (await who.request(`services.php?id=${serviceId}`)).data.service.order_people;
+                assert.deepEqual((await readOrder(client)).sermon.map((row) => [row.person, row.status]), [[person.name, 'pending']]);
+                assert.deepEqual((await readOrder(linked)).announcement.map((row) => [row.person, row.status]), [[person.name, 'pending']]);
+                assert.deepEqual((await readOrder(planner)).sermon, [], 'Other members must not see pending assignments');
+                let summary = (await member.request(`org.php?action=schedule&org=${org}&scope=month`)).data.services
+                    .find((row) => Number(row.id) === serviceId);
+                assert.deepEqual(summary.order_people.sermon, []);
+                assert.equal((await linked.request('org.php?action=respond', 'POST', { org, id: Number(assignment.id), status: 'accepted' })).status, 200);
+                assert.deepEqual((await readOrder(planner)).sermon.map((row) => [row.person, row.status]), [[person.name, 'accepted']]);
+                summary = (await member.request(`org.php?action=schedule&org=${org}&scope=month`)).data.services
+                    .find((row) => Number(row.id) === serviceId);
+                assert.deepEqual(summary.order_people.announcement.map((row) => row.person), [person.name]);
+                assert.equal((await setPosition(client, 'announcement', false)).status, 200);
+                assert.deepEqual((await readOrder(planner)).announcement, []);
+                assert.equal((await linked.request('org.php?action=respond', 'POST', { org, id: Number(assignment.id), status: 'declined' })).status, 200);
+                assert.deepEqual((await readOrder(client)).sermon, [], 'Declined assignments must not appear in the order');
+                assert.deepEqual((await readOrder(linked)).sermon, []);
+                assert.equal((await client.request('org.php?action=unassign', 'POST', { org, id: Number(assignment.id) })).status, 200);
+                assert.deepEqual((await readOrder(client)).sermon, []);
+                assert.equal((await client.request('org.php?action=assign', 'POST', {
+                    org, service_id: serviceId, person_id: Number(person.id), position_id: Number(position.id),
+                })).status, 201);
+                assert.deepEqual((await readOrder(client)).sermon.map((row) => [row.person, row.status]), [[person.name, 'pending']]);
+            } finally {
+                for (const type of ['sermon', 'announcement']) {
+                    const restored = await setPosition(client, type, !!Number(position[`order_${type}`]));
+                    if (restored.status !== 200) throw new Error('Could not restore disposable position designation');
+                }
+            }
+        }
         for (const name of (process.env.OPENPLANNER_TEST_MODE_USERS || '').split(',').filter(Boolean)) {
             const member = new Client();
             await member.login(name, password);
             const plan = await member.request(`services.php?id=${serviceId}`);
             assert.equal(plan.status, 200);
-            assert.equal(plan.data.service.can_use_worship_mode, true, `${name} cannot use worship mode`);
+            assert.equal(plan.data.service.can_use_worship_mode, true, `${name} cannot use Stage Mode`);
             assert.equal((await member.request(`song?embed=1&play=1&id=${songIds[0]}&service=${serviceId}`)).status, 200);
             if (name === process.env.OPENPLANNER_TEST_MODE_USERS.split(',')[0] && process.env.OPENPLANNER_TEST_OTHER_SERVICE) {
                 const other = Number(process.env.OPENPLANNER_TEST_OTHER_SERVICE);
@@ -148,7 +204,7 @@ async function main() {
             assert.ok(visible.items.some((row) => row.title === 'Disposable prayer'));
             assert.ok(!('songs' in visible));
         }
-        console.log('PASS: service order, stable IDs, duplicate songs, metadata, concurrent saves and configured role checks');
+        console.log('PASS: service order, stable IDs, duplicate songs, metadata, concurrent saves and configured role/assignment checks');
     } finally {
         if (serviceId) {
             const removed = await client.request('services.php', 'DELETE', { id: serviceId, org });

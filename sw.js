@@ -1,8 +1,8 @@
-const CACHE = 'wl-shell-v21';
+const CACHE = 'wl-shell-v22';
 const SONGS = 'wl-songs-v9';
 const PRIVATE = 'wl-offline-home-v1';
 const SERVICES = 'wl-services-v1';
-const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/lucide.svg', 'assets/theme.css', 'assets/theme.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/media-player.js', 'assets/service-offline.js', 'assets/icons/icon-192.png'];
+const SHELL = ['offline.html', 'assets/langs.js', 'assets/header.css', 'assets/header.js', 'assets/branding.js', 'assets/lucide.svg', 'assets/theme.css', 'assets/theme.js', 'assets/save-toast.js', 'assets/search-feedback.js', 'assets/song-layout.js', 'assets/captcha.js', 'assets/datepick.js', 'assets/session.js', 'assets/pwa.js', 'assets/media-player.js', 'assets/service-offline.js', 'assets/icons/icon-192.png'];
 const appClients = new Set();
 const offlineClients = new Set();
 let privateQueue = Promise.resolve();

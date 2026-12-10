@@ -337,6 +337,7 @@ try {
             $service['can_edit'] = canEditSongPlan($level);
             $service['can_manage_service'] = orgLevelAtLeast($level, 'admin');
             $service['can_use_worship_mode'] = canUseWorshipMode($db, $user, (int) $service['org_id']);
+            $service['order_people'] = serviceOrderPeopleForService($db, (int) $service['org_id'], (int) $service['id'], $level, (int) $user['id']);
             $service['annotations'] = [];
             if (annotationsReady($db)) {
                 $annotations = $db->prepare('SELECT id, service_item_id, chart_revision, section_key, note, updated_at FROM personal_chart_annotations WHERE user_id = ? AND service_id = ?');

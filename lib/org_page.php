@@ -42,7 +42,7 @@ if ($pageForbidden) http_response_code(403);
     <meta name="robots" content="noindex">
     <title>OpenPlanner</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root { color-scheme: light; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", "Noto Sans Myanmar", sans-serif; }
         * { box-sizing: border-box; }
@@ -83,7 +83,9 @@ if ($pageForbidden) http_response_code(403);
         details.team-draft-container > summary::after { content: ' •'; color: #a35400; }
         .service-card.is-past { border-style: dashed; }
         .service-month { margin: 24px 0 12px; }
-        .planner-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; }
+        .planner-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+        .planner-summary button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); background: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+        .planner-summary button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
         .ui-dialog textarea { width: 100%; min-height: 90px; padding: 10px; font: inherit; }
         summary { cursor: pointer; }
         .section-details > summary { padding: 8px 0; font-weight: 600; color: var(--link); }
@@ -103,33 +105,95 @@ if ($pageForbidden) http_response_code(403);
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; font-weight: 600; }
         .badge.accepted { color: #1f7a3d; background: #e3f4e8; }
         .badge.declined { color: var(--crimson); background: #fbe5e8; }
+        .schedule-assignment .badge.pending, .schedule-exchange-badge { color: #805500; background: #fff3cd; }
+        html[data-theme="dark"] .schedule-assignment .badge.pending, html[data-theme="dark"] .schedule-exchange-badge { color: #ffe4a3; background: #594115; }
         .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
         .item:last-child { border-bottom: 0; }
         .name { color: var(--ink); font-family: var(--heading-font); font-weight: 600; }
+        .schedule-assignment { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
+        .schedule-assignment-date, .schedule-assignment-details { min-width: 0; overflow-wrap: anywhere; }
+        .schedule-assignment-date .name { display: block; }
+        .schedule-assignment-details .row { align-items: baseline; }
+        .schedule-exchange-note { font-style: italic; }
+        .schedule-incoming { background: #f3f6fd; box-shadow: inset 3px 0 #91a5d2; }
+        html[data-theme="dark"] .schedule-incoming { background: #202c41; box-shadow: inset 3px 0 #7892c8; }
+        .schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; min-width: 0; }
+        .schedule-actions .message:empty { display: none; }
+        .schedule-response { gap: 4px; }
+        .schedule-response .row { gap: 12px; }
+        .schedule-action { position: relative; isolation: isolate; display: inline-flex; min-width: 0; max-width: 100%; min-height: 32px; align-items: center; justify-content: center; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+        body main .schedule-actions .schedule-action { min-height: 32px !important; }
+        .schedule-action:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+        .schedule-action:disabled { cursor: wait; opacity: .6; }
+        .schedule-accept { color: #1a6035; }
+        .schedule-accept::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 6px; background: #e2f4e7; }
+        .schedule-accept:hover:not(:disabled)::before { background: #ccebd5; }
+        .schedule-decline { border: 1px solid #e8b3bd; color: var(--crimson); background: #fff; }
+        .schedule-decline:hover:not(:disabled) { border-color: #c76b7d; background: #fbe5e8; }
+        .schedule-unavailable { padding: 5px 12px; border: 1px solid #d1d5db; color: #374151; background: #fff; font-weight: 500; }
+        .schedule-unavailable:hover:not(:disabled) { border-color: #9ca3af; background: #f9fafb; }
+        .schedule-withdraw:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .schedule-withdraw { color: var(--link); }
+        html[data-theme="dark"] .schedule-accept { color: #b6efc8; }
+        html[data-theme="dark"] .schedule-accept::before { background: #183d30; }
+        html[data-theme="dark"] .schedule-accept:hover:not(:disabled)::before { background: #24543f; }
+        html[data-theme="dark"] .schedule-decline { border-color: #a65c73; color: #ffd1da; background: #201b24; }
+        html[data-theme="dark"] .schedule-decline:hover:not(:disabled) { border-color: #db91a1; background: #4a2534; }
+        html[data-theme="dark"] .schedule-unavailable { border-color: var(--line); color: var(--link); background: var(--soft); }
+        html[data-theme="dark"] .schedule-unavailable:hover:not(:disabled) { border-color: var(--link); color: var(--ink); background: #2b3750; }
+        @media (max-width: 600px) {
+            .schedule-assignment { grid-template-columns: 90px minmax(0, 1fr); }
+            .schedule-actions { grid-column: 2; justify-content: flex-start; }
+            .schedule-actions > .schedule-withdraw { margin-left: -8px; }
+        }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .chips label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
         main.master-planner { max-width: 1380px; }
         .planner-scroll { min-width: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
         .planner-table { table-layout: fixed; border-collapse: separate; border-spacing: 0; width: 100%; }
         .planner-table th, .planner-table td { min-width: 0; padding: 6px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
-        .planner-table tr > th:first-child { width: 130px; }
+        .planner-table thead th:first-child, .planner-table tbody th[scope="row"] { width: 130px; }
+        .planner-table thead th, .planner-table tbody th[scope="row"] { padding: 10px 12px; }
         .planner-table th > *, .planner-table td > * { min-width: 0; max-width: 100%; }
         .planner-table select { width: 100%; min-width: 0; max-width: 100%; padding-inline: 0; appearance: none; }
-        .planner-table .badge { max-width: 100%; padding-inline: 0; white-space: normal; }
+        .planner-table .badge { max-width: 100%; white-space: normal; }
         .planner-table thead th { position: sticky; top: 0; z-index: 2; background: var(--soft); }
-        .planner-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--soft); }
+        .planner-table tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--soft); }
         .planner-table thead th:first-child { left: 0; z-index: 3; }
+        .planner-table .planner-team th { padding: 7px 10px; background: var(--soft); }
+        .planner-team span { position: sticky; left: 10px; }
         .planner-table .item:first-child { padding-top: 0; }
         .planner-table .item { padding: 4px 0; }
         .planner-table .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; }
         .planner-table p { margin: 4px 0; }
         .planner-table .message:empty { display: none; }
-        .planner-table .item .badge { margin-top: 2px; background: transparent; font-weight: 400; }
-        .planner-table .item .badge.declined { font-weight: 600; }
+        .planner-table .item .badge { margin-top: 2px; }
+        .planner-table .badge.pending { color: #805500; background: #fff3cd; }
+        html[data-theme="dark"] .planner-table .badge.pending { color: #ffe4a3; background: #594115; }
+        .planner-conflict { margin-top: 4px; color: #92400e; font-size: 12px; line-height: 1.35; }
+        html[data-theme="dark"] .planner-conflict { color: #ffe4a3; }
+        .planner-exchange { margin-top: 4px; font-size: .8125rem; }
+        .planner-assign > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--link); font-size: 13px; list-style: none; }
+        body main .planner-assign.planner-add > summary { min-height: 28px !important; padding: 2px 6px; }
+        .planner-assign > summary::-webkit-details-marker { display: none; }
+        .planner-assign > summary:hover, .planner-assign[open] > summary { border-color: var(--link); background: var(--soft); }
+        .planner-assign .item { border-bottom: 0; }
+        .planner-table td.planner-editable:hover:not(.planner-highlight), .planner-table td.planner-editable:focus-within:not(.planner-highlight) { background: var(--soft); }
+        .planner-assignment { position: relative; padding-right: 32px !important; }
+        body main .planner-remove { position: absolute; top: 0; right: 0; min-width: 28px; min-height: 28px !important; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--link); background: var(--white, white); font-size: 20px; line-height: 1; opacity: 0; }
+        .planner-editable:hover .planner-remove, .planner-remove:focus { opacity: 1; }
+        .planner-remove:hover { background: var(--soft); }
+        @media (hover: none), (pointer: coarse) {
+            body main .planner-remove { min-width: 44px; min-height: 44px !important; opacity: 1; }
+            .planner-assignment { padding-right: 48px !important; }
+            body main .planner-assign.planner-add > summary { min-height: 44px !important; }
+        }
+        .planner-table td.planner-highlight { background: #fff7db; box-shadow: inset 0 0 0 2px #c08a20; }
+        html[data-theme="dark"] .planner-table td.planner-highlight { background: #4a3a1c; box-shadow: inset 0 0 0 2px #dfb75d; }
         @media (max-width: 1199px) {
             .planner-table { table-layout: auto; }
             .planner-table th, .planner-table td { min-width: 180px; padding: 6px 10px; overflow: visible; }
-            .planner-table tr > th:first-child { min-width: 130px; max-width: 130px; }
+            .planner-table thead th:first-child, .planner-table tbody th[scope="row"] { min-width: 130px; max-width: 130px; }
             .planner-table select { padding-inline: 8px; appearance: auto; }
             .planner-table .badge { padding-inline: 8px; }
         }
@@ -172,11 +236,71 @@ if ($pageForbidden) http_response_code(403);
         .position-options .check { flex-basis: 100%; margin: 0; font-size: 13px; }
         .position-options .message:empty { display: none; }
         .position-options .message { flex-basis: 100%; min-height: 0; }
-        .scheduling-dialog .card { margin: 0; padding: 0; border: 0; }
-        .scheduling-dialog .availability-editor { margin-top: 10px; padding-top: 0; border-top: 0; }
+        .scheduling-dialog { max-height: min(85dvh, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+        .scheduling-dialog .availability-editor { margin: 0; padding: 0; border: 0; gap: 10px; }
+        .scheduling-dialog h3, .scheduling-dialog p { margin: 0; }
+        .scheduling-dialog .dialog-heading { flex-wrap: nowrap; gap: 8px; }
+        .scheduling-dialog .dialog-heading h2 { min-width: 0; }
+        .scheduling-dialog :is(.message, .save-state):empty { display: none; }
+        .scheduling-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+        .scheduling-tabs button { flex: 1 0 auto; min-height: 44px; padding: 8px 5px; border: 0; border-bottom: 3px solid transparent; color: var(--text); background: transparent; font-size: clamp(12px, 3.5vw, 15px); font-weight: 600; white-space: nowrap; }
+        .scheduling-tabs button[aria-selected="true"] { border-color: var(--navy); color: var(--ink); }
+        .unavailable-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+        .unavailable-dialog .dialog-heading { margin-bottom: 12px; }
+        .exchange-form, .exchange-panel { display: grid; gap: 12px; }
+        .exchange-panel[hidden] { display: none; }
+        .exchange-form p { margin: 0; }
+        .exchange-form .message:empty { display: none; }
+        .exchange-summary { padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f9fafb; font-size: 14px; }
+        html[data-theme="dark"] .exchange-summary { border-color: var(--line); background: var(--soft); }
+        .exchange-tabs { display: flex; padding: 3px; border-radius: 7px; background: var(--soft); }
+        .exchange-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--text); font-size: clamp(11px, 3.2vw, 14px); font-weight: 600; white-space: nowrap; }
+        .exchange-tabs button[aria-selected="true"] { background: var(--white, white); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+        .exchange-panel .button { justify-self: start; }
+        .scheduling-limits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .scheduling-save { justify-self: end; }
+        .scheduling-help { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+        .scheduling-help > p { flex: 1 1 0; min-width: 0; }
+        .scheduling-info[open] { flex-basis: 100%; }
+        .scheduling-info > summary { display: grid; width: 44px; min-height: 44px; place-items: center; color: var(--link); cursor: pointer; list-style: none; }
+        .scheduling-info > summary::-webkit-details-marker { display: none; }
+        .scheduling-info-mark { display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 13px; font-weight: 600; }
+        .scheduling-info p { margin-top: 6px; }
+        .scheduling-dialog .service-availability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+        .service-availability-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 2px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+        .service-availability-row .message { grid-column: 1 / -1; }
+        .service-availability-label { min-width: 0; overflow-wrap: anywhere; }
+        .service-availability-toggle { display: flex; flex-wrap: wrap; }
+        .service-availability-toggle button { position: relative; isolation: isolate; min-height: 44px; padding: 0 10px; border: 0; color: var(--link); background: transparent; font-size: 13px; }
+        .service-availability-toggle button::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--line); background: var(--white, white); }
+        .service-availability-toggle button:first-child::before { border-radius: 6px 0 0 6px; }
+        .service-availability-toggle button:last-child { margin-left: -1px; }
+        .service-availability-toggle button:last-child::before { border-radius: 0 6px 6px 0; }
+        .service-availability-toggle button:first-child[aria-pressed="true"] { color: #1a6035; }
+        .service-availability-toggle button:first-child[aria-pressed="true"]::before { border-color: #80b894; background: #e2f4e7; }
+        .service-availability-toggle button:last-child[aria-pressed="true"] { color: #8d2638; }
+        .service-availability-toggle button:last-child[aria-pressed="true"]::before { border-color: #d8949f; background: #fbe5e8; }
+        html[data-theme="dark"] .service-availability-toggle button:first-child[aria-pressed="true"] { color: #b6efc8; }
+        html[data-theme="dark"] .service-availability-toggle button:first-child[aria-pressed="true"]::before { border-color: #4b8c68; background: #183d30; }
+        html[data-theme="dark"] .service-availability-toggle button:last-child[aria-pressed="true"] { color: #ffd1da; }
+        html[data-theme="dark"] .service-availability-toggle button:last-child[aria-pressed="true"]::before { border-color: #a65c73; background: #4a2534; }
+        .blockout-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+        .blockout-fields .field { min-width: 0; }
+        .blockout-fields .field input { min-width: 0; }
+        @media (max-width: 480px) {
+            .scheduling-dialog .service-availability-grid { grid-template-columns: 1fr; }
+            .service-availability-toggle { justify-content: flex-start; }
+            .blockout-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .blockout-fields > .row { grid-column: 1 / -1; }
+        }
         .scheduling-dialog [hidden] { display: none !important; }
         @media (min-width: 700px) { main { padding-top: 28px; } }
-        @media (pointer: coarse) { .button.small, summary { min-height: 44px; } }
+        @media (pointer: coarse) {
+            .button.small, summary { min-height: 44px; }
+            body main .schedule-actions .schedule-action { min-width: 44px; }
+            .schedule-action::after { content: ''; position: absolute; inset: -6px 0; }
+            .schedule-decline::after, .schedule-unavailable::after { inset: -7px -1px; }
+        }
     </style>
 </head>
 <body>
@@ -239,17 +363,27 @@ if ($pageForbidden) http_response_code(403);
     let beforeOrgNavigation = null;
     let peopleQuery = '', peopleTeam = '';
     let serviceQuery = '', servicePeriod = 'upcoming', plannerTeam = '';
-    let mySettingsOpen = false;
+    let mySettingsOpen = false, mySettingsTab = 'availability';
     Object.assign(messages.en, { mySchedulingSettings: 'My scheduling settings' });
     Object.assign(messages.th, { mySchedulingSettings: 'การตั้งค่าตารางของฉัน' });
+    Object.assign(messages.en, { availabilityCompactHelp: 'Selections save automatically; unavailable date ranges override individual service settings.', limitsCompactHelp: 'Leave blank for no limit, or enter 0 to pause auto-scheduling.', servingLimitsTab: 'Serving limits', settingsInfo: 'More information' });
+    Object.assign(messages.th, { availabilityCompactHelp: 'บันทึกความพร้อมอัตโนมัติ ช่วงวันที่ไม่ว่างมีผลเหนือความพร้อมแต่ละการนมัสการ', limitsCompactHelp: 'เว้นว่างหากไม่จำกัด หรือใส่ 0 เพื่อหยุดการจัดเวรอัตโนมัติ', servingLimitsTab: 'จำนวนครั้งรับใช้', settingsInfo: 'ข้อมูลเพิ่มเติม' });
     Object.assign(messages.en, { attendance: 'Attendance', attendanceCount: 'Attendee count', saveAttendance: 'Save attendance', attendanceSaved: 'Attendance saved.', attendanceHistory: 'Correction history', noAttendanceHistory: 'No attendance corrections recorded.', attendanceUnrecorded: 'Not recorded', filter: 'Filter' });
     Object.assign(messages.th, { attendance: 'ผู้เข้าร่วม', attendanceCount: 'จำนวนผู้เข้าร่วม', saveAttendance: 'บันทึกผู้เข้าร่วม', attendanceSaved: 'บันทึกผู้เข้าร่วมแล้ว', attendanceHistory: 'ประวัติการแก้ไข', noAttendanceHistory: 'ยังไม่มีประวัติการแก้ไขผู้เข้าร่วม', attendanceUnrecorded: 'ยังไม่บันทึก', filter: 'กรอง' });
     Object.assign(messages.en, { templates: 'Templates', template: 'Template', saveAsTemplate: 'Save as template', templateName: 'Template name', createFromTemplate: 'Create from template', noTemplates: 'No saved templates.', templateSaved: 'Template saved.' });
     Object.assign(messages.th, { templates: 'แม่แบบ', template: 'แม่แบบ', saveAsTemplate: 'บันทึกเป็นแม่แบบ', templateName: 'ชื่อแม่แบบ', createFromTemplate: 'สร้างจากแม่แบบ', noTemplates: 'ยังไม่มีแม่แบบ', templateSaved: 'บันทึกแม่แบบแล้ว' });
     Object.assign(messages.en, { volunteerSignup: 'Volunteer signup', openSignup: 'Open for signup', closeSignup: 'Close signup', requestPosition: 'Request this position', withdrawRequest: 'Withdraw request', signupPending: 'Pending approval', signupApproved: 'Approved', signupRejected: 'Rejected', signupRequests: 'Signup requests', approve: 'Approve', reject: 'Reject', noSignupOpen: 'No services are open for signup.' });
     Object.assign(messages.th, { volunteerSignup: 'ลงชื่อรับใช้', openSignup: 'เปิดรับลงชื่อ', closeSignup: 'ปิดรับลงชื่อ', requestPosition: 'ขอรับตำแหน่งนี้', withdrawRequest: 'ถอนคำขอ', signupPending: 'รออนุมัติ', signupApproved: 'อนุมัติแล้ว', signupRejected: 'ปฏิเสธ', signupRequests: 'คำขอลงชื่อ', approve: 'อนุมัติ', reject: 'ปฏิเสธ', noSignupOpen: 'ไม่มีการนมัสการที่เปิดรับลงชื่อ' });
-    Object.assign(messages.en, { swapSubstitute: 'Swap / substitute', unavailable: 'I’m not available', unavailableHelp: 'Choose a substitute for this position or an accepted assignment to swap. The selected person must accept the request.', chooseAssignment: 'Assignment to swap', chooseSubstitute: 'Person to substitute', requestSubstitute: 'Request substitute', requestSwap: 'Request swap', chooseOwnAssignment: 'Choose your assignment', incomingRequests: 'Incoming exchange requests', outgoingRequests: 'Outgoing exchange requests', acceptSwap: 'Accept exchange', rejectSwap: 'Reject exchange', noExchangeOptions: 'No other accepted assignments are available.', noExchangeRequests: 'No exchange requests.' });
-    Object.assign(messages.th, { swapSubstitute: 'สลับ / ทดแทน', unavailable: 'ฉันไม่สะดวก', unavailableHelp: 'เลือกผู้ทดแทนสำหรับตำแหน่งนี้ หรือเลือกเวรที่ได้รับตอบรับเพื่อแลกเปลี่ยน บุคคลที่เลือกต้องตอบรับคำขอ', chooseAssignment: 'เวรที่ต้องการแลก', chooseSubstitute: 'ผู้ทดแทน', requestSubstitute: 'ขอเป็นผู้ทดแทน', requestSwap: 'ขอแลกเวร', chooseOwnAssignment: 'เลือกเวรของคุณ', incomingRequests: 'คำขอสลับ/ทดแทนเข้ามา', outgoingRequests: 'คำขอสลับ/ทดแทนที่ส่งไป', acceptSwap: 'ตอบรับการสลับ', rejectSwap: 'ปฏิเสธการสลับ', noExchangeOptions: 'ไม่มีเวรที่ได้รับตอบรับจากผู้อื่นให้เลือก', noExchangeRequests: 'ไม่มีคำขอสลับหรือทดแทน' });
+    Object.assign(messages.en, { swapSubstitute: 'Swap / substitute', iAmUnavailable: "Can't make it?", unavailableHelp: 'Choose a substitute for this position or an accepted assignment to swap. The selected person must accept the request.', chooseAssignment: 'Assignment to swap', chooseSubstitute: 'Person to substitute', requestSubstitute: 'Request substitute', requestSwap: 'Request swap', chooseOwnAssignment: 'Choose your assignment', incomingRequests: 'Incoming exchange requests', outgoingRequests: 'Outgoing exchange requests', acceptSwap: 'Accept exchange', rejectSwap: 'Reject exchange', noExchangeOptions: 'No other accepted assignments are available.', noExchangeRequests: 'No exchange requests.' });
+    Object.assign(messages.th, { swapSubstitute: 'สลับ / ทดแทน', iAmUnavailable: 'มาไม่ได้ใช่ไหม?', unavailableHelp: 'เลือกผู้ทดแทนสำหรับตำแหน่งนี้ หรือเลือกเวรที่ได้รับตอบรับเพื่อแลกเปลี่ยน บุคคลที่เลือกต้องตอบรับคำขอ', chooseAssignment: 'เวรที่ต้องการแลก', chooseSubstitute: 'ผู้ทดแทน', requestSubstitute: 'ขอผู้รับใช้แทน', requestSwap: 'ขอแลกเวร', chooseOwnAssignment: 'เลือกเวรของคุณ', incomingRequests: 'คำขอสลับ/ทดแทนเข้ามา', outgoingRequests: 'คำขอสลับ/ทดแทนที่ส่งไป', acceptSwap: 'ตอบรับการสลับ', rejectSwap: 'ปฏิเสธการสลับ', noExchangeOptions: 'ไม่มีเวรที่ได้รับตอบรับจากผู้อื่นให้เลือก', noExchangeRequests: 'ไม่มีคำขอสลับหรือทดแทน' });
+    Object.assign(messages.en, { pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute', pendingExchanges: 'Pending requests', swapRequestBadge: 'Swap request', substituteRequestBadge: 'Substitute request', plannerSwapWith: 'With {name}: {service}', plannerSubstituteWith: 'Waiting for {name} to cover' });
+    Object.assign(messages.th, { pendingSwap: 'รอการแลกเวร', pendingSubstitute: 'รอผู้ทดแทน', pendingExchanges: 'คำขอที่รอตอบ', swapRequestBadge: 'คำขอแลกเวร', substituteRequestBadge: 'คำขอรับใช้แทน', plannerSwapWith: 'แลกกับ {name}: {service}', plannerSubstituteWith: 'รอ {name} รับใช้แทน' });
+    Object.assign(messages.en, { exchangeHelp: 'To request a swap or substitute, select “Can’t make it?” on an accepted assignment. Your schedule changes only after the other person accepts.', exchangeEmpty: 'No pending requests.', exchangeIncomingSwap: '{name} asks to swap assignments with you', exchangeIncomingSub: '{name} asks you to cover their assignment', exchangeOutgoingSwap: 'Waiting for {name} to accept your swap request', exchangeOutgoingSub: 'Waiting for {name} to cover your assignment', exchangeCover: 'Assignment needing cover', exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take', acceptRequest: 'Accept request', declineRequest: 'Decline request' });
+    Object.assign(messages.th, { exchangeHelp: 'หากต้องการแลกเวรหรือหาผู้ทดแทน ให้เลือก “มาไม่ได้ใช่ไหม?” ในเวรที่ตอบรับแล้ว ตารางจะเปลี่ยนเมื่ออีกฝ่ายตอบรับเท่านั้น', exchangeEmpty: 'ไม่มีคำขอที่รอตอบ', exchangeIncomingSwap: '{name} ขอแลกเวรกับคุณ', exchangeIncomingSub: '{name} ขอให้คุณรับใช้แทน', exchangeOutgoingSwap: 'กำลังรอ {name} ตอบรับคำขอแลกเวรของคุณ', exchangeOutgoingSub: 'กำลังรอ {name} ตอบรับคำขอรับใช้แทน', exchangeCover: 'เวรที่ต้องการผู้ทดแทน', exchangeYouTake: 'คุณจะรับเวร', exchangeTheyTake: 'อีกฝ่ายจะรับเวร', acceptRequest: 'ตอบรับคำขอ', declineRequest: 'ปฏิเสธคำขอ' });
+    Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this shift for you', swapHelp: "Exchange this shift for another volunteer's upcoming shift", noSubstituteOptions: 'No eligible substitutes are available.', noExchangeOptions: 'No other accepted shifts are available to swap', findSubstitute: 'Find a substitute', swapShifts: 'Swap shifts', substituteVolunteer: 'Substitute volunteer', selectVolunteer: 'Select a volunteer...' });
+    Object.assign(messages.th, { substituteHelp: 'ขอให้ผู้อื่นรับใช้แทนในเวรนี้', swapHelp: 'แลกเวรนี้กับเวรที่กำลังจะมาถึงของผู้รับใช้คนอื่น', noSubstituteOptions: 'ไม่มีผู้ทดแทนที่มีคุณสมบัติให้เลือก', noExchangeOptions: 'ไม่มีเวรที่ตอบรับแล้วให้แลก', findSubstitute: 'หาผู้รับใช้แทน', swapShifts: 'แลกเวร', substituteVolunteer: 'ผู้รับใช้แทน', selectVolunteer: 'เลือกผู้รับใช้...' });
+    Object.assign(messages.en, { selectVolunteerError: 'Please select a volunteer before submitting.', chooseAssignmentError: 'Please select a shift before submitting.' });
+    Object.assign(messages.th, { selectVolunteerError: 'กรุณาเลือกผู้รับใช้ก่อนส่งคำขอ', chooseAssignmentError: 'กรุณาเลือกเวรก่อนส่งคำขอ' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', discardChanges: 'Discard your unsaved changes?', autoSaved: 'Changes save automatically.', copyLink: 'Copy link', copied: 'Link copied.', copyFailed: 'Could not copy. Select the link and copy it manually.', declineHelp: 'Declining tells your planner that you cannot serve. Your note is optional.', searchServices: 'Search title or date', allServices: 'All services', upcomingServices: 'Upcoming', pastServices: 'Past', noServiceMatch: 'No matching services.', openSlots: 'Open slots', pendingResponses: 'Pending responses', conflicts: 'Assignments with conflicts', viewServices: 'View services', rosterHelp: 'Ask an organization admin to add or link your roster entry. You can still view services.', noServicesHelp: 'No services yet. An organization admin can add the first service.', noPositionsHelp: 'Add a team and positions in Settings > Teams to start planning.' });
     Object.assign(messages.th, { unsaved: 'มีการแก้ไขที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', discardChanges: 'ละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', autoSaved: 'บันทึกการเปลี่ยนแปลงอัตโนมัติ', copyLink: 'คัดลอกลิงก์', copied: 'คัดลอกลิงก์แล้ว', copyFailed: 'คัดลอกไม่สำเร็จ กรุณาเลือกลิงก์แล้วคัดลอกด้วยตนเอง', declineHelp: 'การปฏิเสธจะแจ้งผู้วางแผนว่าคุณรับใช้ไม่ได้ ระบุเหตุผลได้หากต้องการ', searchServices: 'ค้นหาชื่อหรือวันที่', allServices: 'ทุกการนมัสการ', upcomingServices: 'กำลังจะมาถึง', pastServices: 'ที่ผ่านมาแล้ว', noServiceMatch: 'ไม่พบการนมัสการที่ตรงกัน', openSlots: 'ตำแหน่งที่ยังว่าง', pendingResponses: 'รอการตอบรับ', conflicts: 'เวรที่มีข้อขัดแย้ง', viewServices: 'ดูการนมัสการ', rosterHelp: 'ขอให้ผู้ดูแลองค์กรเพิ่มหรือเชื่อมโยงชื่อของคุณ คุณยังดูการนมัสการได้', noServicesHelp: 'ยังไม่มีการนมัสการ ผู้ดูแลองค์กรเพิ่มการนมัสการแรกได้', noPositionsHelp: 'เพิ่มทีมและตำแหน่งใน การตั้งค่า > ทีม เพื่อเริ่มวางแผน' });
     Object.assign(messages.en, { accessUnavailable: 'This page requires organization access. Ask an organization admin if you need additional permissions.', memberRoleHelp: 'Members can respond to their own assignments and manage their availability.', adminRoleHelp: 'Admins manage people, teams, services, song plans and organization access.', ownerRoleHelp: 'Owners have admin access and can also manage organization ownership.', plannerFilterHelp: 'The team filter changes the chart and totals only. Auto-schedule still previews all teams you are allowed to plan.' });
@@ -268,6 +402,7 @@ if ($pageForbidden) http_response_code(403);
             else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
                 if (node.dataset.saving === 'true') { event.preventDefault(); return; }
                 node.dataset.saving = 'true';
+                delete node.dataset.saveConfirmed;
                 updateTeamDrafts();
                 const submittedSnapshot = formSnapshot(node);
                 const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
@@ -280,7 +415,8 @@ if ($pageForbidden) http_response_code(403);
                     const result = await value(event);
                     if (result !== false && ![...node.querySelectorAll('.message.error')].some((item) => item.textContent)) {
                         node.dataset.baseline = submittedSnapshot;
-                        if (state) state.textContent = isDirty(node) ? t('unsaved') : t('saved');
+                        if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
+                        if (node.dataset.saveConfirmed === 'true' && !isDirty(node)) WLSaveToast.show(t('saved'));
                     } else if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
                 } catch (error) {
                     let errorBox = node.querySelector(':scope > .message.error');
@@ -289,6 +425,7 @@ if ($pageForbidden) http_response_code(403);
                     if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
                 } finally {
                     delete node.dataset.saving;
+                    delete node.dataset.saveConfirmed;
                     buttons.forEach((button, index) => { button.disabled = disabled[index]; });
                     updateTeamDrafts();
                 }
@@ -317,9 +454,10 @@ if ($pageForbidden) http_response_code(403);
         const submittedSnapshot = form ? formSnapshot(form) : null;
         const result = await call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
         if (form) {
+            form.dataset.saveConfirmed = 'true';
             form.dataset.baseline = submittedSnapshot;
             const state = form.querySelector(':scope > .save-state');
-            if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+            if (state) state.textContent = isDirty(form) ? t('unsaved') : '';
         }
         return result;
     };
@@ -358,8 +496,22 @@ if ($pageForbidden) http_response_code(403);
     const dmyToIso = (v) => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) ? iso : ''; };
     const dateInput = (props = {}) => h('input', { type: 'text', inputmode: 'numeric', placeholder: 'dd/mm/yyyy', maxlength: 10, ...props });
     const fmtDate = (d, tm) => [String(d || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), String(tm || '').slice(0, 5)].filter(Boolean).join(' ');
+    const scheduleDateParts = (dateValue, time) => {
+        const date = dateValue ? new Date(`${dateValue}T00:00:00Z`) : null;
+        const locale = lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-US';
+        const dateText = date ? date.toLocaleDateString(locale, {
+            month: 'short', day: 'numeric', ...(date.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), timeZone: 'UTC',
+        }) : t('undated');
+        const dayTime = [date ? date.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' }) : '', String(time || '').slice(0, 5)].filter(Boolean).join(' · ');
+        return [dateText, dayTime].filter(Boolean);
+    };
     const msg = h('p', { class: 'message', role: 'status' });
-    const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
+    const say = (text, ok) => {
+        if (ok && [t('saved'), t('attendanceSaved'), t('templateSaved'), t('autoDone')].includes(text)) {
+            msg.textContent = '';
+            WLSaveToast.show(text);
+        } else { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); }
+    };
     const act = (fn) => async (event) => {
         const form = event?.currentTarget?.closest('form');
         const row = event?.currentTarget?.closest('.item, .card');
@@ -447,11 +599,11 @@ if ($pageForbidden) http_response_code(403);
             }
         }
     });
-    function showDialog(title, content) {
+    function showDialog(title, content, dialogClass = '') {
         const previousFocus = document.activeElement;
-        const dialog = h('dialog', { class: 'ui-dialog', 'aria-labelledby': 'teamDialogTitle' },
+        const dialog = h('dialog', { class: `ui-dialog ${dialogClass}`, 'aria-labelledby': 'teamDialogTitle' },
             h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'teamDialogTitle', text: title }),
-                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: () => dialog.close() })), content);
+                h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => dialog.close() })), content);
         dialog.addEventListener('close', () => { dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus(); });
         dialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
@@ -467,7 +619,7 @@ if ($pageForbidden) http_response_code(403);
         let state = parent.querySelector('.action-state');
         if (!state) { state = h('p', { class: 'message action-state', role: 'status' }); parent.append(state); }
         state.className = 'message action-state'; state.textContent = t('saving');
-        try { await fn(event); state.className = 'message ok action-state'; state.textContent = t('saved'); }
+        try { await fn(event); state.textContent = ''; WLSaveToast.show(t('saved')); }
         catch (error) { state.className = 'message error action-state'; state.textContent = error.message; }
     };
     function inviteDialog(person = null) {
@@ -522,6 +674,7 @@ if ($pageForbidden) http_response_code(403);
         editId = service ? (service[1] === 'new' ? 'new' : +service[1]) : null;
     }
     function disclosureKey(node) {
+        if (node.dataset.disclosureKey) return node.dataset.disclosureKey;
         const owner = node.closest('[data-person-id], [data-team-id], [data-service-id]');
         const prefix = owner ? `${owner.dataset.personId ? 'person' : owner.dataset.teamId ? 'team' : 'service'}-${owner.dataset.personId || owner.dataset.teamId || owner.dataset.serviceId}` : 'root';
         return `${prefix}-${owner === node ? 'self' : [...(owner || root).querySelectorAll('details')].indexOf(node)}`;
@@ -545,12 +698,14 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { priority: 'ความสำคัญ', priorityHighest: 'สูงสุด', priorityHigh: 'สูง', priorityNormal: 'ปกติ', priorityLow: 'ต่ำ', priorityLowest: 'ต่ำสุด', priorityHelp: 'จัดเวรอัตโนมัติให้ตำแหน่งความสำคัญสูงกว่าก่อน ในแต่ละระดับยังคำนึงถึงทักษะที่หายากและการแบ่งงานอย่างเป็นธรรม', priorityMigration: 'รัน migration 004_five_level_priority ใน ผู้ดูแล → ระบบ เพื่อเปิดใช้ความสำคัญห้าระดับ' });
     Object.assign(messages.en, { positionHeader: 'Position', peopleNeeded: 'People needed', actions: 'Actions' });
     Object.assign(messages.th, { positionHeader: 'ตำแหน่ง', peopleNeeded: 'จำนวนคนที่ต้องการ', actions: 'การดำเนินการ' });
+    Object.assign(messages.en, { orderPositionHelp: 'Show this position’s scheduled people on every item of the selected type in the service order.', orderPositionSermon: 'Show on sermons', orderPositionAnnouncement: 'Show on announcements', orderPositionMigration: 'Run migration 030_service_order_positions to link scheduled positions to the service order.' });
+    Object.assign(messages.th, { orderPositionHelp: 'แสดงผู้ที่ได้รับมอบหมายตำแหน่งนี้ในทุกรายการประเภทที่เลือกในลำดับการนมัสการ', orderPositionSermon: 'แสดงในคำเทศนา', orderPositionAnnouncement: 'แสดงในประกาศ', orderPositionMigration: 'รัน migration 030_service_order_positions เพื่อเชื่อมตำแหน่งที่จัดเวรกับลำดับการนมัสการ' });
     Object.assign(messages.en, { previousMonth: 'Previous month', nextMonth: 'Next month', currentMonth: 'Current month' });
     Object.assign(messages.th, { previousMonth: 'เดือนก่อนหน้า', nextMonth: 'เดือนถัดไป', currentMonth: 'เดือนปัจจุบัน' });
     Object.assign(messages.en, { servingLimits: 'Monthly serving limits', totalServing: 'Total services per month', noLimit: 'No limit', servingLimitsHelp: 'Count each service once overall and once per team, even with multiple positions. Blank means no limit; 0 means do not auto-schedule. Limits apply within this organization and do not remove existing assignments. Manual scheduling remains available. A person with limits is not auto-scheduled for undated services.', limitsMigration: 'Monthly serving limits require migration 002_serving_limits. Ask a site admin to run migrations in Admin → System.' });
     Object.assign(messages.th, { servingLimits: 'จำนวนครั้งรับใช้ต่อเดือน', totalServing: 'จำนวนการนมัสการรวมต่อเดือน', noLimit: 'ไม่จำกัด', servingLimitsHelp: 'นับแต่ละการนมัสการครั้งเดียวโดยรวมและครั้งเดียวต่อทีม แม้รับใช้หลายตำแหน่ง เว้นว่างคือไม่จำกัด 0 คือไม่จัดเวรอัตโนมัติ ใช้เฉพาะองค์กรนี้และไม่ลบเวรที่มีอยู่ ยังจัดเวรด้วยตนเองได้ ผู้ที่กำหนดจำนวนครั้งจะไม่ถูกจัดเวรอัตโนมัติในการนมัสการที่ไม่ระบุวันที่', limitsMigration: 'ต้องใช้ migration 002_serving_limits เพื่อกำหนดจำนวนครั้งรับใช้ ขอให้ผู้ดูแลเว็บไซต์รัน migration ใน ผู้ดูแล → ระบบ' });
-    Object.assign(messages.en, { scheduleConflict: 'This person is already scheduled in a position at this service time. Assign another position anyway?', noAvailablePeople: 'None available', schedulingHelp: 'Choose active people who hold this position, are available, and are not already scheduled at this service time. Services without a time reserve the whole date.' });
-    Object.assign(messages.th, { scheduleConflict: 'บุคคลนี้มีตำแหน่งรับใช้ในเวลานี้แล้ว ต้องการมอบหมายอีกตำแหน่งหรือไม่?', noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกบุคคลที่ยังรับใช้ มีตำแหน่งนี้ ว่าง และยังไม่ได้รับมอบหมายในเวลานี้ การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน' });
+    Object.assign(messages.en, { noAvailablePeople: 'None available', schedulingHelp: 'Choose active, qualified people who are available, have no scheduling conflict, and are within their monthly serving limits. Services without a time reserve the whole date.', plannerTimeConflict: 'Also scheduled: {assignment}', plannerTotalLimit: 'Monthly serving limit exceeded: {count}/{limit}', plannerTeamLimit: 'Monthly team limit exceeded: {count}/{limit}' });
+    Object.assign(messages.th, { noAvailablePeople: 'ไม่มีคนว่าง', schedulingHelp: 'เลือกผู้รับใช้ที่มีคุณสมบัติ ว่าง ไม่มีเวลารับใช้ซ้ำ และไม่เกินจำนวนครั้งต่อเดือน การนมัสการที่ไม่ระบุเวลาถือว่าจองทั้งวัน', plannerTimeConflict: 'มีเวรซ้ำ: {assignment}', plannerTotalLimit: 'เกินจำนวนครั้งรับใช้ต่อเดือน: {count}/{limit}', plannerTeamLimit: 'เกินจำนวนครั้งรับใช้ในทีมต่อเดือน: {count}/{limit}' });
     Object.assign(messages.en, { leaderDoubleBooking: 'Allow team leader to serve in another position in this team', leaderHelp: 'Allows the leader position plus one other position in the same team and service. Other time conflicts and unavailable dates still apply.', leaderMigration: 'Run migration 003_team_leaders in Admin → System to enable default team leaders and leader scheduling settings.', teamLeader: 'Team leader' });
     Object.assign(messages.en, { noTeamLead: 'Cannot also be team leader', noTeamLeadHelp: 'Checked positions cannot be combined with team leader at the same service, even when leader double booking is enabled. Existing assignments are kept and flagged in Master planner.', leaderPositionConflict: 'Position cannot also be team leader', leaderRestrictionMigration: 'Run migration 010_position_leader_restrictions in Admin → System to enable per-position leader restrictions.' });
     Object.assign(messages.en, { allowTeamLead: 'Allow team leader in this position', allowTeamLeadHelp: 'Check a position to allow its qualified person to also be team leader at the same service. No team-wide switch is required. At most one other position is allowed; availability, conflicts and serving limits still apply.', leaderBookingMigration: 'Run migration 012_position_leader_booking in Admin → System to use a single per-position leader permission.' });
@@ -561,6 +716,10 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'All dated services in the selected month, including completed services. Desktop columns fit the page width; on tablet and mobile, scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว บนเดสก์ท็อปคอลัมน์พอดีกับความกว้างหน้า บนแท็บเล็ตและมือถือให้เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
+    Object.assign(messages.en, { plannerRemoveConfirm: 'Remove {name} from this assignment?', plannerRemovePending: 'Pending swap or substitute requests may no longer be valid.' });
+    Object.assign(messages.th, { plannerRemoveConfirm: 'นำ {name} ออกจากเวรนี้หรือไม่?', plannerRemovePending: 'คำขอแลกเวรหรือผู้ทดแทนที่รออยู่ อาจไม่สามารถดำเนินการต่อได้' });
+    Object.assign(messages.en, { plannerAssign: 'Assign', plannerHighlights: 'Highlight planner cells' });
+    Object.assign(messages.th, { plannerAssign: 'มอบหมาย', plannerHighlights: 'เน้นช่องในตาราง' });
     Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service', serviceAvailabilityWindowHelp: 'All dated services this month are shown, including completed services. Next month appears during the final seven days of this month.' });
     Object.assign(messages.th, { availabilityHelp: 'เลือกความพร้อมแต่ละการนมัสการหรือเพิ่มช่วงวันที่ไม่ว่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', availabilityConflict: 'ไม่ว่างสำหรับการนมัสการนี้', serviceAvailabilityWindowHelp: 'แสดงการนมัสการที่ระบุวันที่ทั้งหมดในเดือนนี้ รวมรายการที่ผ่านมาแล้ว เดือนถัดไปจะแสดงในช่วงเจ็ดวันสุดท้ายของเดือนนี้' });
     Object.assign(messages.en, { plannerTeams: 'Planner teams', plannerTeamsHelp: 'Select one or more teams for a planner. Planners can assign and auto-schedule only these teams; shared services, song plans and roster edits require an admin.', plannerTeamsMigration: 'Run migration 006_planner_teams in Admin → System to configure planner teams.', noPlannerTeams: 'Ask an organization admin to select your planner teams.', plannerInviteHelp: 'Invite new planners as members, then select their planner role and teams after they join.', scheduler: 'Planner' });
@@ -569,8 +728,8 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { songAccess: 'อนุญาตทีมนี้ดูเพลงและแผนเพลงการนมัสการ', songAccessMigration: 'รัน migration 007_team_song_access ใน ผู้ดูแล → ระบบ เพื่อกำหนดทีมที่เข้าถึงเพลงได้', noServiceSongs: 'ยังไม่มีเพลงในแผน', songKey: 'คีย์' });
     Object.assign(messages.en, { serviceOrder: 'Service order', serviceSummary: 'Assignments & service order', noServiceItems: 'No service items yet.', orderSong: 'Song', orderSermon: 'Sermon', orderAnnouncement: 'Announcement', orderPrayer: 'Prayer', orderOther: 'Other / note', orderResponsible: 'Responsible', orderDuration: 'seconds' });
     Object.assign(messages.th, { serviceOrder: 'ลำดับการนมัสการ', serviceSummary: 'การมอบหมายและลำดับการนมัสการ', noServiceItems: 'ยังไม่มีรายการนมัสการ', orderSong: 'เพลง', orderSermon: 'คำเทศนา', orderAnnouncement: 'ประกาศ', orderPrayer: 'บทอธิษฐาน', orderOther: 'อื่น ๆ / บันทึก', orderResponsible: 'ผู้รับผิดชอบ', orderDuration: 'วินาที' });
-    Object.assign(messages.en, { worshipModeAccess: 'Allow this worship or production team to use Worship Team Mode' });
-    Object.assign(messages.th, { worshipModeAccess: 'อนุญาตทีมสรรเสริญหรือทีมโปรดักชันใช้โหมดทีมสรรเสริญ' });
+    Object.assign(messages.en, { worshipModeAccess: 'Allow this worship or production team to use Stage Mode' });
+    Object.assign(messages.th, { worshipModeAccess: 'อนุญาตทีมสรรเสริญหรือทีมโปรดักชันใช้โหมดเวที' });
     let renderVersion = 0;
     const peopleSaves = new Set();
     let peopleSaveVersion = 0;
@@ -598,7 +757,8 @@ if ($pageForbidden) http_response_code(403);
                     delete form.dataset.saveFailed;
                     form.dataset.baseline = snapshot;
                     onSaved(body);
-                    if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+                    if (state) state.textContent = isDirty(form) ? t('unsaved') : '';
+                    if (!isDirty(form)) WLSaveToast.show(t('saved'));
                 } while (queued);
             } finally { saving = false; }
         }
@@ -654,7 +814,6 @@ if ($pageForbidden) http_response_code(403);
         const preserve = displayedView === view;
         if (!auth.user) { renderLanding(); return; }
         document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
-        document.getElementById('accountLink').textContent = auth.user ? (auth.user.display_name || auth.user.username) : '';
         document.title = `${t(tab)} – ${document.getElementById('siteBranding')?.dataset.name || 'OpenPlanner'}`;
         if (!orgs.length) {
             root.replaceChildren(h('h1', { text: t('team') }), h('p', { text: t('noOrg') }),
@@ -721,7 +880,10 @@ if ($pageForbidden) http_response_code(403);
         updateTeamDrafts();
         for (const [index, control] of [...root.querySelectorAll('input, select, textarea, button, summary, a')].entries()) {
             const form = control.closest('form[data-form-key]');
-            control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}` : `control-${index}`;
+            const disclosure = control.closest('details[data-disclosure-key]');
+            control.dataset.focusKey = form ? `${form.dataset.formKey}-${[...form.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}`
+                : disclosure ? `${disclosure.dataset.disclosureKey}-${[...disclosure.querySelectorAll('input, select, textarea, button, summary, a')].indexOf(control)}`
+                : `control-${index}`;
         }
         if (focusKey) [...root.querySelectorAll('[data-focus-key]')].find((control) => control.dataset.focusKey === focusKey)?.focus({ preventScroll: true });
         if (scroll) { window.scrollTo(scroll.x, scroll.y); if (scroll.planner !== undefined && root.querySelector('.planner-scroll')) root.querySelector('.planner-scroll').scrollLeft = scroll.planner; }
@@ -802,7 +964,7 @@ foreach ($viewFiles[$orgPage] as $viewFile) require __DIR__ . '/org_views/' . $v
         auth.user = me.user; auth.csrf = me.csrf || '';
         WL.init(me); lang = WL.ui;
         return boot();
-    }).catch((error) => { root.textContent = error.message || t('networkError'); });
+    }).catch((error) => { WLSaveToast.error(error.message || t('networkError')); });
 })();
 </script>
 <script src="assets/pwa.js" defer></script>

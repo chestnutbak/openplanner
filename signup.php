@@ -28,7 +28,7 @@ if ($invalidInvite) http_response_code(404);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root { color-scheme: light; --white: #fff; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", sans-serif; }
         * { box-sizing: border-box; }
@@ -36,7 +36,7 @@ if ($invalidInvite) http_response_code(404);
         button, input { font: inherit; }
         button { cursor: pointer; }
         a { color: var(--link); }
-        .account-pill[data-initial]:hover::before { color: var(--navy); background: white; }        .hidden { display: none !important; }
+        .hidden { display: none !important; }
         .lang-switch { display: inline-flex; overflow: hidden; border: 1px solid rgb(255 255 255 / 55%); border-radius: 5px; }
         .lang-switch button { min-width: 40px; height: 36px; padding: 0 10px; border: 0; color: white; background: transparent; font-family: "Varela Round", "Noto Sans Thai", sans-serif; }
         .lang-switch button[aria-pressed="true"] { color: var(--navy); background: white; }
@@ -72,7 +72,7 @@ if ($invalidInvite) http_response_code(404);
             <div class="field"><label for="password" data-i18n="password">Password</label><input id="password" name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"><span class="muted" data-i18n="passwordHelp"></span></div>
             <div class="field trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
             <div id="captchaBox"></div>
-            <p class="message" id="message" role="alert"></p>
+            <p class="message error" id="message" role="alert"></p>
             <button class="button" type="submit" data-i18n="create">Create account</button>
         </form>
         <p class="muted"><span data-i18n="have">Already have an account?</span> <a href="login" data-i18n="signIn">Sign in</a></p>

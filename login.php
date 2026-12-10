@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500;600;700&family=Varela+Round&display=swap">
-    <link rel="stylesheet" href="assets/header.css">
+    <link rel="stylesheet" href="assets/header.css?v=<?= applicationVersion() ?>">
     <style>
         :root { color-scheme: light; --white: #fff; --ink: #000; --text: #626262; --muted: #7a7a7a; --line: #d5d8dc; --navy: #252B49; --crimson: #A91B30; --link: #3D4459; --soft: #f4f4f6; --brand-gradient: linear-gradient(130deg, #252B49 0%, #A91B30 100%); --heading-font: "Roboto", "Noto Sans Thai", sans-serif; }
         * { box-sizing: border-box; }
@@ -205,11 +205,6 @@
         function applyStatic() {
             document.documentElement.lang = lang;
             document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n); });
-            if (me) {
-                const pill = document.getElementById('accountLink');
-                pill.textContent = me.display_name || me.username;
-                pill.dataset.initial = Array.from(pill.textContent)[0] || '';
-            }
         }
         function submitHandler(box, task) {
             return async (event) => {
@@ -311,7 +306,7 @@
             const box = h('p', { class: 'message', role: 'alert' });
             return h('details', { class: 'card' }, h('summary', { text: t('changePassword') }), h('form', { class: 'stack', onsubmit: submitHandler(box, async (data, form) => {
                 await call('password', { current_password: data.get('current'), new_password: data.get('next') });
-                form.reset(); showMessage(box, t('saved'), 'ok');
+                form.reset(); box.textContent = ''; WLSaveToast.show(t('saved'));
             }) }, field('current', 'currentPassword', { type: 'password', autocomplete: 'current-password', required: true }),
                 field('next', 'newPassword', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 }), box,
                 h('button', { class: 'button button-primary', type: 'submit', text: t('save') })));
@@ -334,7 +329,7 @@
             const guard = (fn) => async (event) => { try { await fn(event); } catch (error) { say(error.message); } };
             (async () => {
                 const settings = await profileCall('settings');
-                const pref = h('select', { id: 'notifyPref', onchange: guard(async (event) => { await profileCall('set_pref', { pref: event.target.value }); say(nt('saved'), true); }) },
+                const pref = h('select', { id: 'notifyPref', onchange: guard(async (event) => { await profileCall('set_pref', { pref: event.target.value }); box.textContent = ''; WLSaveToast.show(nt('saved')); }) },
                     ['auto', 'push', 'none'].map((value) => h('option', { value, text: nt(value), selected: value === settings.pref })));
                 card.append(h('div', { class: 'field' }, h('label', { for: 'notifyPref', text: nt('pref') }), pref));
                 const P = window.WLPwa;
@@ -378,7 +373,7 @@
                 try {
                     await call('set_nashville', { enabled: toggle.checked });
                     songPrefs.enable_nashville = toggle.checked;
-                    showMessage(box, t('saved'), 'ok');
+                    box.textContent = ''; WLSaveToast.show(t('saved'));
                 } catch (error) {
                     toggle.checked = !!songPrefs.enable_nashville;
                     showMessage(box, error.message);
@@ -418,7 +413,7 @@
         WL.mountContentPicker(document.getElementById('contentLangPicker'));
         WL.onChange(() => { lang = WL.ui; render(); });
         root.textContent = t('loading');
-        refresh().then(render).catch((error) => { root.textContent = error.message; });
+        refresh().then(render).catch((error) => { WLSaveToast.error(error.message); });
     </script>
 <script src="assets/pwa.js" defer></script>
 </body>

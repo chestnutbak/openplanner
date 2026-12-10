@@ -31,6 +31,48 @@ function runningOrderReady(PDO $db): bool
     return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_items'")->fetchColumn() === 1;
 }
 
+function serviceOrderPositionsReady(PDO $db): bool
+{
+    static $ready;
+    return $ready ??= (int) $db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'positions' AND COLUMN_NAME IN ('order_sermon', 'order_announcement')")->fetchColumn() === 2;
+}
+
+function serviceOrderPeople(array $assignments): array
+{
+    $result = ['sermon' => [], 'announcement' => []];
+    foreach ($assignments as $assignment) {
+        if ($assignment['status'] === 'declined') continue;
+        foreach (array_keys($result) as $type) {
+            if (!empty($assignment['order_' . $type])) {
+                $result[$type][] = [
+                    'position' => $assignment['position'],
+                    'person' => $assignment['person'],
+                    'status' => $assignment['status'],
+                ];
+            }
+        }
+    }
+    return $result;
+}
+
+function serviceOrderPeopleForService(PDO $db, int $orgId, int $serviceId, string $level, int $userId): array
+{
+    if (!serviceOrderPositionsReady($db)) return serviceOrderPeople([]);
+    $visibility = orgLevelAtLeast($level, 'scheduler') ? '' : " AND (a.status = 'accepted' OR pe.user_id = ?)";
+    $statement = $db->prepare(
+        "SELECT a.status, pe.name AS person, po.name AS position, po.order_sermon, po.order_announcement
+           FROM service_assignments a JOIN services s ON s.id = a.service_id
+           JOIN people pe ON pe.id = a.person_id AND pe.org_id = s.org_id
+           JOIN positions po ON po.id = a.position_id JOIN teams t ON t.id = po.team_id AND t.org_id = s.org_id
+          WHERE s.org_id = ? AND s.id = ? $visibility
+          ORDER BY t.position_order, t.name, t.id, po.name, po.id, pe.name, pe.id"
+    );
+    $args = [$orgId, $serviceId];
+    if ($visibility !== '') $args[] = $userId;
+    $statement->execute($args);
+    return serviceOrderPeople($statement->fetchAll());
+}
+
 function organizationViewersReady(PDO $db): bool
 {
     static $ready;
@@ -80,6 +122,47 @@ function servingLimits(PDO $db, int $orgId): array
     $result = ['total' => [], 'teams' => []];
     foreach ($totals->fetchAll() as $row) $result['total'][(int) $row['person_id']] = (int) $row['monthly_limit'];
     foreach ($teams->fetchAll() as $row) $result['teams'][(int) $row['person_id']][(int) $row['team_id']] = (int) $row['monthly_limit'];
+    return $result;
+}
+
+function servingLimitUsage(PDO $db, int $orgId, array $services): array
+{
+    $dates = array_values(array_filter(array_column($services, 'service_date')));
+    $usage = ['total' => [], 'teams' => []];
+    if (!$dates) return $usage;
+    sort($dates);
+    $start = substr($dates[0], 0, 7) . '-01';
+    $end = (new DateTimeImmutable(substr(end($dates), 0, 7) . '-01'))->modify('last day of this month')->format('Y-m-d');
+    $query = $db->prepare("SELECT DISTINCT a.person_id, a.service_id, s.service_date, p.team_id
+        FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions p ON p.id = a.position_id
+        WHERE s.org_id = ? AND s.service_date BETWEEN ? AND ? AND a.status <> 'declined'");
+    $query->execute([$orgId, $start, $end]);
+    foreach ($query->fetchAll() as $row) {
+        $person = (int) $row['person_id']; $team = (int) $row['team_id'];
+        $month = substr($row['service_date'], 0, 7); $service = (int) $row['service_id'];
+        $usage['total'][$person][$month][$service] = true;
+        $usage['teams'][$person][$team][$month][$service] = true;
+    }
+    return $usage;
+}
+
+function servingLimitConflicts(array $limits, array $usage, int $person, int $team, ?string $date, int $service, bool $existing = false): array
+{
+    $result = [];
+    foreach (['total' => $limits['total'][$person] ?? null, 'team' => $limits['teams'][$person][$team] ?? null] as $kind => $limit) {
+        if ($limit === null) continue;
+        if ($date === null) {
+            if (!$existing) $result[$kind] = ['count' => null, 'limit' => $limit];
+            continue;
+        }
+        $month = substr($date, 0, 7);
+        $services = $kind === 'total' ? ($usage['total'][$person][$month] ?? []) : ($usage['teams'][$person][$team][$month] ?? []);
+        $count = count($services);
+        $projected = $count + (isset($services[$service]) ? 0 : 1);
+        if (($existing && $count > $limit) || (!$existing && ($limit === 0 || $projected > $limit))) {
+            $result[$kind] = ['count' => $existing ? $count : $projected, 'limit' => $limit];
+        }
+    }
     return $result;
 }
 
@@ -265,13 +348,59 @@ function schedulingAssignments(PDO $db, int $orgId, array $services): array
     $leaderRestriction = positionLeaderRestrictionsReady($db) ? 'p.disallow_team_lead' : '0 AS disallow_team_lead';
     if (positionLeaderBookingReady($db)) $leaderRestriction .= ', p.allow_team_lead';
     $statement = $db->prepare(
-        "SELECT a.service_id, a.person_id, a.position_id, a.status, p.team_id, $leaderRestriction, s.service_date, s.service_time
+        "SELECT a.id, a.service_id, a.person_id, a.position_id, a.status, p.team_id, p.name AS position, t.name AS team, s.title AS service, $leaderRestriction, s.service_date, s.service_time
            FROM service_assignments a JOIN services s ON s.id = a.service_id
-           JOIN positions p ON p.id = a.position_id
+           JOIN positions p ON p.id = a.position_id JOIN teams t ON t.id = p.team_id
           WHERE s.org_id = ? AND ($filter)"
     );
     $statement->execute([$orgId, ...$ids, ...$dates]);
     return $statement->fetchAll();
+}
+
+function plannerAssignmentConflicts(PDO $db, int $orgId, array $services): array
+{
+    $byService = array_column($services, null, 'id');
+    $positions = array_column(schedulingPositions($db, $orgId), null, 'id');
+    $assignments = schedulingAssignments($db, $orgId, $services);
+    $busy = [];
+    foreach ($assignments as $assignment) $busy[(int) $assignment['person_id']][] = $assignment;
+    $blocks = $db->prepare('SELECT b.person_id, b.start_date, b.end_date FROM blockouts b JOIN people p ON p.id = b.person_id WHERE p.org_id = ?');
+    $blocks->execute([$orgId]);
+    $byPerson = [];
+    foreach ($blocks->fetchAll() as $block) $byPerson[(int) $block['person_id']][] = $block;
+    $limits = servingLimitsReady($db) ? servingLimits($db, $orgId) : ['total' => [], 'teams' => []];
+    $usage = ($limits['total'] || $limits['teams']) ? servingLimitUsage($db, $orgId, $services) : ['total' => [], 'teams' => []];
+    $result = [];
+    foreach ($assignments as $assignment) {
+        $service = $byService[(int) $assignment['service_id']] ?? null;
+        if (!$service) continue;
+        $person = (int) $assignment['person_id'];
+        $position = $positions[(int) $assignment['position_id']];
+        $key = implode(':', [$assignment['service_id'], $assignment['position_id'], $person]);
+        $conflicts = ['leader_conflict' => false, 'date_conflict' => false, 'schedule_conflicts' => [], 'limit_conflicts' => []];
+        if ($assignment['status'] !== 'declined') {
+            foreach ($byPerson[$person] ?? [] as $block) {
+                if ($service['service_date'] !== null && $block['start_date'] <= $service['service_date'] && $block['end_date'] >= $service['service_date']) {
+                    $conflicts['date_conflict'] = true;
+                    break;
+                }
+            }
+            $conflicts['limit_conflicts'] = servingLimitConflicts($limits, $usage, $person, (int) $position['team_id'], $service['service_date'], (int) $service['id'], true);
+            foreach ($busy[$person] ?? [] as $other) {
+                if ($other['status'] === 'declined' || (int) $other['id'] === (int) $assignment['id']) continue;
+                if (leaderPositionConflict($service, $position, $other)) {
+                    $conflicts['leader_conflict'] = true;
+                } elseif (assignmentConflicts($service, $position, $other)) {
+                    $conflicts['schedule_conflicts'][] = [
+                        'service' => $other['service'], 'date' => $other['service_date'], 'time' => $other['service_time'],
+                        'team' => $other['team'], 'position' => $other['position'],
+                    ];
+                }
+            }
+        }
+        $result[$key] = $conflicts;
+    }
+    return $result;
 }
 
 function schedulablePeople(PDO $db, int $orgId): array
@@ -289,6 +418,8 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services, ?int $posit
     $positions = schedulingPositions($db, $orgId);
     if ($positionId !== null) $positions = array_values(array_filter($positions, static fn ($position) => (int) $position['id'] === $positionId));
     $people = array_map('intval', array_column(schedulablePeople($db, $orgId), 'id'));
+    $limits = servingLimitsReady($db) ? servingLimits($db, $orgId) : ['total' => [], 'teams' => []];
+    $usage = ($limits['total'] || $limits['teams']) ? servingLimitUsage($db, $orgId, $services) : ['total' => [], 'teams' => []];
     $busy = [];
     foreach (schedulingAssignments($db, $orgId, $services) as $assignment) {
         $busy[(int) $assignment['person_id']][] = $assignment;
@@ -304,6 +435,7 @@ function eligibleServicePeople(PDO $db, int $orgId, array $services, ?int $posit
             $result[(int) $service['id']][(int) $position['id']] = [];
             if (disabledLeaderPosition($position)) continue;
             foreach ($people as $personId) {
+                if (servingLimitConflicts($limits, $usage, $personId, (int) $position['team_id'], $service['service_date'], (int) $service['id'])) continue;
                 if (isset($unavailable[(int) $service['id']][$personId])) continue;
                 foreach ($busy[$personId] ?? [] as $assignment) {
                     if ($assignment['status'] === 'declined') {

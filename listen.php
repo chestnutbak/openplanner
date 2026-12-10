@@ -44,7 +44,7 @@ session_write_close();
     <link rel="stylesheet" href="assets/theme.css">
     <script src="assets/theme.js"></script>
     <script src="assets/media-player.js"></script>
-    <script src="assets/service-offline.js"></script>
+    <script src="assets/service-offline.js?v=<?= applicationVersion() ?>"></script>
     <script src="assets/session.js"></script>
     <style>
         :root { --white: #fff; --ink: <?= $brand['primary'] ?>; --navy: <?= $brand['primary'] ?>; --crimson: <?= $brand['accent'] ?>; --line: #d5d8dc; }

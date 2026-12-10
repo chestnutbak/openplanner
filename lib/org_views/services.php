@@ -36,6 +36,8 @@
                             : h('strong', { text: `${t(label)}: ${item.title}` }),
                         item.notes ? h('div', { class: 'muted', text: item.notes }) : null,
                         item.responsible ? h('div', { class: 'muted', text: `${t('orderResponsible')}: ${item.responsible}` }) : null,
+                        (s.order_people?.[item.item_type] || []).map((assignment) => h('div', { class: 'row' },
+                            h('span', { text: `${assignment.position}: ${assignment.person}` }), statusBadge(assignment.status))),
                         item.duration_seconds !== null && item.duration_seconds !== undefined ? h('div', { class: 'muted', text: `${item.duration_seconds} ${t('orderDuration')}` }) : null);
                 })) : h('p', { class: 'muted', text: t('noServiceItems') })));
             card.append(details, h('div', { class: 'row service-card-actions' },

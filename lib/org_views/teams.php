@@ -80,6 +80,17 @@
                     }) })),
                     h('td', {}, h('details', { class: 'section-details position-options' }, h('summary', { text: t('positionOptions'), 'aria-label': `${p.name}: ${t('positionOptions')}` }),
                     h('div', { class: 'position-options-body' },
+                    data.service_order_positions_ready ? h('div', {},
+                        h('p', { class: 'muted', text: t('orderPositionHelp') }),
+                        ...[['sermon', 'orderPositionSermon'], ['announcement', 'orderPositionAnnouncement']].map(([type, label]) =>
+                            h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!Number(p[`order_${type}`]), 'aria-label': `${p.name}: ${t(label)}`, onchange: inlineAction(async (event) => {
+                                const toggle = event.currentTarget;
+                                const key = `order_${type}`;
+                                toggle.disabled = true;
+                                try { await post('position_service_order', { id: p.id, item_type: type, enabled: toggle.checked }); p[key] = toggle.checked ? 1 : 0; }
+                                catch (error) { toggle.checked = !!Number(p[key]); throw error; }
+                                finally { toggle.disabled = false; }
+                            }) }), t(label)))) : null,
                     data.position_leader_restrictions_ready && team.leader_position_id && p.id !== team.leader_position_id
                         ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!(data.position_leader_booking_ready ? p.allow_team_lead : p.disallow_team_lead), 'aria-label': `${p.name}: ${t(data.position_leader_booking_ready ? 'allowTeamLead' : 'noTeamLead')}`, onchange: inlineAction(async (event) => {
                             const toggle = event.currentTarget; toggle.disabled = true;
@@ -140,5 +151,6 @@
             !data.team_song_access_ready ? h('p', { class: 'message error', text: t('songAccessMigration') }) : null,
             !data.optional_team_leaders_ready ? h('p', { class: 'message error', text: t('optionalLeaderMigration') }) : null,
             !data.team_auto_schedule_ready ? h('p', { class: 'message error', text: t('teamAutoScheduleMigration') }) : null,
+            !data.service_order_positions_ready ? h('p', { class: 'message error', text: t('orderPositionMigration') }) : null,
             !data.position_pair_groups_ready ? h('p', { class: 'message error', text: t('pairMigration') }) : null, nodes);
     }
