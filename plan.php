@@ -237,7 +237,7 @@
         return node;
     }
     const playbackIcon = WLMedia.icon;
-    const hideSaveToast = () => WLSaveToast.hide();
+    const hideSaveToast = () => WLSaveToast.hideSuccess();
     const showSaveToast = () => WLSaveToast.show(t('saved'));
 
     function listenButton(song, media) {

@@ -3,6 +3,7 @@
     let toastText;
     let timer;
     let frame;
+    let activeErrorSource;
     const thai = () => (window.WL?.ui || document.documentElement.lang) === 'th';
 
     function container() {
@@ -17,9 +18,10 @@
         toast?.classList.remove('wl-save-toast-visible');
         toast?.setAttribute('aria-hidden', 'true');
         if (toast) toast.lastElementChild.disabled = true;
+        activeErrorSource = null;
     }
 
-    function show(message, error = false) {
+    function show(message, error = false, source = null) {
         if (!toast) {
             toast = document.createElement('div');
             toast.className = 'wl-save-toast';
@@ -33,6 +35,7 @@
         }
         clearTimeout(timer);
         cancelAnimationFrame(frame);
+        activeErrorSource = error ? source : null;
         container().append(toast);
         toast.classList.toggle('wl-save-toast-error', error);
         toast.setAttribute('role', error ? 'alert' : 'status');
@@ -42,13 +45,20 @@
         toast.lastElementChild.setAttribute('aria-label', thai() ? 'ปิดการแจ้งเตือน' : 'Dismiss notification');
         toastText.textContent = error ? message : `✓ ${message}`;
         frame = requestAnimationFrame(() => toast.classList.add('wl-save-toast-visible'));
-        timer = setTimeout(hide, error ? 5000 : 2500);
+        if (!error) timer = setTimeout(hide, 2500);
     }
 
     document.addEventListener('close', (event) => {
-        if (toast && event.target.contains(toast)) container().append(toast);
+        if (toast && event.target.contains(toast)) {
+            if (toast.classList.contains('wl-save-toast-error')) hide();
+            container().append(toast);
+        }
     }, true);
-    window.WLSaveToast = { show, hide, error: (message) => show(message, true) };
+    window.WLSaveToast = {
+        show, hide,
+        hideSuccess: () => { if (!toast?.classList.contains('wl-save-toast-error')) hide(); },
+        error: (message) => show(message, true),
+    };
 
     const fieldErrors = new WeakMap();
     let fieldErrorId = 0;
@@ -63,6 +73,7 @@
         control.classList.remove('wl-field-invalid');
         previous.message.remove();
         fieldErrors.delete(control);
+        if (activeErrorSource === control) hide();
     }
     function showField(control, text, notify = true) {
         clearField(control);
@@ -77,7 +88,7 @@
         control.setAttribute('aria-invalid', 'true');
         control.classList.add('wl-field-invalid');
         fieldErrors.set(control, previous);
-        if (notify) show(text, true);
+        if (notify) show(text, true, control);
     }
     window.WLFieldErrors = { show: showField, clear: clearField };
     document.addEventListener('input', (event) => clearField(event.target), true);
@@ -106,6 +117,8 @@
             if (!seen.has(node)) return;
             node.classList.remove('wl-error-text');
             seen.delete(node);
+            const form = node.closest('form');
+            if (activeErrorSource === node && form?.dataset.saving !== 'true' && form?.getAttribute('aria-busy') !== 'true') hide();
         }
         function process(candidates) {
             for (const node of candidates) {
@@ -120,7 +133,7 @@
                     node.classList.add('wl-error-text');
                 }
                 seen.set(node, text);
-                show(text, true);
+                show(text, true, node);
             }
         }
         const observer = new MutationObserver((mutations) => {
