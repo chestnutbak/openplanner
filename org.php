@@ -874,7 +874,7 @@ try {
             requireOrg($db, $user, $orgId, 'admin');
             if (!worshipModeReady($db)) fail('migration_required', 'Run migration 029_worship_mode_access first.', 409);
             $team = orgRow($db, 'teams', intParam($input, 'id'), $orgId);
-            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether worship mode is enabled.');
+            if (!is_bool($input['enabled'] ?? null)) fail('invalid', 'Choose whether Stage Mode is enabled.');
             $db->prepare('UPDATE teams SET worship_mode_access = ? WHERE id = ?')->execute([(int) $input['enabled'], (int) $team['id']]);
             respond(['ok' => true]);
 

@@ -39,7 +39,7 @@ if ($page === 'song') {
     $canUseWorshipMode = $worshipOrg !== 0 && canUseWorshipMode(db(), $pageUser, $worshipOrg);
     if ($embed && isset($_GET['play']) && !$canUseWorshipMode) {
         http_response_code(403);
-        exit('Worship Team Mode is available to designated worship and production teams.');
+        exit('Stage Mode is available to designated worship and production teams.');
     }
 }
 header('X-Robots-Tag: noindex, nofollow');
@@ -381,7 +381,7 @@ header('X-Robots-Tag: noindex, nofollow');
 <?php endif; ?>
             <div class="toolbar-actions song-toolbar-actions">
 <?php if (!$embed): ?>
-                <?php if ($canUseWorshipMode): ?><button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><?= iconSvg('play') ?> <span data-i18n="songPlay">Worship Team Mode</span></button><?php endif; ?>
+                <?php if ($canUseWorshipMode): ?><button type="button" class="button button-primary song-play-toggle hidden" id="songPlay" aria-pressed="false" data-i18n-attr="title:songPlay,aria-label:songPlay"><?= iconSvg('play') ?> <span data-i18n="songPlay">Stage Mode</span></button><?php endif; ?>
 <?php endif; ?>
                 <div class="toolbar-actions hidden" id="toolbarActions">
                     <button class="button" id="editSong" data-i18n-attr="title:editTitle"><?= iconSvg('pencil') ?> <span data-i18n="edit">Edit</span></button>
@@ -391,7 +391,7 @@ header('X-Robots-Tag: noindex, nofollow');
         </div>
         <div class="source-meta" id="sourceMeta"></div>
 <?php if (!$embed): ?>
-        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><?= iconSvg('x') ?><span class="play-action-label" data-i18n="exitSongPlay">Exit Worship Team Mode</span></button><div class="single-play-settings"></div></div>
+        <div class="single-play-bar"><button type="button" class="button theme-toggle" data-wl-theme aria-label="Dark mode" title="Dark mode" aria-pressed="false"></button><button type="button" class="button song-play-toggle" id="exitSongPlay" data-i18n-attr="title:exitSongPlay,aria-label:exitSongPlay"><?= iconSvg('x') ?><span class="play-action-label" data-i18n="exitSongPlay">Exit Stage Mode</span></button><div class="single-play-settings"></div></div>
 <?php endif; ?>
         <div id="songView" class="reader" aria-live="polite"></div>
 <?php endif; ?>
@@ -543,8 +543,8 @@ header('X-Robots-Tag: noindex, nofollow');
         messages.en.noOrganizationUpcoming = 'You are not part of an organization yet. Ask your church for an invitation link.';
         messages.th.noOrganizationUpcoming = 'คุณยังไม่ได้เป็นสมาชิกขององค์กร กรุณาขอลิงก์เชิญจากคริสตจักรของคุณ';
         <?php endif; ?>
-        Object.assign(messages.en, { songPlay: 'Worship Team Mode', exitSongPlay: 'Exit Worship Team Mode' });
-        Object.assign(messages.th, { songPlay: 'โหมดทีมสรรเสริญ', exitSongPlay: 'ออกจากโหมดทีมสรรเสริญ' });
+        Object.assign(messages.en, { songPlay: 'Stage Mode', exitSongPlay: 'Exit Stage Mode' });
+        Object.assign(messages.th, { songPlay: 'โหมดเวที', exitSongPlay: 'ออกจากโหมดเวที' });
         Object.assign(messages.en, { chartColumns: 'Columns', columnsAuto: 'Auto', columnsOne: '1 column', columnsTwo: '2 columns' });
         Object.assign(messages.th, { chartColumns: 'คอลัมน์', columnsAuto: 'อัตโนมัติ', columnsOne: '1 คอลัมน์', columnsTwo: '2 คอลัมน์' });
         Object.assign(messages.en, { textSize: 'Text size' });

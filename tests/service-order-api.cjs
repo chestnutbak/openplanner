@@ -159,7 +159,7 @@ async function main() {
             await member.login(name, password);
             const plan = await member.request(`services.php?id=${serviceId}`);
             assert.equal(plan.status, 200);
-            assert.equal(plan.data.service.can_use_worship_mode, true, `${name} cannot use worship mode`);
+            assert.equal(plan.data.service.can_use_worship_mode, true, `${name} cannot use Stage Mode`);
             assert.equal((await member.request(`song?embed=1&play=1&id=${songIds[0]}&service=${serviceId}`)).status, 200);
             if (name === process.env.OPENPLANNER_TEST_MODE_USERS.split(',')[0] && process.env.OPENPLANNER_TEST_OTHER_SERVICE) {
                 const other = Number(process.env.OPENPLANNER_TEST_OTHER_SERVICE);
