@@ -52,7 +52,7 @@ async function main() {
             exchangeOutgoingSwap: 'Waiting for {name} to swap', exchangeOutgoingSub: 'Waiting for {name} to cover',
             exchangeIncomingSwap: '{name} asks to swap', exchangeIncomingSub: '{name} asks for cover',
             exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take',
-            iAmUnavailable: 'I am Unavailable', accept: 'Accept', decline: 'Decline', undated: 'No date',
+            iAmUnavailable: "Can't make it?", accept: 'Accept', decline: 'Decline', undated: 'No date',
         }[key] || key),
         get: async (key) => data[key], post: async (action, body) => posts.push({ action, ...body }),
         act: (fn) => fn, render: async () => {}, statusBadge: (status) => h('span', { text: status }),
@@ -89,7 +89,7 @@ async function main() {
     view = await viewMy();
     list = rows(view);
     assert(texts(list[1]).includes('accepted'));
-    assert(texts(list[1]).includes('I am Unavailable'));
+    assert(texts(list[1]).includes("Can't make it?"));
 
     data.swap_exchange.options = [
         { requester_service_id: 2, requester_position_id: 2, service_id: 10, position_id: 2, person_id: 20, person: 'Eligible swap', position: 'Vocals', title: 'Other service' },
@@ -101,7 +101,7 @@ async function main() {
     ];
     view = await viewMy();
     list = rows(view);
-    descendants(list[0]).find((node) => node.text === 'I am Unavailable').onclick();
+    descendants(list[0]).find((node) => node.text === "Can't make it?").onclick();
     let selects = descendants(modalContent).filter((node) => node.tag === 'select');
     assert(texts(selects[0]).includes('Eligible substitute'));
     assert(!texts(selects[0]).includes('Other substitute'));
@@ -111,7 +111,7 @@ async function main() {
     await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSubstitute').onclick();
     assert.deepEqual(posts.pop(), { action: 'swap_request', kind: 'substitute', target_service_id: 2,
         target_position_id: 2, target_person_id: 30, requester_service_id: 2, requester_position_id: 2 });
-    descendants(list[0]).find((node) => node.text === 'I am Unavailable').onclick();
+    descendants(list[0]).find((node) => node.text === "Can't make it?").onclick();
     selects = descendants(modalContent).filter((node) => node.tag === 'select');
     selects[1].value = '10:2:20';
     await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSwap').onclick();
