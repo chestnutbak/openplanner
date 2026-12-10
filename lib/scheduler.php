@@ -51,12 +51,7 @@ function autoSchedule(PDO $db, int $orgId, array $serviceIds, ?array $teamIds, s
         $teamMonthly[(int) $row['person_id']][(int) $row['team_id']][$month][(int) $row['service_id']] = true;
     }
     $withinLimit = static function (int $personId, int $teamId, ?string $date, int $serviceId) use ($limits, &$monthly, &$teamMonthly): bool {
-        $total = $limits['total'][$personId] ?? null;
-        $team = $limits['teams'][$personId][$teamId] ?? null;
-        if ($date === null) return $total === null && $team === null;
-        $month = substr($date, 0, 7);
-        return ($total === null || ($total > 0 && isset($monthly[$personId][$month][$serviceId])) || count($monthly[$personId][$month] ?? []) < $total)
-            && ($team === null || ($team > 0 && isset($teamMonthly[$personId][$teamId][$month][$serviceId])) || count($teamMonthly[$personId][$teamId][$month] ?? []) < $team);
+        return !servingLimitConflicts($limits, ['total' => $monthly, 'teams' => $teamMonthly], $personId, $teamId, $date, $serviceId);
     };
 
     $skills = [];

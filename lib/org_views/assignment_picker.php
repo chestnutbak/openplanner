@@ -25,18 +25,7 @@
                     await draftAdd(body);
                     return;
                 }
-                for (;;) {
-                    try { await post('assign', body); break; }
-                    catch (error) {
-                        if (error.code === 'blocked' && !body.force) {
-                            if (!confirm(t('blocked'))) return;
-                            body.force = true;
-                        } else if (error.code === 'schedule_conflict' && !body.force_conflict) {
-                            if (!confirm(t('scheduleConflict'))) return;
-                            body.force_conflict = true;
-                        } else { throw error; }
-                    }
-                }
+                await post('assign', body);
                 say(t('saved'), true);
                 await render();
             } catch (error) { errorBox.className = 'message error'; errorBox.textContent = error.message; }

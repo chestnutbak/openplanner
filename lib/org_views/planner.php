@@ -165,6 +165,9 @@
                     const position = data.positions.find((p) => p.id === addition.position_id);
                     service.assignments.push({ ...addition, person: person.name, position: position.name, status: 'draft', draft: true });
                 }
+                for (const assignment of service.assignments) {
+                    Object.assign(assignment, projected.conflicts[`${service.id}:${assignment.position_id}:${assignment.person_id}`]);
+                }
             }
         }
         const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'th' ? 'th-TH-u-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -189,14 +192,16 @@
             h('button', { class: 'button button-primary', type: 'button', text: t('autoSchedule'), disabled: !!plannerDraft, onclick: () => showDialog(t('autoSchedule'), autoScheduler(month)) }),
             h('details', { class: 'section-details planner-help' }, h('summary', { text: t('help') }),
                 h('p', { class: 'muted', text: t('plannerHelp') }), h('p', { class: 'muted', text: t('schedulingHelp') }), h('p', { class: 'muted', text: t('plannerFilterHelp') })));
-        const { blockouts } = atLeast('admin') ? await get('availability') : { blockouts: [] };
         if (!services.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noServices') }));
         if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositionsHelp') }),
             atLeast('admin') ? h('a', { class: 'button', href: `teams.php?org=${orgId}`, text: t('teams') }) : null);
         const positionIds = new Set(visiblePositions.map((position) => position.id));
         const unavailableForService = (service, assignment) => service.unavailable_person_ids?.includes(assignment.person_id);
-        const unavailableOnDate = (service, assignment) => blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
-        const hasConflict = (service, assignment) => assignment.status !== 'declined' && (assignment.leader_conflict || unavailableForService(service, assignment) || unavailableOnDate(service, assignment));
+        const hasConflict = (service, assignment) => {
+            const pair = pairState(service, assignment.position_id);
+            return assignment.status !== 'declined' && (assignment.leader_conflict || unavailableForService(service, assignment) || assignment.date_conflict
+                || assignment.schedule_conflicts?.length || Object.keys(assignment.limit_conflicts || {}).length || pair?.conflict || pair?.incomplete);
+        };
         let openSlots = 0, pending = 0, conflicts = 0;
         const pendingRequests = new Set();
         for (const service of services) {
@@ -274,7 +279,7 @@
                 const kinds = [
                     hasOpenSlot ? 'openSlots' : '',
                     assignments.some((assignment) => assignment.status === 'pending' || assignment.pending_exchanges?.length) ? 'pendingResponses' : '',
-                    assignments.some((assignment) => hasConflict(service, assignment)) ? 'conflicts' : '',
+                    (assignments.some((assignment) => hasConflict(service, assignment)) || pair?.conflict || (incomplete && (positions.length > 1 || !pair.blocked))) ? 'conflicts' : '',
                 ].filter(Boolean);
                 const editable = assignments.length && canPlanTeam(position.team_id);
                 return h('td', { 'data-planner-kinds': kinds.join(' '), class: [kinds.some((kind) => plannerHighlights.has(kind)) ? 'planner-highlight' : '', editable ? 'planner-editable' : ''].filter(Boolean).join(' ') }, assignments.map((assignment) => h('div', { class: 'item planner-assignment' },
@@ -289,7 +294,9 @@
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
                     assignment.status !== 'declined' && assignment.leader_conflict ? h('div', { class: 'planner-conflict', text: t('leaderPositionConflict') }) : null,
                     assignment.status !== 'declined' && unavailableForService(service, assignment) ? h('div', { class: 'planner-conflict', text: t('availabilityConflict') }) : null,
-                    assignment.status !== 'declined' && unavailableOnDate(service, assignment) ? h('div', { class: 'planner-conflict', text: t('dateUnavailable') }) : null,
+                    assignment.status !== 'declined' && assignment.date_conflict ? h('div', { class: 'planner-conflict', text: t('dateUnavailable') }) : null,
+                    ...(assignment.status !== 'declined' ? (assignment.schedule_conflicts || []).map((other) => h('div', { class: 'planner-conflict', text: t('plannerTimeConflict').replace('{assignment}', [other.position, other.team, other.service, fmtDate(other.date, other.time)].filter(Boolean).join(' · ')) })) : []),
+                    ...(assignment.status !== 'declined' ? Object.entries(assignment.limit_conflicts || {}).map(([kind, limit]) => h('div', { class: 'planner-conflict', text: t(kind === 'total' ? 'plannerTotalLimit' : 'plannerTeamLimit').replace('{count}', limit.count).replace('{limit}', limit.limit) })) : []),
                     canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10)) ? h('button', { class: 'planner-remove', type: 'button', text: '×', 'aria-label': `${t(plannerDraft ? 'draftRemove' : 'unassign')}: ${assignment.person} · ${service.title}`, onclick: act(async (event) => {
                         const button = event.currentTarget;
                         if (!plannerDraft && !confirm([t('plannerRemoveConfirm').replace('{name}', assignment.person), assignment.pending_exchanges?.length ? t('plannerRemovePending') : ''].filter(Boolean).join('\n\n'))) return;

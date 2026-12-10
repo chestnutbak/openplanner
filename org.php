@@ -534,6 +534,7 @@ try {
             $schedulingPositions = orgLevelAtLeast($level, 'scheduler') ? array_column(schedulingPositions($db, $orgId), null, 'id') : [];
             $schedulingAssignments = orgLevelAtLeast($level, 'scheduler') ? schedulingAssignments($db, $orgId, $services) : [];
             $unavailable = orgLevelAtLeast($level, 'scheduler') ? serviceUnavailability($db, $orgId) : [];
+            $plannerConflicts = $plannerMonth ? plannerAssignmentConflicts($db, $orgId, $services) : [];
             $songsByService = [];
             $itemsByService = [];
             if (runningOrderReady($db)) {
@@ -573,11 +574,14 @@ try {
                         if ($plannerMonth) {
                             $key = implode(':', [$assignment['service_id'], $assignment['position_id'], $assignment['person_id']]);
                             $assignment['pending_exchanges'] = $assignment['status'] === 'accepted' ? ($exchangesByAssignment[$key] ?? []) : [];
+                            $assignment = array_merge($assignment, $plannerConflicts[$key]);
+                            continue;
                         }
                         if ($assignment['status'] === 'declined') continue;
                         foreach ($schedulingAssignments as $other) {
-                            if ((int) $other['person_id'] === (int) $assignment['person_id'] && $other['status'] !== 'declined'
-                                && leaderPositionConflict($service, $schedulingPositions[(int) $assignment['position_id']], $other)) {
+                            if ((int) $other['person_id'] !== (int) $assignment['person_id'] || $other['status'] === 'declined' || (int) $other['id'] === (int) $assignment['id']) continue;
+                            $position = $schedulingPositions[(int) $assignment['position_id']];
+                            if (leaderPositionConflict($service, $position, $other)) {
                                 $assignment['leader_conflict'] = true;
                                 break;
                             }
@@ -777,6 +781,7 @@ try {
                 $teams[(int) $teamId] = $cleanLimit($value);
             }
             $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
             $db->prepare('DELETE FROM person_serving_limits WHERE person_id = ?')->execute([$person['id']]);
             if ($total !== null) $db->prepare('INSERT INTO person_serving_limits (person_id, monthly_limit) VALUES (?, ?)')->execute([$person['id'], $total]);
             $db->prepare('DELETE FROM person_team_serving_limits WHERE person_id = ?')->execute([$person['id']]);
@@ -1032,11 +1037,12 @@ try {
                     || pairPositionConflict($groups, $pid, array_map('intval', array_column($existing, 'position_id')))
                     || pairPersonConflict($groups, $pid, $personId, $existing)) fail('draft_stale', 'A position is full or conflicts with its paired position.', 409);
                 $eligible = eligibleServicePeople($db, $orgId, [$servicesById[$sid]], $pid);
-                if (!in_array($personId, $eligible[$sid][$pid], true)) fail('draft_stale', 'A person is no longer available for this service and position.', 409);
+                if (!in_array($personId, $eligible[$sid][$pid], true)) fail('draft_stale', 'A person is unavailable, has a scheduling conflict, or has reached a serving limit.', 409);
                 $insert->execute([$sid, $personId, $pid]);
                 $created[] = ['id' => (int) $db->lastInsertId(), 'service' => $servicesById[$sid], 'position' => $position, 'person_id' => $personId];
             }
             $eligible = eligibleServicePeople($db, $orgId, $services);
+            $conflicts = plannerAssignmentConflicts($db, $orgId, $services);
             if ($input['commit']) {
                 foreach ($created as $createdAssignment) {
                     $service = $createdAssignment['service']; $position = $createdAssignment['position'];
@@ -1050,7 +1056,7 @@ try {
             } else {
                 $db->rollBack();
             }
-            respond(['ok' => true, 'eligible' => $eligible, 'committed' => $input['commit']]);
+            respond(['ok' => true, 'eligible' => $eligible, 'conflicts' => (object) $conflicts, 'committed' => $input['commit']]);
 
         case 'autoschedule':
             requireOrg($db, $user, $orgId, 'scheduler');
@@ -1253,7 +1259,7 @@ try {
                     $db->rollBack();
                     fail('leader_position_conflict', 'This position cannot be combined with team leader at the same service.', 409);
                 }
-                if (assignmentConflicts($service, $position, $assignment) && empty($input['force_conflict'])) {
+                if (assignmentConflicts($service, $position, $assignment)) {
                     $db->rollBack();
                     fail('schedule_conflict', 'This person is already scheduled in a position at this service time.', 409);
                 }
@@ -1262,9 +1268,26 @@ try {
             $blocked->execute([$person['id'], $service['service_date']]);
             $dateBlocked = $service['service_date'] && (int) $blocked->fetchColumn() > 0;
             $serviceBlocked = isset(serviceUnavailability($db, $orgId)[(int) $service['id']][(int) $person['id']]);
-            if (($dateBlocked || $serviceBlocked) && empty($input['force'])) {
+            if ($dateBlocked || $serviceBlocked) {
                 $db->rollBack();
                 fail('blocked', 'This person is unavailable for this service or date.', 409);
+            }
+            $skill = $db->prepare('SELECT COUNT(*) FROM person_positions WHERE person_id = ? AND position_id = ?');
+            $skill->execute([$person['id'], $position['id']]);
+            if (!(int) $skill->fetchColumn()) {
+                $db->rollBack();
+                fail('unqualified', 'This person is not qualified for this position.', 409);
+            }
+            if (servingLimitsReady($db)) {
+                $limits = servingLimits($db, $orgId);
+                $usage = ($limits['total'] || $limits['teams']) ? servingLimitUsage($db, $orgId, [$service]) : ['total' => [], 'teams' => []];
+                $limitConflicts = servingLimitConflicts($limits, $usage, (int) $person['id'], (int) $position['team_id'], $service['service_date'], (int) $service['id']);
+                if ($limitConflicts) {
+                    $db->rollBack();
+                    fail('serving_limit', $service['service_date'] === null
+                        ? 'A dated service is required for a person with a monthly serving limit.'
+                        : (isset($limitConflicts['total']) ? 'This person has reached their monthly serving limit.' : 'This person has reached their monthly team serving limit.'), 409);
+                }
             }
             $insert = $db->prepare('INSERT IGNORE INTO service_assignments (service_id, person_id, position_id) VALUES (?, ?, ?)');
             $insert->execute([$service['id'], $person['id'], $position['id']]);
@@ -1351,6 +1374,8 @@ try {
                 fail('invalid', 'Choose valid dates.');
             }
             $reason = array_key_exists('reason', $input) ? cleanText($input['reason'], 200) : null;
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
             if (isset($input['id'])) {
                 $find = $db->prepare('SELECT id FROM blockouts WHERE id = ? AND person_id = ?');
                 $find->execute([intParam($input, 'id'), $person['id']]);
@@ -1359,18 +1384,24 @@ try {
                 }
                 $db->prepare('UPDATE blockouts SET start_date = ?, end_date = ?, reason = COALESCE(?, reason) WHERE id = ? AND person_id = ?')
                     ->execute([$start, $end, $reason, intParam($input, 'id'), $person['id']]);
+                $db->commit();
                 respond(['id' => intParam($input, 'id')]);
             }
             $db->prepare('INSERT INTO blockouts (person_id, start_date, end_date, reason) VALUES (?, ?, ?, ?)')->execute([$person['id'], $start, $end, $reason ?? '']);
-            respond(['id' => (int) $db->lastInsertId()], 201);
+            $blockId = (int) $db->lastInsertId();
+            $db->commit();
+            respond(['id' => $blockId], 201);
 
         case 'blockout_delete':
             $person = availabilityPerson($db, $user, $orgId, $input);
+            $db->beginTransaction();
+            lockOrgSchedule($db, $orgId);
             $delete = $db->prepare('DELETE FROM blockouts WHERE id = ? AND person_id = ?');
             $delete->execute([intParam($input, 'id'), $person['id']]);
             if (!$delete->rowCount()) {
                 fail('not_found', 'Unavailable date range not found.', 404);
             }
+            $db->commit();
             respond(['ok' => true]);
 
         case 'swap_request':
@@ -1634,23 +1665,6 @@ try {
             if ((int) $count->fetchColumn() >= (int) $position['slots']) {
                 $db->rollBack();
                 fail('conflict', 'This position is already full.', 409);
-            }
-            if (servingLimitsReady($db) && $service['service_date']) {
-                $limits = servingLimits($db, $orgId);
-                $month = substr((string) $service['service_date'], 0, 7);
-                $usage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id JOIN positions po ON po.id = a.position_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ? AND po.team_id = ?");
-                $usage->execute([$personId, $orgId, $month, $position['team_id']]);
-                $teamCount = (int) $usage->fetchColumn();
-                $totalUsage = $db->prepare("SELECT COUNT(DISTINCT a.service_id) FROM service_assignments a JOIN services s ON s.id = a.service_id WHERE a.person_id = ? AND s.org_id = ? AND s.service_date IS NOT NULL AND DATE_FORMAT(s.service_date, '%Y-%m') = ?");
-                $totalUsage->execute([$personId, $orgId, $month]);
-                $totalCount = (int) $totalUsage->fetchColumn();
-                $totalLimit = $limits['total'][$personId] ?? null;
-                $teamLimit = $limits['teams'][$personId][(int) $position['team_id']] ?? null;
-                if (($totalLimit !== null && $totalLimit >= 0 && $totalCount >= (int) $totalLimit) ||
-                    ($teamLimit !== null && $teamLimit >= 0 && $teamCount >= (int) $teamLimit)) {
-                    $db->rollBack();
-                    fail('conflict', 'The person has reached a serving limit.', 409);
-                }
             }
             $assignment = $db->prepare('SELECT id FROM service_assignments WHERE service_id = ? AND person_id = ? AND position_id = ?');
             $assignment->execute([$request['service_id'], $personId, $request['position_id']]);
