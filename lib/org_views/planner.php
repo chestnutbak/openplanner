@@ -194,7 +194,9 @@
         if (!data.positions.length) return h('div', { class: 'stack' }, navigation, h('p', { class: 'muted', text: t('noPositionsHelp') }),
             atLeast('admin') ? h('a', { class: 'button', href: `teams.php?org=${orgId}`, text: t('teams') }) : null);
         const positionIds = new Set(visiblePositions.map((position) => position.id));
-        const hasConflict = (service, assignment) => assignment.status !== 'declined' && (assignment.leader_conflict || service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date));
+        const unavailableForService = (service, assignment) => service.unavailable_person_ids?.includes(assignment.person_id);
+        const unavailableOnDate = (service, assignment) => blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date);
+        const hasConflict = (service, assignment) => assignment.status !== 'declined' && (assignment.leader_conflict || unavailableForService(service, assignment) || unavailableOnDate(service, assignment));
         let openSlots = 0, pending = 0, conflicts = 0;
         const pendingRequests = new Set();
         for (const service of services) {
@@ -285,9 +287,9 @@
                         ? t('plannerSwapWith').replace('{name}', exchange.person).replace('{service}', [exchange.service, fmtDate(exchange.date, exchange.time)].filter(Boolean).join(' · '))
                         : t('plannerSubstituteWith').replace('{name}', exchange.person) })),
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
-                    assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
-                    (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
-                        ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null,
+                    assignment.status !== 'declined' && assignment.leader_conflict ? h('div', { class: 'planner-conflict', text: t('leaderPositionConflict') }) : null,
+                    assignment.status !== 'declined' && unavailableForService(service, assignment) ? h('div', { class: 'planner-conflict', text: t('availabilityConflict') }) : null,
+                    assignment.status !== 'declined' && unavailableOnDate(service, assignment) ? h('div', { class: 'planner-conflict', text: t('dateUnavailable') }) : null,
                     canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10)) ? h('button', { class: 'planner-remove', type: 'button', text: '×', 'aria-label': `${t(plannerDraft ? 'draftRemove' : 'unassign')}: ${assignment.person} · ${service.title}`, onclick: act(async (event) => {
                         const button = event.currentTarget;
                         if (!plannerDraft && !confirm([t('plannerRemoveConfirm').replace('{name}', assignment.person), assignment.pending_exchanges?.length ? t('plannerRemovePending') : ''].filter(Boolean).join('\n\n'))) return;
@@ -313,7 +315,7 @@
                             try { await updatePlannerDraft({ ...plannerDraft, removals: plannerDraft.removals.filter((entry) => entry.id !== assignment.id) }); }
                             finally { button.disabled = false; }
                         }) }))),
-                    pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
+                    pair?.conflict ? h('p', { class: 'planner-conflict', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'planner-conflict', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
                     hasOpenSlot && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
                         ? h('details', { class: `planner-assign${filledSlots ? ' planner-add' : ''}`, 'data-disclosure-key': `planner-${service.id}-${positions.map((p) => p.id).join('-')}` },
                             h('summary', { text: `+ ${t(filledSlots ? 'addPerson' : 'plannerAssign')}` }),

@@ -170,6 +170,8 @@ if ($pageForbidden) http_response_code(403);
         .planner-table .item .badge { margin-top: 2px; }
         .planner-table .badge.pending { color: #805500; background: #fff3cd; }
         html[data-theme="dark"] .planner-table .badge.pending { color: #ffe4a3; background: #594115; }
+        .planner-conflict { margin-top: 4px; color: #92400e; font-size: 12px; line-height: 1.35; }
+        html[data-theme="dark"] .planner-conflict { color: #ffe4a3; }
         .planner-exchange { margin-top: 4px; font-size: .8125rem; }
         .planner-assign > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--link); font-size: 13px; list-style: none; }
         body main .planner-assign.planner-add > summary { min-height: 28px !important; padding: 2px 6px; }

@@ -15,7 +15,7 @@ const h = (tag, attrs = {}, ...children) => ({
 });
 
 async function main() {
-    const position = { id: 1, team_id: 1, name: 'Guitar', slots: 4 };
+    const position = { id: 1, team_id: 1, name: 'Guitar', slots: 5 };
     const otherPosition = { id: 2, team_id: 2, name: 'Greeter', slots: 1 };
     const service = { id: 1, title: 'Sunday', service_date: '2030-01-01', service_time: '09:00',
         assignments: [
@@ -26,17 +26,21 @@ async function main() {
             { id: 102, person_id: 2, position_id: 1, person: 'Dana', status: 'accepted', pending_exchanges: [
                 { id: 11, kind: 'swap', person: 'Alice', service: 'Sunday', date: '2030-01-01', time: '09:00' },
             ] },
-            { id: 103, person_id: 3, position_id: 1, person: 'Eli', status: 'pending', pending_exchanges: [] },
-        ], unavailable_person_ids: [2] };
+            { id: 103, person_id: 3, position_id: 1, person: 'Eli', status: 'pending', leader_conflict: true, pending_exchanges: [] },
+            { id: 104, person_id: 4, position_id: 1, person: 'Frank', status: 'declined', pending_exchanges: [] },
+            { id: 105, person_id: 5, position_id: 1, person: 'Grace', status: 'accepted', pending_exchanges: [] },
+        ], unavailable_person_ids: [2, 4] };
     const posts = [];
     let confirmed = false;
     const context = {
         h, leaseActive: true, plannerDraft: null, plannerMonth: null, plannerTeam: '', plannerHighlights: new Set(), lang: 'en',
         data: { teams: [{ id: 1, name: 'Worship' }, { id: 2, name: 'Welcome' }], positions: [position, otherPosition], position_pair_groups: [] },
-        get: async () => ({ services: [service], month: '2030-01', previous_month: null, next_month: '2030-02', database_now: '2030-01-01' }),
+        get: async (action) => action === 'availability'
+            ? { blockouts: [{ person_id: 1, start_date: '2029-12-31', end_date: '2030-01-01' }] }
+            : { services: [service], month: '2030-01', previous_month: null, next_month: '2030-02', database_now: '2030-01-01' },
         t: (key) => ({ pendingSwap: 'Pending swap', pendingSubstitute: 'Pending substitute',
             plannerSwapWith: 'With {name}: {service}', plannerSubstituteWith: 'Waiting for {name} to cover' }[key] || key),
-        teamPositions: (team) => team.id === 1 ? [position] : [otherPosition], disabledTeamLeader: () => false, atLeast: () => false,
+        teamPositions: (team) => team.id === 1 ? [position] : [otherPosition], disabledTeamLeader: () => false, atLeast: () => true,
         pairState: () => null, canPlanTeam: () => true, statusBadge: (status) => h('span', { text: status }),
         assignmentPicker: () => h('select', { text: 'Person selector' }),
         scheduleDateParts: (date, time) => [date, time],
@@ -54,7 +58,7 @@ async function main() {
     assert(rendered.includes('With Charlie: Next Sunday · 2030-02-01 10:00'));
     assert(rendered.includes('Alice'));
     assert(rendered.includes('Dana'));
-    assert(!rendered.includes('accepted'));
+    assert.equal(rendered.filter((text) => text === 'accepted').length, 1);
     assert(rendered.includes('pending'));
     assert(rendered.includes('Worship'));
     assert(rendered.includes('Welcome'));
@@ -69,6 +73,12 @@ async function main() {
     assert.equal(cells[0].dataset.plannerKinds, 'openSlots pendingResponses conflicts');
     assert.equal(cells[1].dataset.plannerKinds, 'openSlots');
     const assignmentNodes = nodes(cells[0]).filter((node) => node.class === 'item planner-assignment');
+    assert(nodes(assignmentNodes[0]).some((node) => node.class === 'planner-conflict' && node.text === 'dateUnavailable'));
+    assert(nodes(assignmentNodes[1]).some((node) => node.class === 'planner-conflict' && node.text === 'availabilityConflict'));
+    assert(nodes(assignmentNodes[2]).some((node) => node.class === 'planner-conflict' && node.text === 'leaderPositionConflict'));
+    assert(!nodes(assignmentNodes[3]).some((node) => node.class === 'planner-conflict'));
+    assert(!nodes(assignmentNodes[4]).some((node) => node.class === 'planner-conflict'));
+    assert(!nodes(cells[0]).some((node) => node.class === 'message error'));
     assert.deepEqual(nodes(assignmentNodes[0]).filter((node) => node.text === 'Pending substitute').length, 1);
     assert(!nodes(assignmentNodes[0]).some((node) => node.text === 'accepted'));
     const remove = nodes(assignmentNodes[0]).find((node) => node.class === 'planner-remove');
@@ -91,6 +101,14 @@ async function main() {
     const readOnly = await viewPlanner();
     assert.equal(nodes(readOnly).filter((node) => node.tag === 'details' && node.class?.includes('planner-assign')).length, 0);
     assert.equal(nodes(readOnly).filter((node) => node.class === 'planner-remove').length, 0);
+    context.pairState = () => ({ conflict: true, active: [], group: { team_id: 1, pairs: [[1, 2], [3, 4]] } });
+    const conflictView = await viewPlanner();
+    assert(nodes(conflictView).some((node) => node.class === 'planner-conflict' && node.text === 'pairConflict'));
+    assert(!nodes(conflictView).some((node) => node.class === 'message error'));
+    context.pairState = () => ({ conflict: false, incomplete: true, active: [0], group: { team_id: 1, pairs: [[1, 2], [3, 4]] } });
+    const incompleteView = await viewPlanner();
+    assert(nodes(incompleteView).some((node) => node.class === 'planner-conflict' && node.text === 'pairIncomplete'));
+    assert(!nodes(incompleteView).some((node) => node.class === 'message error'));
     console.log('Planner exchange rendering tests passed');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
