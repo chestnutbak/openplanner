@@ -16,7 +16,7 @@
         }
         const details = h('form', { class: 'card stack', 'data-form-key': `service-${editId}`, onsubmit: act(async (e) => {
             e.preventDefault();
-            if (date.value.trim() && !dmyToIso(date.value)) throw new Error(t('invalidDates'));
+            if (date.value.trim() && !dmyToIso(date.value)) { WLFieldErrors.show(date, t('invalidDates')); return false; }
             const r = templateSelect?.value
                 ? await post('template_create', { template_id: templateSelect.value, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value }, e.currentTarget)
                 : await post('service_save', { id: isNew ? undefined : s.id, title: title.value, service_date: date.value.trim() ? dmyToIso(date.value) : '', service_time: time.value }, e.currentTarget);

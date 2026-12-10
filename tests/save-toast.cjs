@@ -21,6 +21,7 @@ class Element {
     }
     set className(value) { this.classes = new Set(value.split(' ')); }
     setAttribute(name, value) { this.attributes[name] = value; }
+    getAttribute(name) { return this.attributes[name] ?? null; }
     removeAttribute(name) { delete this.attributes[name]; }
     append(...nodes) { for (const node of nodes) { this.children.push(node); node.parentElement = this; } }
     get lastElementChild() { return this.children[this.children.length - 1]; }
@@ -28,7 +29,10 @@ class Element {
     insertAdjacentElement(_where, node) { this.parentElement.append(node); }
     remove() { this.isConnected = false; }
     contains(node) { return node === this || node.parentElement === this; }
-    matches() { return (this.classes.has('message') && this.classes.has('error')) || (this.attributes.role === 'alert' && !this.classes.has('message')); }
+    matches(selector) {
+        if (selector === 'input, select, textarea') return this.isControl === true;
+        return (this.classes.has('message') && this.classes.has('error')) || (this.attributes.role === 'alert' && !this.classes.has('message'));
+    }
     closest(selector) { return selector.startsWith('.field') ? this.parentElement : this.matches() ? this : null; }
     querySelector() { return null; }
     querySelectorAll() { return []; }
@@ -37,19 +41,20 @@ class Element {
 
 const body = new Element();
 let callback, timeout, delay;
+const listeners = {};
 const context = {
     window: {}, Node: { ELEMENT_NODE: 1 },
     document: {
         body, documentElement: { lang: 'en' }, readyState: 'complete', activeElement: null,
-        createElement: () => new Element(), querySelectorAll: () => [],
-        addEventListener() {},
+        createElement: () => new Element(), querySelectorAll: () => [], getElementById: () => null,
+        addEventListener: (name, fn) => { listeners[name] = fn; },
     },
     MutationObserver: class {
         constructor(fn) { callback = fn; }
         observe() {}
     },
     setTimeout: (fn, ms) => { timeout = fn; delay = ms; return 1; },
-    clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; }, cancelAnimationFrame() {},
+    clearTimeout() {}, requestAnimationFrame: (fn) => { fn(); return 1; }, cancelAnimationFrame() {}, queueMicrotask,
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'assets', 'save-toast.js'), 'utf8'), context);
 const toast = context.window.WLSaveToast;
@@ -77,26 +82,44 @@ assert.equal(pill.children[0].textContent, 'Save failed');
 assert.equal(pill.attributes.role, 'alert');
 assert.equal(pill.lastElementChild.disabled, false);
 assert(pill.classList.contains('wl-save-toast-error'));
-assert(area.classList.contains('wl-error-area'));
+assert(!area.classList.contains('wl-error-area'));
 assert(error.classList.contains('wl-error-text'));
-const indicator = area.lastElementChild;
-assert.equal(indicator.attributes['aria-label'], 'Show error: Save failed');
-indicator.onclick();
-assert.equal(pill.children[0].textContent, 'Save failed');
+assert.equal(area.children.length, 1);
 error.className = 'message ok';
 error.textContent = 'Saved';
 callback([{ target: error, addedNodes: [], removedNodes: [] }]);
 assert.equal(delay, 5000);
-assert(!area.classList.contains('wl-error-area'));
-assert(!indicator.isConnected);
+assert(!error.classList.contains('wl-error-text'));
 error.className = 'message error';
 error.textContent = 'Another failure';
 callback([{ target: error, addedNodes: [], removedNodes: [] }]);
-const removedIndicator = area.lastElementChild;
 error.isConnected = false;
 callback([{ target: area, addedNodes: [], removedNodes: [error] }]);
-assert(!area.classList.contains('wl-error-area'));
-assert(!removedIndicator.isConnected);
+assert(!error.classList.contains('wl-error-text'));
+const field = new Element();
+field.isControl = true;
+field.setAttribute('aria-describedby', 'existing-help');
+area.append(field);
+context.window.WLFieldErrors.show(field, 'Please select a volunteer before submitting.');
+assert(field.classList.contains('wl-field-invalid'));
+assert.equal(field.getAttribute('aria-invalid'), 'true');
+assert.equal(pill.children[0].textContent, 'Please select a volunteer before submitting.');
+const description = area.lastElementChild;
+assert.equal(description.textContent, 'Please select a volunteer before submitting.');
+assert.equal(field.getAttribute('aria-describedby'), `existing-help ${description.id}`);
+listeners.change({ target: field });
+assert(!field.classList.contains('wl-field-invalid'));
+assert.equal(field.getAttribute('aria-invalid'), null);
+assert.equal(field.getAttribute('aria-describedby'), 'existing-help');
+assert(!description.isConnected);
+field.validationMessage = 'Please fill out this field.';
+let prevented = false;
+listeners.invalid({ target: field, preventDefault: () => { prevented = true; } });
+assert(prevented);
+assert(field.classList.contains('wl-field-invalid'));
+assert.equal(pill.children[0].textContent, field.validationMessage);
+listeners.input({ target: field });
+assert(!field.classList.contains('wl-field-invalid'));
 timeout();
 assert.equal(pill.attributes['aria-hidden'], 'true');
 assert(!pill.classList.contains('wl-save-toast-visible'));

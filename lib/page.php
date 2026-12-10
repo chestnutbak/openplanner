@@ -684,9 +684,7 @@ header('X-Robots-Tag: noindex, nofollow');
         };
         const lt = (key) => (libraryLabels[lang] || libraryLabels.en)[key] || key;
         function showEditorError(message) {
-            ui.status.textContent = message;
-            const box = document.getElementById('editorError');
-            if (box && ui.songDialog.open) box.textContent = message;
+            WLSaveToast.error(message);
         }
         const directiveLabels = { chorus: 'Chorus', verse: 'Verse', bridge: 'Bridge', tab: 'Tab', grid: 'Grid' };
         const hiddenDirectives = new Set(['title', 't', 'subtitle', 'st', 'artist', 'key', 'capo', 'tempo', 'time', 'duration', 'album', 'year', 'copyright', 'composer', 'lyricist', 'meta', 'define', 'chord', 'new_song', 'ns', 'columns', 'col', 'np', 'new_page', 'npp', 'ng', 'new_physical_page', 'column_break', 'cb_']);
@@ -1358,7 +1356,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 link.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
             } catch (error) {
-                ui.status.textContent = t('requestFailed');
+                WLSaveToast.error(t('requestFailed'));
             }
         }
         function canEdit() { return document.documentElement.dataset.offline !== 'true' && Boolean(auth.user) && ['admin', 'editor'].includes(auth.user.role); }
@@ -1430,7 +1428,6 @@ header('X-Robots-Tag: noindex, nofollow');
                 return node;
             };
             if (upcomingError) {
-                card.append(element('p', upcomingError, 'editor-error'));
                 return;
             }
             if (upcomingService === undefined) {
@@ -1526,6 +1523,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 upcomingError = '';
             } catch (error) {
                 upcomingError = error.message;
+                WLSaveToast.error(error.message);
             }
             renderUpcoming();
         }
@@ -1574,7 +1572,7 @@ header('X-Robots-Tag: noindex, nofollow');
                     listState.matched = 0;
                     renderList();
                     ui.status.textContent = '';
-                } catch (error) { ui.status.textContent = error.message; }
+                } catch (error) { ui.status.textContent = ''; WLSaveToast.error(error.message); }
                 return;
             }
             if (more && (listState.loading || !listState.hasMore)) return;
@@ -1604,7 +1602,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 ui.status.textContent = data.fuzzy ? lt('similar') : countLabel(listState.matched);
                 watchSentinel();
             } catch (error) {
-                if (token === listState.token) ui.status.textContent = error.message;
+                if (token === listState.token) { ui.status.textContent = ''; WLSaveToast.error(error.message); }
             } finally {
                 if (token === listState.token) {
                     listState.loading = false;
@@ -1687,7 +1685,8 @@ header('X-Robots-Tag: noindex, nofollow');
             } catch (error) {
                 selectedSong = null;
                 songMissing = true;
-                ui.status.textContent = error.message;
+                ui.status.textContent = '';
+                WLSaveToast.error(error.message);
             }
             renderSong();
         }
@@ -1790,7 +1789,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 try {
                     await api({ method: 'DELETE', body: JSON.stringify({ id: selectedSong.id }) });
                     location.href = 'songs';
-                } catch (error) { ui.status.textContent = error.message; event.target.disabled = false; }
+                } catch (error) { WLSaveToast.error(error.message); event.target.disabled = false; }
             });
             document.getElementById('closeDialog').addEventListener('click', () => ui.songDialog.close());
             document.getElementById('cancelDialog').addEventListener('click', () => ui.songDialog.close());
@@ -1803,7 +1802,7 @@ header('X-Robots-Tag: noindex, nofollow');
                 const id = ui.songId.value;
                 const releaseIso = dmyToIso(ui.releaseDate.value);
                 if (releaseIso === null) {
-                    showEditorError('dd/mm/yyyy');
+                    WLFieldErrors.show(ui.releaseDate, 'dd/mm/yyyy');
                     document.getElementById('editorCredits').open = true;
                     ui.releaseDate.focus();
                     return;
@@ -1824,7 +1823,7 @@ header('X-Robots-Tag: noindex, nofollow');
                             await Promise.all(requests.filter((request) => new URL(request.url).searchParams.get('id') === String(id)).map((request) => cache.delete(request)));
                         } catch (error) {
                             console.warn('Local song saved but offline cache invalidation failed.', error);
-                            ui.status.textContent = t('offlineCacheError');
+                            WLSaveToast.error(t('offlineCacheError'));
                         }
                     }
                     if (id) await loadSong(id);
@@ -1899,7 +1898,8 @@ header('X-Robots-Tag: noindex, nofollow');
                         previewLanguages = languageParams;
                         importStatus.textContent = '';
                     } catch (error) {
-                        importStatus.textContent = errorText(error.message);
+                        importStatus.textContent = '';
+                        WLSaveToast.error(errorText(error.message));
                         previewButton.disabled = false;
                         return;
                     }
@@ -1926,7 +1926,8 @@ header('X-Robots-Tag: noindex, nofollow');
                         action.replaceWith(osdLibraryLink(result.song.id, t('osdImported')));
                         if (PAGE !== 'song') loadSongs();
                     } catch (error) {
-                        importStatus.textContent = errorText(error.message);
+                        importStatus.textContent = '';
+                        WLSaveToast.error(errorText(error.message));
                         action.disabled = false;
                     }
                 });
@@ -1950,7 +1951,8 @@ header('X-Robots-Tag: noindex, nofollow');
                 importStatus.textContent = songs.length ? '' : t('noMatches');
                 osdResults.replaceChildren(...songs.map(osdRow));
             } catch (error) {
-                importStatus.textContent = errorText(error.message);
+                importStatus.textContent = '';
+                WLSaveToast.error(errorText(error.message));
             }
         });
         document.getElementById('addSong').addEventListener('click', () => { importStatus.textContent = ''; addDialog.showModal(); osdSearchInput.focus(); });

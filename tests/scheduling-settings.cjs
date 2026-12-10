@@ -12,7 +12,7 @@ const h = (tag, attrs = {}, ...children) => ({
 const nodes = (node) => [node, ...(node.children || []).flatMap(nodes)];
 
 async function main() {
-    const calls = [];
+    const calls = [], errors = [];
     let fail = false;
     const context = {
         h, lang: 'en', data: { teams: [] }, root: { querySelector: () => null },
@@ -21,6 +21,7 @@ async function main() {
         scheduleDateParts: (date, time) => [date || 'undated', time].filter(Boolean),
         dateInput: (props) => h('input', { type: 'text', ...props }),
         dmyToIso: (value) => value, render: async () => {}, say() {}, WLSaveToast: { show() {} },
+        WLFieldErrors: { show: (field, message) => errors.push({ field, message }) },
         post: async (action, body) => {
             calls.push({ action, ...body });
             if (fail) throw new Error('Save failed');
@@ -56,8 +57,9 @@ async function main() {
     dates[0].value = '2026-12-13';
     dates[1].value = '2026-12-12';
     const form = nodes(editor).find((node) => node.tag === 'form');
-    await form.onsubmit({ preventDefault() {}, currentTarget: form });
-    assert.equal(nodes(form).find((node) => node.role === 'alert').textContent, 'invalidDates');
+    assert.equal(await form.onsubmit({ preventDefault() {}, currentTarget: form }), false);
+    assert.equal(errors[0].field, dates[1]);
+    assert.equal(errors[0].message, 'invalidDates');
     dates[1].value = '2026-12-15';
     await form.onsubmit({ preventDefault() {}, currentTarget: form });
     assert.deepEqual(calls.pop(), { action: 'blockout_save', start_date: '2026-12-13', end_date: '2026-12-15' });

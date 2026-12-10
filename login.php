@@ -413,7 +413,7 @@
         WL.mountContentPicker(document.getElementById('contentLangPicker'));
         WL.onChange(() => { lang = WL.ui; render(); });
         root.textContent = t('loading');
-        refresh().then(render).catch((error) => { root.textContent = error.message; });
+        refresh().then(render).catch((error) => { WLSaveToast.error(error.message); });
     </script>
 <script src="assets/pwa.js" defer></script>
 </body>

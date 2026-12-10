@@ -217,7 +217,7 @@
     let orgs = [];
     let canEdit = false;
     let baseline = null, dateDraft = '', saving = false, navigationApproved = false;
-    let saveTimer = null, saveFailure = '', saveFailedRequest = false, saveCurrentPlan = () => {};
+    let saveTimer = null, saveFailure = '', saveFailureField = false, saveRequestFailure = '', saveFailedRequest = false, saveCurrentPlan = () => {};
     let editorView = null, playReturnView = null;
     let refreshSaveState = () => {};
 
@@ -861,13 +861,17 @@
         }
         function changed() {
             hideSaveToast();
-            if (!saveFailedRequest) saveFailure = '';
+            if (saveFailureField) {
+                saveFailure = saveFailedRequest ? saveRequestFailure : '';
+                saveFailureField = false;
+            } else if (!saveFailedRequest) saveFailure = '';
             refreshSaveState();
             scheduleSave();
         }
         function retrySave() {
             clearTimeout(saveTimer);
             saveFailure = '';
+            saveFailureField = false;
             saveCurrentPlan();
         }
         saveCurrentPlan = async () => {
@@ -876,10 +880,13 @@
             const values = JSON.parse(sentSnapshot);
             const sentItems = plan.items.slice();
             const invalidControl = [...form.elements].find((control) => control.willValidate && !control.validity.valid);
-            if (manageService && dmyToIso(dateDraft) === null) saveFailure = t('invalidDate');
-            else if (manageService && !values.title) saveFailure = t('invalidTitle');
+            let fieldFailure = null;
+            if (manageService && dmyToIso(dateDraft) === null) { saveFailure = t('invalidDate'); fieldFailure = form.querySelector('[name="date"]'); }
+            else if (manageService && !values.title) { saveFailure = t('invalidTitle'); fieldFailure = form.querySelector('[name="title"]'); }
             else if (values.items.some((item) => item.item_type !== 'song' && !item.title.trim())) saveFailure = t('itemRequired');
-            else if (invalidControl) saveFailure = invalidControl.validationMessage;
+            else if (invalidControl) { saveFailure = invalidControl.validationMessage; fieldFailure = invalidControl; }
+            saveFailureField = !!fieldFailure;
+            if (fieldFailure) WLFieldErrors.show(fieldFailure, saveFailure);
             if (saveFailure) { refreshSaveState(); return; }
             const payload = { ...(manageService ? { title: values.title, service_date: values.service_date, notes: values.notes } : {}), songs: values.songs, items: values.items, plan_revision: values.plan_revision };
             saving = true;
@@ -899,9 +906,10 @@
                 values.plan_revision = Number(plan.plan_revision || 0);
                 baseline = JSON.stringify(values);
                 saveFailedRequest = false;
+                saveRequestFailure = '';
                 saved = true;
                 if (!document.body.classList.contains('playing')) history.replaceState(null, '', planUrl(plan.id));
-            } catch (error) { saveFailure = error.message; saveFailedRequest = true; }
+            } catch (error) { saveFailure = error.message; saveRequestFailure = error.message; saveFailedRequest = true; }
             finally {
                 saving = false;
                 refreshSaveState();
@@ -919,23 +927,22 @@
             else return;
             changed();
         });
-        form.addEventListener('invalid', (event) => {
+        form.addEventListener('invalid', () => {
             const settings = form.querySelector('.plan-settings');
             if (settings) settings.open = true;
-            message.className = 'message error';
-            message.textContent = event.target.validationMessage;
         }, true);
         refreshSaveState = () => {
             saveStatus.textContent = saving ? t('saving') : hasPendingChanges() ? t('unsaved') : '';
-            saveError.textContent = saveFailure;
-            songSaveError.textContent = saveFailure;
-            songSaveError.classList.toggle('hidden', !saveFailure);
-            retryButton.classList.toggle('hidden', !saveFailure);
-            dialogRetry.classList.toggle('hidden', !saveFailure);
-            songRetry.classList.toggle('hidden', !saveFailure);
-            if (addDialog.open && (saving || saveFailure || !hasPendingChanges())) {
-                dialogMessage.className = `message ${saveFailure ? 'error' : 'ok'} dialog-message`;
-                dialogMessage.textContent = saveFailure || (saving ? t('saving') : '');
+            const generalFailure = saveFailureField ? '' : saveFailure;
+            saveError.textContent = generalFailure;
+            songSaveError.textContent = generalFailure;
+            songSaveError.classList.toggle('hidden', !generalFailure);
+            retryButton.classList.toggle('hidden', !generalFailure);
+            dialogRetry.classList.toggle('hidden', !generalFailure);
+            songRetry.classList.toggle('hidden', !generalFailure);
+            if (addDialog.open && (saving || generalFailure || !hasPendingChanges())) {
+                dialogMessage.className = `message ${generalFailure ? 'error' : 'ok'} dialog-message`;
+                dialogMessage.textContent = generalFailure || (saving ? t('saving') : '');
             }
             form.setAttribute('aria-busy', String(saving));
             setlist.querySelectorAll('[data-song-index] [data-action="select"]').forEach((button) => {

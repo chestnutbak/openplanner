@@ -114,7 +114,7 @@
             const from = compact ? start.value : dmyToIso(start.value);
             const to = end.value.trim() ? (compact ? end.value : dmyToIso(end.value)) : from;
             errorBox.textContent = '';
-            if (!from || !to || to < from) { errorBox.textContent = t('invalidDates'); return; }
+            if (!from || !to || to < from) { WLFieldErrors.show(!from ? start : end, t('invalidDates')); return false; }
             save.disabled = true;
             try {
                 await post('blockout_save', { ...scope, ...(editingId === null ? {} : { id: editingId }), start_date: from, end_date: to }, event.currentTarget);

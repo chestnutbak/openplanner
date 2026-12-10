@@ -25,7 +25,7 @@
                 })));
             const error = h('p', { class: 'message error', role: 'alert' });
             const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !substituteOptions.length, onclick: act(async () => {
-                if (!substituteSelect.value) { error.textContent = t('selectVolunteer'); return; }
+                if (!substituteSelect.value) { WLFieldErrors.show(substituteSelect, t('selectVolunteerError')); return; }
                 await post('swap_request', {
                     kind: 'substitute',
                     target_service_id: assignment.service_id,
@@ -38,7 +38,7 @@
                 await render();
             }) });
             const swap = h('button', { class: 'button button-primary', type: 'button', text: t('requestSwap'), disabled: !swapOptions.length, onclick: act(async () => {
-                if (!swapSelect.value) { error.textContent = t('chooseAssignment'); return; }
+                if (!swapSelect.value) { WLFieldErrors.show(swapSelect, t('chooseAssignmentError')); return; }
                 const [targetServiceId, targetPositionId, targetPersonId] = swapSelect.value.split(':').map(Number);
                 await post('swap_request', {
                     kind: 'swap',

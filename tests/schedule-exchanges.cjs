@@ -41,7 +41,7 @@ async function main() {
         serving_limits: {}, service_availability: {}, signup: { ready: false },
         swap_exchange: { ready: true, incoming, outgoing, options: [], substitute_people: [] },
     };
-    const posts = [];
+    const posts = [], errors = [];
     const context = {
         h, lang: 'en', orgId: 1, mySettingsOpen: false, mySettingsTab: 'availability',
         scheduleDateParts: (date, time) => [date || 'No date', time].filter(Boolean),
@@ -55,6 +55,7 @@ async function main() {
             iAmUnavailable: "Can't make it?", accept: 'Accept', decline: 'Decline', undated: 'No date',
         }[key] || key),
         get: async (key) => data[key], post: async (action, body) => posts.push({ action, ...body }),
+        WLFieldErrors: { show: (field, message) => errors.push({ field, message }) },
         act: (fn) => fn, render: async () => {}, statusBadge: (status) => h('span', { text: status }),
         assignmentResponse: () => h('div'), schedulingSettings: () => h('div'),
         servingLimitsEditor: () => h('div'), availabilityEditor: () => h('div'),
@@ -118,6 +119,10 @@ async function main() {
     assert(!texts(selects[0]).includes('Other substitute'));
     assert(texts(selects[1]).some((text) => text.includes('Eligible swap')));
     assert(!texts(selects[1]).some((text) => text.includes('Other assignment')));
+    await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSubstitute').onclick();
+    assert.equal(errors[0].field, selects[0]);
+    assert.equal(errors[0].message, 'selectVolunteerError');
+    assert.equal(posts.length, 0);
     selects[0].value = '30';
     await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSubstitute').onclick();
     assert.deepEqual(posts.pop(), { action: 'swap_request', kind: 'substitute', target_service_id: 2,

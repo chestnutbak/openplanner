@@ -480,7 +480,7 @@
             if (!result.user) { location.href = `login?return_to=${encodeURIComponent(location.pathname + location.search + location.hash)}`; return; }
             me = result.user; csrf = result.csrf; WL.init(result); lang = WL.ui;
             render();
-        }).catch((error) => { root.textContent = error.message; });
+        }).catch((error) => { WLSaveToast.error(error.message); });
     </script>
 <script src="assets/pwa.js" defer></script>
 </body>

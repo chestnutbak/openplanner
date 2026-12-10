@@ -50,20 +50,61 @@
     }, true);
     window.WLSaveToast = { show, hide, error: (message) => show(message, true) };
 
+    const fieldErrors = new WeakMap();
+    let fieldErrorId = 0;
+    function clearField(control) {
+        const previous = fieldErrors.get(control);
+        if (!previous) return;
+        const descriptions = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== previous.message.id);
+        if (descriptions.length) control.setAttribute('aria-describedby', descriptions.join(' '));
+        else control.removeAttribute('aria-describedby');
+        if (previous.invalid === null) control.removeAttribute('aria-invalid');
+        else control.setAttribute('aria-invalid', previous.invalid);
+        control.classList.remove('wl-field-invalid');
+        previous.message.remove();
+        fieldErrors.delete(control);
+    }
+    function showField(control, text, notify = true) {
+        clearField(control);
+        if (!text.trim()) return;
+        const message = document.createElement('span');
+        do { message.id = `wl-field-error-${++fieldErrorId}`; } while (document.getElementById(message.id));
+        message.className = 'wl-field-error-text';
+        message.textContent = text;
+        const previous = { message, invalid: control.getAttribute('aria-invalid') };
+        control.insertAdjacentElement('afterend', message);
+        control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), message.id].filter(Boolean).join(' '));
+        control.setAttribute('aria-invalid', 'true');
+        control.classList.add('wl-field-invalid');
+        fieldErrors.set(control, previous);
+        if (notify) show(text, true);
+    }
+    window.WLFieldErrors = { show: showField, clear: clearField };
+    document.addEventListener('input', (event) => clearField(event.target), true);
+    document.addEventListener('change', (event) => clearField(event.target), true);
+    document.addEventListener('reset', (event) => {
+        queueMicrotask(() => {
+            if (!event.defaultPrevented) for (const control of event.target.elements) clearField(control);
+        });
+    }, true);
+    let nativeInvalidPending = false;
+    document.addEventListener('invalid', (event) => {
+        const control = event.target;
+        if (!control.matches('input, select, textarea')) return;
+        event.preventDefault();
+        showField(control, control.validationMessage, !nativeInvalidPending);
+        if (!nativeInvalidPending) {
+            nativeInvalidPending = true;
+            queueMicrotask(() => { nativeInvalidPending = false; });
+        }
+    }, true);
+
     function observeErrors() {
         const seen = new WeakMap();
-        const areas = new WeakMap();
         const selector = '.message.error, [role="alert"]:not(.message)';
         function clear(node) {
-            const previous = seen.get(node);
-            if (!previous) return;
-            previous.indicator?.remove();
+            if (!seen.has(node)) return;
             node.classList.remove('wl-error-text');
-            if (previous.area) {
-                const errors = areas.get(previous.area);
-                errors.delete(node);
-                if (!errors.size) previous.area.classList.remove('wl-error-area');
-            }
             seen.delete(node);
         }
         function process(candidates) {
@@ -73,30 +114,12 @@
                 if (!node.isConnected) { clear(node); continue; }
                 if (!node.getClientRects().length) continue;
                 const text = node.textContent.trim();
-                const previous = seen.get(node);
-                if (previous?.text === text) continue;
+                if (seen.get(node) === text) continue;
                 clear(node);
-                let area, indicator;
                 if (!node.querySelector('button, a, input, select, textarea')) {
-                    area = node.closest('.field, td, .item, form, .card, section, main') || node.parentElement;
-                    if (area === node) area = node.parentElement;
-                    if (area && area !== document.body) {
-                        indicator = document.createElement('button');
-                        indicator.type = 'button';
-                        indicator.className = 'wl-error-indicator';
-                        indicator.textContent = '!';
-                        indicator.setAttribute('aria-label', `${thai() ? 'แสดงข้อผิดพลาด' : 'Show error'}: ${text}`);
-                        indicator.title = text;
-                        indicator.addEventListener('click', () => show(text, true));
-                        node.insertAdjacentElement('afterend', indicator);
-                        node.classList.add('wl-error-text');
-                        let errors = areas.get(area);
-                        if (!errors) { errors = new Set(); areas.set(area, errors); }
-                        errors.add(node);
-                        area.classList.add('wl-error-area');
-                    }
+                    node.classList.add('wl-error-text');
                 }
-                seen.set(node, { text, area, indicator });
+                seen.set(node, text);
                 show(text, true);
             }
         }
