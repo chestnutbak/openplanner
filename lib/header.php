@@ -50,6 +50,7 @@ function renderHeader(string $active = '', array $options = []): void
     <script type="application/json" id="orgNavigation"><?= json_encode($headerOrgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <?php if (!$publicPage): ?><script src="assets/session.js?v=<?= applicationVersion() ?>" data-app-version="<?= applicationVersion() ?>"></script><?php endif; ?>
     <script src="assets/theme.js"></script>
+    <script src="assets/save-toast.js?v=<?= applicationVersion() ?>"></script>
     <a class="skip-link" href="#main-content" data-wl-nav="skipContent">Skip to content</a>
     <header class="topbar"><div class="topbar-inner">
         <a class="brand" href="./">
@@ -89,6 +90,6 @@ function renderHeader(string $active = '', array $options = []): void
 
 function renderSharedScripts(): void
 {
-    echo '<script src="assets/header.js" defer></script>' . "\n";
-    echo '<script src="assets/pwa.js" defer></script>' . "\n";
+    echo '<script src="assets/header.js?v=' . applicationVersion() . '" defer></script>' . "\n";
+    echo '<script src="assets/pwa.js?v=' . applicationVersion() . '" defer></script>' . "\n";
 }

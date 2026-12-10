@@ -87,8 +87,8 @@
         };
         Object.assign(messages.en, { lvl_viewer: 'Viewer (read-only)', lvl_song_plan: 'Song planner' });
         Object.assign(messages.th, { lvl_viewer: 'ผู้ชม (ดูอย่างเดียว)', lvl_song_plan: 'ผู้วางแผนเพลง' });
-        Object.assign(messages.en, { allRoles: 'All roles', allStatuses: 'All statuses', cancel: 'Cancel', noUsers: 'No matching users.', appearanceLanguages: 'Appearance and languages', operationsMaintenance: 'Operations and maintenance' });
-        Object.assign(messages.th, { allRoles: 'ทุกสิทธิ์', allStatuses: 'ทุกสถานะ', cancel: 'ยกเลิก', noUsers: 'ไม่พบผู้ใช้ที่ตรงกัน', appearanceLanguages: 'รูปแบบหน้าจอและภาษา', operationsMaintenance: 'การทำงานและบำรุงรักษาระบบ' });
+        Object.assign(messages.en, { allRoles: 'All roles', allStatuses: 'All statuses', cancel: 'Cancel', close: 'Close', noUsers: 'No matching users.', appearanceLanguages: 'Appearance and languages', operationsMaintenance: 'Operations and maintenance' });
+        Object.assign(messages.th, { allRoles: 'ทุกสิทธิ์', allStatuses: 'ทุกสถานะ', cancel: 'ยกเลิก', close: 'ปิด', noUsers: 'ไม่พบผู้ใช้ที่ตรงกัน', appearanceLanguages: 'รูปแบบหน้าจอและภาษา', operationsMaintenance: 'การทำงานและบำรุงรักษาระบบ' });
         Object.assign(messages.en, { softwareUpdates: 'Software updates', checkUpdates: 'Check for updates', updateInstalled: 'Installed release',
             updateAvailable: 'Update available', updateNone: 'No newer release detected.', updateUnversioned: 'This installation has no release version. Install an official release package to enable update detection.',
             updateFailed: 'The last automatic check failed. Check server logs.', updateRelease: 'View release', updateInstall: 'Install update',
@@ -263,7 +263,9 @@
                     await load().catch((error) => showMessage(box, error.message));
                 } catch (error) { showMessage(addBox, error.message); }
                 finally { submit.disabled = false; }
-            } }, h('h2', { id: 'addUserTitle', text: t('addUser') }), h('div', { class: 'form-grid' },
+            } }, h('h2', { id: 'addUserTitle', text: t('addUser') }),
+                h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => dialog.close() }),
+                h('div', { class: 'form-grid' },
                 field('nu', 'username', { required: true, autocapitalize: 'none', autocomplete: 'off' }), field('nd', 'displayName', { autocomplete: 'off' }),
                 field('np', 'password', { type: 'password', required: true, minlength: 10, autocomplete: 'new-password' }),
                 h('div', { class: 'field' }, h('label', { for: 'nr', text: t('role') }), h('select', { id: 'nr', name: 'nr' }, ['user', 'editor', 'admin'].map((r) => h('option', { value: r, text: t(`role_${r}`) }))))),

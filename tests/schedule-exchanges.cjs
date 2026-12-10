@@ -60,8 +60,8 @@ async function main() {
         servingLimitsEditor: () => h('div'), availabilityEditor: () => h('div'),
         field: (label, input) => h('div', { label }, input),
     };
-    let modalContent;
-    context.showDialog = (title, content) => { modalContent = content; return { close() {} }; };
+    let modalContent, modalTitle;
+    context.showDialog = (title, content) => { modalTitle = title; modalContent = content; return { close() {} }; };
     const viewMy = vm.runInNewContext(`${viewSource}\nviewMy`, context);
     const rows = (view) => view.children[0].children.filter((child) => child.class?.includes('schedule-assignment'));
     let view = await viewMy();
@@ -102,6 +102,17 @@ async function main() {
     view = await viewMy();
     list = rows(view);
     descendants(list[0]).find((node) => node.text === "Can't make it?").onclick();
+    assert.equal(modalTitle, "Can't make it?");
+    const tabs = descendants(modalContent).filter((node) => node.role === 'tab');
+    const panels = descendants(modalContent).filter((node) => node.role === 'tabpanel');
+    assert.equal(tabs[0]['aria-selected'], 'true');
+    assert.equal(panels[0].hidden, false);
+    assert.equal(panels[1].hidden, true);
+    tabs[1].onclick();
+    assert.equal(tabs[1]['aria-selected'], 'true');
+    assert.equal(panels[0].hidden, true);
+    assert.equal(panels[1].hidden, false);
+    assert(texts(modalContent).includes('2026-12-10 · 08:00:00'));
     let selects = descendants(modalContent).filter((node) => node.tag === 'select');
     assert(texts(selects[0]).includes('Eligible substitute'));
     assert(!texts(selects[0]).includes('Other substitute'));
@@ -117,6 +128,12 @@ async function main() {
     await descendants(modalContent).find((node) => node.tag === 'button' && node.text === 'requestSwap').onclick();
     assert.deepEqual(posts.pop(), { action: 'swap_request', kind: 'swap', target_service_id: 10,
         target_position_id: 2, target_person_id: 20, requester_service_id: 2, requester_position_id: 2 });
+    data.swap_exchange.options = [];
+    view = await viewMy();
+    descendants(rows(view)[0]).find((node) => node.text === "Can't make it?").onclick();
+    const emptySwap = descendants(modalContent).find((node) => node.id === 'exchange-panel-swap');
+    assert(texts(emptySwap).includes('noExchangeOptions'));
+    assert(!descendants(emptySwap).some((node) => node.tag === 'button'));
     console.log('Schedule exchange tests passed');
 }
 

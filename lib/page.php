@@ -332,7 +332,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <?php renderHeader($page === 'home' ? 'home' : 'songs', ['note' => true, 'content' => true, 'embedded' => $embed]); ?>
     <button type="button" class="fab hidden" id="addSong" aria-label="Import songs" title="Import songs"><?= iconSvg('plus', '', 24) ?></button>
     <dialog id="addDialog" aria-labelledby="addDialogTitle">
-        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="button icon-button" id="closeAdd" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
+        <div class="dialog-head"><h2 id="addDialogTitle" data-i18n="importOsdTitle">Import from the song database</h2><button type="button" class="wl-dialog-close" id="closeAdd" aria-label="Close" data-i18n-attr="aria-label:close">×</button></div>
         <div class="song-form">
             <form class="field" id="osdSearchForm"><label for="osdSearch" data-i18n="importOsdLabel">Search by title or artist</label>
                 <div class="inline-row"><input id="osdSearch" type="search" autocomplete="off"><button type="submit" class="button button-primary" data-i18n="importOsdSearch">Search</button></div></form>
@@ -400,7 +400,7 @@ header('X-Robots-Tag: noindex, nofollow');
     <?php renderSharedScripts(); ?>
 <?php if ($page === 'song'): ?>
     <dialog id="songDialog" aria-labelledby="dialogTitle">
-        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="button icon-button" id="closeDialog" data-i18n-attr="aria-label:close"><?= iconSvg('x') ?></button></div>
+        <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="wl-dialog-close" id="closeDialog" aria-label="Close" data-i18n-attr="aria-label:close">×</button></div>
         <p class="draft-note" id="draftNote" role="status"></p>
         <form class="song-form" id="songForm">
             <input id="songId" type="hidden">

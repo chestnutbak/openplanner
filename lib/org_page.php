@@ -172,9 +172,20 @@ if ($pageForbidden) http_response_code(403);
         html[data-theme="dark"] .planner-table .badge.pending { color: #ffe4a3; background: #594115; }
         .planner-exchange { margin-top: 4px; font-size: .8125rem; }
         .planner-assign > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 6px; color: var(--link); font-size: 13px; list-style: none; }
+        body main .planner-assign.planner-add > summary { min-height: 28px !important; padding: 2px 6px; }
         .planner-assign > summary::-webkit-details-marker { display: none; }
         .planner-assign > summary:hover, .planner-assign[open] > summary { border-color: var(--link); background: var(--soft); }
         .planner-assign .item { border-bottom: 0; }
+        .planner-table td.planner-editable:hover:not(.planner-highlight), .planner-table td.planner-editable:focus-within:not(.planner-highlight) { background: var(--soft); }
+        .planner-assignment { position: relative; padding-right: 32px !important; }
+        body main .planner-remove { position: absolute; top: 0; right: 0; min-width: 28px; min-height: 28px !important; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--link); background: var(--white, white); font-size: 20px; line-height: 1; opacity: 0; }
+        .planner-editable:hover .planner-remove, .planner-remove:focus { opacity: 1; }
+        .planner-remove:hover { background: var(--soft); }
+        @media (hover: none), (pointer: coarse) {
+            body main .planner-remove { min-width: 44px; min-height: 44px !important; opacity: 1; }
+            .planner-assignment { padding-right: 48px !important; }
+            body main .planner-assign.planner-add > summary { min-height: 44px !important; }
+        }
         .planner-table td.planner-highlight { background: #fff7db; box-shadow: inset 0 0 0 2px #c08a20; }
         html[data-theme="dark"] .planner-table td.planner-highlight { background: #4a3a1c; box-shadow: inset 0 0 0 2px #dfb75d; }
         @media (max-width: 1199px) {
@@ -223,7 +234,6 @@ if ($pageForbidden) http_response_code(403);
         .position-options .check { flex-basis: 100%; margin: 0; font-size: 13px; }
         .position-options .message:empty { display: none; }
         .position-options .message { flex-basis: 100%; min-height: 0; }
-        html:has(.scheduling-dialog[open]), html:has(.scheduling-dialog[open]) body { overflow: hidden; }
         .scheduling-dialog { max-height: min(85dvh, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
         .scheduling-dialog .availability-editor { margin: 0; padding: 0; border: 0; gap: 10px; }
         .scheduling-dialog h3, .scheduling-dialog p { margin: 0; }
@@ -233,6 +243,18 @@ if ($pageForbidden) http_response_code(403);
         .scheduling-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
         .scheduling-tabs button { flex: 1 0 auto; min-height: 44px; padding: 8px 5px; border: 0; border-bottom: 3px solid transparent; color: var(--text); background: transparent; font-size: clamp(12px, 3.5vw, 15px); font-weight: 600; white-space: nowrap; }
         .scheduling-tabs button[aria-selected="true"] { border-color: var(--navy); color: var(--ink); }
+        .unavailable-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+        .unavailable-dialog .dialog-heading { margin-bottom: 12px; }
+        .exchange-form, .exchange-panel { display: grid; gap: 12px; }
+        .exchange-panel[hidden] { display: none; }
+        .exchange-form p { margin: 0; }
+        .exchange-form .message:empty { display: none; }
+        .exchange-summary { padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f9fafb; font-size: 14px; }
+        html[data-theme="dark"] .exchange-summary { border-color: var(--line); background: var(--soft); }
+        .exchange-tabs { display: flex; padding: 3px; border-radius: 7px; background: var(--soft); }
+        .exchange-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 4px; border: 0; border-radius: 5px; background: transparent; color: var(--text); font-size: clamp(11px, 3.2vw, 14px); font-weight: 600; white-space: nowrap; }
+        .exchange-tabs button[aria-selected="true"] { background: var(--white, white); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+        .exchange-panel .button { justify-self: start; }
         .scheduling-limits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         .scheduling-save { justify-self: end; }
         .scheduling-help { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
@@ -356,8 +378,8 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { pendingSwap: 'รอการแลกเวร', pendingSubstitute: 'รอผู้ทดแทน', pendingExchanges: 'คำขอที่รอตอบ', swapRequestBadge: 'คำขอแลกเวร', substituteRequestBadge: 'คำขอรับใช้แทน', plannerSwapWith: 'แลกกับ {name}: {service}', plannerSubstituteWith: 'รอ {name} รับใช้แทน' });
     Object.assign(messages.en, { exchangeHelp: 'To request a swap or substitute, select “Can’t make it?” on an accepted assignment. Your schedule changes only after the other person accepts.', exchangeEmpty: 'No pending requests.', exchangeIncomingSwap: '{name} asks to swap assignments with you', exchangeIncomingSub: '{name} asks you to cover their assignment', exchangeOutgoingSwap: 'Waiting for {name} to accept your swap request', exchangeOutgoingSub: 'Waiting for {name} to cover your assignment', exchangeCover: 'Assignment needing cover', exchangeYouTake: 'You would take', exchangeTheyTake: 'They would take', acceptRequest: 'Accept request', declineRequest: 'Decline request' });
     Object.assign(messages.th, { exchangeHelp: 'หากต้องการแลกเวรหรือหาผู้ทดแทน ให้เลือก “มาไม่ได้ใช่ไหม?” ในเวรที่ตอบรับแล้ว ตารางจะเปลี่ยนเมื่ออีกฝ่ายตอบรับเท่านั้น', exchangeEmpty: 'ไม่มีคำขอที่รอตอบ', exchangeIncomingSwap: '{name} ขอแลกเวรกับคุณ', exchangeIncomingSub: '{name} ขอให้คุณรับใช้แทน', exchangeOutgoingSwap: 'กำลังรอ {name} ตอบรับคำขอแลกเวรของคุณ', exchangeOutgoingSub: 'กำลังรอ {name} ตอบรับคำขอรับใช้แทน', exchangeCover: 'เวรที่ต้องการผู้ทดแทน', exchangeYouTake: 'คุณจะรับเวร', exchangeTheyTake: 'อีกฝ่ายจะรับเวร', acceptRequest: 'ตอบรับคำขอ', declineRequest: 'ปฏิเสธคำขอ' });
-    Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this assignment; you do not take one of theirs.', swapHelp: 'Exchange assignments: they cover this service and you take theirs at another service.', noSubstituteOptions: 'No eligible substitutes are available.' });
-    Object.assign(messages.th, { substituteHelp: 'ขอให้ผู้อื่นรับใช้แทนในเวรนี้ โดยคุณไม่ต้องรับเวรของเขา', swapHelp: 'แลกเวรกัน: เขารับเวรนี้แทนคุณ และคุณรับเวรของเขาในการนมัสการอื่น', noSubstituteOptions: 'ไม่มีผู้ทดแทนที่มีคุณสมบัติให้เลือก' });
+    Object.assign(messages.en, { substituteHelp: 'Ask someone to cover this shift for you', swapHelp: "Exchange this shift for another volunteer's upcoming shift", noSubstituteOptions: 'No eligible substitutes are available.', noExchangeOptions: 'No other accepted shifts are available to swap', findSubstitute: 'Find a substitute', swapShifts: 'Swap shifts', substituteVolunteer: 'Substitute volunteer', selectVolunteer: 'Select a volunteer...' });
+    Object.assign(messages.th, { substituteHelp: 'ขอให้ผู้อื่นรับใช้แทนในเวรนี้', swapHelp: 'แลกเวรนี้กับเวรที่กำลังจะมาถึงของผู้รับใช้คนอื่น', noSubstituteOptions: 'ไม่มีผู้ทดแทนที่มีคุณสมบัติให้เลือก', noExchangeOptions: 'ไม่มีเวรที่ตอบรับแล้วให้แลก', findSubstitute: 'หาผู้รับใช้แทน', swapShifts: 'แลกเวร', substituteVolunteer: 'ผู้รับใช้แทน', selectVolunteer: 'เลือกผู้รับใช้...' });
     Object.assign(messages.en, { unsaved: 'Unsaved changes', saving: 'Saving…', discardChanges: 'Discard your unsaved changes?', autoSaved: 'Changes save automatically.', copyLink: 'Copy link', copied: 'Link copied.', copyFailed: 'Could not copy. Select the link and copy it manually.', declineHelp: 'Declining tells your planner that you cannot serve. Your note is optional.', searchServices: 'Search title or date', allServices: 'All services', upcomingServices: 'Upcoming', pastServices: 'Past', noServiceMatch: 'No matching services.', openSlots: 'Open slots', pendingResponses: 'Pending responses', conflicts: 'Assignments with conflicts', viewServices: 'View services', rosterHelp: 'Ask an organization admin to add or link your roster entry. You can still view services.', noServicesHelp: 'No services yet. An organization admin can add the first service.', noPositionsHelp: 'Add a team and positions in Settings > Teams to start planning.' });
     Object.assign(messages.th, { unsaved: 'มีการแก้ไขที่ยังไม่บันทึก', saving: 'กำลังบันทึก…', discardChanges: 'ละทิ้งการแก้ไขที่ยังไม่บันทึกหรือไม่?', autoSaved: 'บันทึกการเปลี่ยนแปลงอัตโนมัติ', copyLink: 'คัดลอกลิงก์', copied: 'คัดลอกลิงก์แล้ว', copyFailed: 'คัดลอกไม่สำเร็จ กรุณาเลือกลิงก์แล้วคัดลอกด้วยตนเอง', declineHelp: 'การปฏิเสธจะแจ้งผู้วางแผนว่าคุณรับใช้ไม่ได้ ระบุเหตุผลได้หากต้องการ', searchServices: 'ค้นหาชื่อหรือวันที่', allServices: 'ทุกการนมัสการ', upcomingServices: 'กำลังจะมาถึง', pastServices: 'ที่ผ่านมาแล้ว', noServiceMatch: 'ไม่พบการนมัสการที่ตรงกัน', openSlots: 'ตำแหน่งที่ยังว่าง', pendingResponses: 'รอการตอบรับ', conflicts: 'เวรที่มีข้อขัดแย้ง', viewServices: 'ดูการนมัสการ', rosterHelp: 'ขอให้ผู้ดูแลองค์กรเพิ่มหรือเชื่อมโยงชื่อของคุณ คุณยังดูการนมัสการได้', noServicesHelp: 'ยังไม่มีการนมัสการ ผู้ดูแลองค์กรเพิ่มการนมัสการแรกได้', noPositionsHelp: 'เพิ่มทีมและตำแหน่งใน การตั้งค่า > ทีม เพื่อเริ่มวางแผน' });
     Object.assign(messages.en, { accessUnavailable: 'This page requires organization access. Ask an organization admin if you need additional permissions.', memberRoleHelp: 'Members can respond to their own assignments and manage their availability.', adminRoleHelp: 'Admins manage people, teams, services, song plans and organization access.', ownerRoleHelp: 'Owners have admin access and can also manage organization ownership.', plannerFilterHelp: 'The team filter changes the chart and totals only. Auto-schedule still previews all teams you are allowed to plan.' });
@@ -376,6 +398,7 @@ if ($pageForbidden) http_response_code(403);
             else if (key === 'onsubmit' && tag === 'form') node.addEventListener('submit', async (event) => {
                 if (node.dataset.saving === 'true') { event.preventDefault(); return; }
                 node.dataset.saving = 'true';
+                delete node.dataset.saveConfirmed;
                 updateTeamDrafts();
                 const submittedSnapshot = formSnapshot(node);
                 const buttons = [...node.querySelectorAll('button[type="submit"], button:not([type])')];
@@ -388,7 +411,8 @@ if ($pageForbidden) http_response_code(403);
                     const result = await value(event);
                     if (result !== false && ![...node.querySelectorAll('.message.error')].some((item) => item.textContent)) {
                         node.dataset.baseline = submittedSnapshot;
-                        if (state) state.textContent = isDirty(node) ? t('unsaved') : t('saved');
+                        if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
+                        if (node.dataset.saveConfirmed === 'true' && !isDirty(node)) WLSaveToast.show(t('saved'));
                     } else if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
                 } catch (error) {
                     let errorBox = node.querySelector(':scope > .message.error');
@@ -397,6 +421,7 @@ if ($pageForbidden) http_response_code(403);
                     if (state) state.textContent = isDirty(node) ? t('unsaved') : '';
                 } finally {
                     delete node.dataset.saving;
+                    delete node.dataset.saveConfirmed;
                     buttons.forEach((button, index) => { button.disabled = disabled[index]; });
                     updateTeamDrafts();
                 }
@@ -425,9 +450,10 @@ if ($pageForbidden) http_response_code(403);
         const submittedSnapshot = form ? formSnapshot(form) : null;
         const result = await call(`org.php?action=${action}`, { method: 'POST', body: JSON.stringify({ org: orgId, ...body }) });
         if (form) {
+            form.dataset.saveConfirmed = 'true';
             form.dataset.baseline = submittedSnapshot;
             const state = form.querySelector(':scope > .save-state');
-            if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+            if (state) state.textContent = isDirty(form) ? t('unsaved') : '';
         }
         return result;
     };
@@ -476,7 +502,12 @@ if ($pageForbidden) http_response_code(403);
         return [dateText, dayTime].filter(Boolean);
     };
     const msg = h('p', { class: 'message', role: 'status' });
-    const say = (text, ok) => { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); };
+    const say = (text, ok) => {
+        if (ok && [t('saved'), t('attendanceSaved'), t('templateSaved'), t('autoDone')].includes(text)) {
+            msg.textContent = '';
+            WLSaveToast.show(text);
+        } else { msg.textContent = text; msg.className = 'message ' + (ok ? 'ok' : 'error'); }
+    };
     const act = (fn) => async (event) => {
         const form = event?.currentTarget?.closest('form');
         const row = event?.currentTarget?.closest('.item, .card');
@@ -564,11 +595,11 @@ if ($pageForbidden) http_response_code(403);
             }
         }
     });
-    function showDialog(title, content) {
+    function showDialog(title, content, dialogClass = '') {
         const previousFocus = document.activeElement;
-        const dialog = h('dialog', { class: 'ui-dialog', 'aria-labelledby': 'teamDialogTitle' },
+        const dialog = h('dialog', { class: `ui-dialog ${dialogClass}`, 'aria-labelledby': 'teamDialogTitle' },
             h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'teamDialogTitle', text: title }),
-                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: () => dialog.close() })), content);
+                h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => dialog.close() })), content);
         dialog.addEventListener('close', () => { dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus(); });
         dialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
@@ -584,7 +615,7 @@ if ($pageForbidden) http_response_code(403);
         let state = parent.querySelector('.action-state');
         if (!state) { state = h('p', { class: 'message action-state', role: 'status' }); parent.append(state); }
         state.className = 'message action-state'; state.textContent = t('saving');
-        try { await fn(event); state.className = 'message ok action-state'; state.textContent = t('saved'); }
+        try { await fn(event); state.textContent = ''; WLSaveToast.show(t('saved')); }
         catch (error) { state.className = 'message error action-state'; state.textContent = error.message; }
     };
     function inviteDialog(person = null) {
@@ -681,6 +712,8 @@ if ($pageForbidden) http_response_code(403);
     Object.assign(messages.th, { serviceAvailability: 'ความพร้อมแต่ละการนมัสการ', available: 'ว่าง', unavailable: 'ไม่ว่าง', serviceAvailabilityHelp: 'บันทึกอัตโนมัติ การเลือกว่างไม่ยกเลิกช่วงวันที่ไม่ว่าง เวรเดิมยังอยู่ กรุณาติดต่อผู้จัดตารางหากรับใช้ไม่ได้', serviceAvailabilityMigration: 'รัน migration 005_service_availability ใน ผู้ดูแล → ระบบ เพื่อเลือกความพร้อมแต่ละการนมัสการ', dateUnavailable: 'อยู่ในช่วงวันที่ไม่ว่าง', blocked: 'บุคคลนี้ไม่ว่างสำหรับการนมัสการหรือวันนี้ ต้องการมอบหมายต่อหรือไม่?' });
     Object.assign(messages.en, { masterPlanner: 'Master planner', plannerHelp: 'All dated services in the selected month, including completed services. Desktop columns fit the page width; on tablet and mobile, scroll across to see more services.', noPositions: 'No positions yet. Add positions in Teams to build the planner.', unassigned: 'Unassigned', undated: 'No date', availability: 'Availability', availabilityHelp: 'Available unless an unavailable date range is listed below. These dates apply to every position and are used by auto-scheduling.', noBlockouts: 'No unavailable dates recorded.', invalidDates: 'Choose valid dates (dd/mm/yyyy), with the end on or after the start.', editBlockout: 'Edit unavailable dates', availabilityConflict: 'Unavailable on this date', availabilityConflictHelp: 'Changing availability does not remove existing assignments. Review any scheduling conflicts in the master planner.', cancel: 'Cancel' });
     Object.assign(messages.th, { masterPlanner: 'ตารางวางแผนรวม', plannerHelp: 'การนมัสการที่ระบุวันที่ทั้งหมดในเดือนที่เลือก รวมรายการที่ผ่านมาแล้ว บนเดสก์ท็อปคอลัมน์พอดีกับความกว้างหน้า บนแท็บเล็ตและมือถือให้เลื่อนในแนวนอนเพื่อดูเพิ่มเติม', noPositions: 'ยังไม่มีตำแหน่ง เพิ่มตำแหน่งในหน้าทีมเพื่อสร้างตาราง', unassigned: 'ยังไม่ได้มอบหมาย', undated: 'ไม่ระบุวันที่', availability: 'วันว่าง', availabilityHelp: 'ถือว่าว่างยกเว้นช่วงวันที่ไม่ว่างที่ระบุด้านล่าง ใช้กับทุกตำแหน่งและการจัดเวรอัตโนมัติ', noBlockouts: 'ยังไม่ได้ระบุวันที่ไม่ว่าง', invalidDates: 'เลือกวันที่ที่ถูกต้อง (dd/mm/yyyy) โดยวันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น', editBlockout: 'แก้ไขวันที่ไม่ว่าง', availabilityConflict: 'ไม่ว่างในวันนี้', availabilityConflictHelp: 'การเปลี่ยนวันว่างไม่ลบการมอบหมายที่มีอยู่ ตรวจสอบวันที่ขัดแย้งในตารางวางแผนรวม', cancel: 'ยกเลิก' });
+    Object.assign(messages.en, { plannerRemoveConfirm: 'Remove {name} from this assignment?', plannerRemovePending: 'Pending swap or substitute requests may no longer be valid.' });
+    Object.assign(messages.th, { plannerRemoveConfirm: 'นำ {name} ออกจากเวรนี้หรือไม่?', plannerRemovePending: 'คำขอแลกเวรหรือผู้ทดแทนที่รออยู่ อาจไม่สามารถดำเนินการต่อได้' });
     Object.assign(messages.en, { plannerAssign: 'Assign', plannerHighlights: 'Highlight planner cells' });
     Object.assign(messages.th, { plannerAssign: 'มอบหมาย', plannerHighlights: 'เน้นช่องในตาราง' });
     Object.assign(messages.en, { availabilityHelp: 'Choose availability per service or add unavailable date ranges. Both apply to every position and auto-scheduling.', availabilityConflict: 'Unavailable for this service', serviceAvailabilityWindowHelp: 'All dated services this month are shown, including completed services. Next month appears during the final seven days of this month.' });
@@ -720,7 +753,8 @@ if ($pageForbidden) http_response_code(403);
                     delete form.dataset.saveFailed;
                     form.dataset.baseline = snapshot;
                     onSaved(body);
-                    if (state) state.textContent = isDirty(form) ? t('unsaved') : t('saved');
+                    if (state) state.textContent = isDirty(form) ? t('unsaved') : '';
+                    if (!isDirty(form)) WLSaveToast.show(t('saved'));
                 } while (queued);
             } finally { saving = false; }
         }

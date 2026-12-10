@@ -4,6 +4,24 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html:has(dialog:modal), html:has(dialog:modal) body { overflow: hidden; }
+body dialog .wl-dialog-close { position: absolute; top: 8px; right: 8px; z-index: 1; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; color: var(--text, #374151); background: transparent; font-size: 24px; line-height: 1; cursor: pointer; }
+body dialog .wl-dialog-close:hover { background: var(--soft, #f3f4f6); }
+body dialog .dialog-head .wl-dialog-close { color: #fff; }
+body dialog .dialog-head .wl-dialog-close:hover { background: rgb(255 255 255 / 20%); }
+dialog :is(.dialog-heading, .dialog-head, .song-nav) { padding-right: 48px; }
+dialog :is(#addUserTitle, #installInvitationTitle, #mediaPlayerTitle) { padding-right: 48px; }
+.wl-save-toast { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1000; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100vw - 32px); max-height: 40vh; overflow: hidden; overflow-wrap: anywhere; padding: 6px 6px 6px 14px; border-radius: 6px; color: #fff; background: #252b49; box-shadow: 0 3px 12px rgb(0 0 0 / 24%); font-size: 13px; pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .18s ease, transform .18s ease; }
+.wl-save-toast-error { background: #a91b30; }
+.wl-save-toast-visible { opacity: 1; transform: translateY(0); }
+body .wl-save-toast .wl-toast-close { flex: none; min-width: 32px; min-height: 32px !important; padding: 0; border: 0; border-radius: 4px; color: #fff; background: transparent; font-size: 20px; line-height: 1; pointer-events: auto; }
+.wl-toast-close:hover { background: rgb(255 255 255 / 20%) !important; }
+.wl-error-text { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important; }
+.wl-error-area { background-color: #fff1f2; box-shadow: inset 3px 0 #c5334a; }
+html[data-theme="dark"] .wl-error-area { background-color: #422533; box-shadow: inset 3px 0 #e58b9b; }
+body .wl-error-indicator { display: inline-flex; min-width: 32px; min-height: 32px !important; align-items: center; justify-content: center; padding: 0; border: 1px solid #c5334a; border-radius: 50%; color: #a91b30; background: #fff; font-weight: 700; }
+html[data-theme="dark"] body .wl-error-indicator { color: #ffd1da; background: #422533; border-color: #e58b9b; }
+@media (pointer: coarse) { body .wl-error-indicator, body .wl-save-toast .wl-toast-close { min-width: 44px; min-height: 44px !important; } }
 @media (display-mode: standalone) {
     /* Keep the native status-area backdrop from sampling a white root canvas. */
     html { background-color: var(--navy, #252b49); }

@@ -306,7 +306,7 @@
             const box = h('p', { class: 'message', role: 'alert' });
             return h('details', { class: 'card' }, h('summary', { text: t('changePassword') }), h('form', { class: 'stack', onsubmit: submitHandler(box, async (data, form) => {
                 await call('password', { current_password: data.get('current'), new_password: data.get('next') });
-                form.reset(); showMessage(box, t('saved'), 'ok');
+                form.reset(); box.textContent = ''; WLSaveToast.show(t('saved'));
             }) }, field('current', 'currentPassword', { type: 'password', autocomplete: 'current-password', required: true }),
                 field('next', 'newPassword', { type: 'password', autocomplete: 'new-password', required: true, minlength: 10 }), box,
                 h('button', { class: 'button button-primary', type: 'submit', text: t('save') })));
@@ -329,7 +329,7 @@
             const guard = (fn) => async (event) => { try { await fn(event); } catch (error) { say(error.message); } };
             (async () => {
                 const settings = await profileCall('settings');
-                const pref = h('select', { id: 'notifyPref', onchange: guard(async (event) => { await profileCall('set_pref', { pref: event.target.value }); say(nt('saved'), true); }) },
+                const pref = h('select', { id: 'notifyPref', onchange: guard(async (event) => { await profileCall('set_pref', { pref: event.target.value }); box.textContent = ''; WLSaveToast.show(nt('saved')); }) },
                     ['auto', 'push', 'none'].map((value) => h('option', { value, text: nt(value), selected: value === settings.pref })));
                 card.append(h('div', { class: 'field' }, h('label', { for: 'notifyPref', text: nt('pref') }), pref));
                 const P = window.WLPwa;
@@ -373,7 +373,7 @@
                 try {
                     await call('set_nashville', { enabled: toggle.checked });
                     songPrefs.enable_nashville = toggle.checked;
-                    showMessage(box, t('saved'), 'ok');
+                    box.textContent = ''; WLSaveToast.show(t('saved'));
                 } catch (error) {
                     toggle.checked = !!songPrefs.enable_nashville;
                     showMessage(box, error.message);

@@ -1,5 +1,20 @@
 // Shared header behaviour: translated labels, sign-in state, visible links and the account disclosure.
 (() => {
+    let backdropPointer = null;
+    const outsideDialog = (dialog, event) => {
+        const rect = dialog.getBoundingClientRect();
+        return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    };
+    document.addEventListener('pointerdown', (event) => {
+        const dialog = event.target;
+        backdropPointer = dialog instanceof HTMLDialogElement && dialog.matches(':modal') && outsideDialog(dialog, event) ? dialog : null;
+    }, true);
+    document.addEventListener('click', (event) => {
+        const dialog = event.target;
+        if (dialog !== backdropPointer || !dialog?.matches(':modal') || !outsideDialog(dialog, event)) return;
+        backdropPointer = null;
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+    });
     document.addEventListener('pointerdown', (event) => {
         document.documentElement.dataset.inputMethod = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer';
     }, true);

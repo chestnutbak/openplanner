@@ -20,7 +20,7 @@ async function main() {
         fmtDate: (date, time) => [date, time].filter(Boolean).join(' '),
         scheduleDateParts: (date, time) => [date || 'undated', time].filter(Boolean),
         dateInput: (props) => h('input', { type: 'text', ...props }),
-        dmyToIso: (value) => value, render: async () => {}, say() {},
+        dmyToIso: (value) => value, render: async () => {}, say() {}, WLSaveToast: { show() {} },
         post: async (action, body) => {
             calls.push({ action, ...body });
             if (fail) throw new Error('Save failed');

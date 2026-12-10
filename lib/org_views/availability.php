@@ -64,7 +64,7 @@
                                 await post('service_availability_save', { service_id: service.id, available: value === '1' });
                                 saved = value;
                                 buttons.forEach((button, index) => button.setAttribute('aria-pressed', String((index === 0 ? '1' : '0') === saved)));
-                                errorBox.className = 'message ok'; errorBox.textContent = t('saved');
+                                errorBox.textContent = ''; WLSaveToast.show(t('saved'));
                             } catch (error) { errorBox.className = 'message error'; errorBox.textContent = error.message; }
                             finally { buttons.forEach((button) => { button.disabled = false; }); }
                         },
@@ -80,7 +80,7 @@
                     select.disabled = true; errorBox.className = 'message'; errorBox.textContent = t('saving');
                     try {
                         await post('service_availability_save', { ...(personId === undefined ? {} : { person_id: personId }), service_id: service.id, available: select.value === '1' });
-                        saved = select.value; errorBox.className = 'message ok'; errorBox.textContent = t('saved');
+                        saved = select.value; errorBox.textContent = ''; WLSaveToast.show(t('saved'));
                     } catch (error) { select.value = saved; errorBox.className = 'message error'; errorBox.textContent = error.message; }
                     finally { select.disabled = false; }
                 } }, h('option', { value: '1', text: t('available'), selected: saved === '1' }), h('option', { value: '0', text: t('unavailable'), selected: saved === '0' }));

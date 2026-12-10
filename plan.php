@@ -58,7 +58,6 @@
         button:focus-visible, a:focus-visible { outline: 3px solid var(--crimson); outline-offset: 2px; }
         button:disabled { cursor: default; opacity: .6; }
         .save-status { font-size: 13px; }
-        .save-toast { position: fixed; z-index: 70; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; color: #fff; background: #252b49; box-shadow: 0 3px 12px rgb(0 0 0 / 24%); font-size: 13px; pointer-events: none; }
         .plan-actions .message { width: 100%; min-height: 0; }
         .playlist .dp-open { min-width: 44px; min-height: 44px; }
         .plan-row .num { width: 26px; color: var(--muted); font-family: var(--heading-font); font-weight: 600; text-align: right; }
@@ -238,20 +237,8 @@
         return node;
     }
     const playbackIcon = WLMedia.icon;
-    const saveToast = h('div', { class: 'save-toast hidden', role: 'status', 'aria-live': 'polite' });
-    document.body.append(saveToast);
-    let saveToastTimer = null;
-    function hideSaveToast() {
-        clearTimeout(saveToastTimer);
-        saveToast.classList.add('hidden');
-        saveToast.textContent = '';
-    }
-    function showSaveToast() {
-        hideSaveToast();
-        saveToast.classList.remove('hidden');
-        saveToast.textContent = t('saved');
-        saveToastTimer = setTimeout(hideSaveToast, 5000);
-    }
+    const hideSaveToast = () => WLSaveToast.hide();
+    const showSaveToast = () => WLSaveToast.show(t('saved'));
 
     function listenButton(song, media) {
         const provider = media.kind === 'spotify' ? 'Spotify' : 'YouTube';
@@ -270,7 +257,7 @@
             const dialog = h('dialog', { class: 'media-dialog', 'aria-labelledby': 'mediaPlayerTitle' },
                 h('div', { class: 'row between' },
                     h('h2', { id: 'mediaPlayerTitle', text: `${provider} · ${songTitle(song)}` }),
-                    h('button', { class: 'button', type: 'button', text: t('close'), onclick: () => dialog.close() })),
+                    h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => dialog.close() })),
                 src ? h('iframe', { class: `media-frame ${media.kind}`, src, title: `${provider}: ${songTitle(song)}`, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }) : null,
                 h('p', { class: 'muted', text: t(src ? 'playerHelp' : 'playerUnavailable') }),
                 h('a', { class: 'button', href: media.url, target: '_blank', rel: 'noopener noreferrer', text: t('openProvider', provider) }));
@@ -567,7 +554,7 @@
         const addDialog = h('dialog', { class: 'add-songs-dialog', 'aria-labelledby': 'addSongsDialogTitle' },
             h('div', { class: 'dialog-head' },
                 h('h2', { id: 'addSongsDialogTitle', text: t('runningOrder') }),
-                h('button', { class: 'button small', type: 'button', 'aria-label': t('close'), onclick: () => addDialog.close() }, WLIcons.create('x'), t('close'))),
+                h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => addDialog.close() })),
             h('div', { class: 'dialog-body' }, manageService ? h('div', { class: 'field' }, h('label', { for: 'serviceItemType', text: t('itemType') }), runningTypeSelect) : null, songPanel, itemForm, dialogMessage, dialogRetry));
         addDialog.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
@@ -582,9 +569,10 @@
         const nav = h('div', { class: 'row between song-nav' });
         const songSaveError = h('p', { class: 'message error hidden', role: 'alert' });
         const songRetry = h('button', { class: 'button small hidden', type: 'button', text: t('retry'), onclick: retrySave });
-        const songDialog = h('dialog', { class: 'song-dialog', 'aria-label': t('workspace') }, nav, songSaveError, songRetry, frame);
+        const songDialog = h('dialog', { class: 'song-dialog', 'aria-label': t('workspace') }, nav,
+            h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: () => songDialog.close() }),
+            songSaveError, songRetry, frame);
         songDialog.addEventListener('close', () => {
-            document.body.append(saveToast);
             setlist.querySelector(`[data-song-index="${plan.songs.indexOf(currentSong)}"] [data-action="select"]`)?.focus({ preventScroll: true });
         });
         frame.addEventListener('load', () => {
@@ -607,13 +595,12 @@
             nav.replaceChildren(
                 h('button', { class: 'button small', type: 'button', disabled: index <= 0 || (!plan.songs[index - 1]?.id && hasPendingChanges()), onclick: () => select(plan.songs[index - 1]) }, WLIcons.create('arrow-left'), t('prev')),
                 h('strong', { class: 'nav-title', text: currentSong ? songTitle(currentSong) : '' }),
-                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1 || (!plan.songs[index + 1]?.id && hasPendingChanges()), onclick: () => select(plan.songs[index + 1]) }, t('next'), WLIcons.create('arrow-right')),
-                h('button', { class: 'button small', type: 'button', onclick: () => songDialog.close() }, WLIcons.create('x'), t('close')));
+                h('button', { class: 'button small', type: 'button', disabled: index < 0 || index >= plan.songs.length - 1 || (!plan.songs[index + 1]?.id && hasPendingChanges()), onclick: () => select(plan.songs[index + 1]) }, t('next'), WLIcons.create('arrow-right')));
         }
         function select(song) {
             if (!song || (!song.id && hasPendingChanges())) return;
             currentSong = song;
-            if (!songDialog.open) { songDialog.append(saveToast); songDialog.showModal(); }
+            if (!songDialog.open) songDialog.showModal();
             loadFrame();
             renderSetlist();
         }
@@ -685,8 +672,7 @@
                         else await send('POST', { action: 'annotation_save', service_id: plan.id, service_item_id: item.id, chart_revision: `${plan.plan_revision}:${song.song_id}`, section_key: '', note: note.trim() });
                         plan.annotations = (await call(`services.php?id=${encodeURIComponent(plan.id)}`)).service.annotations || [];
                         renderSetlist();
-                        message.className = 'message ok';
-                        message.textContent = t('annotationSaved');
+                        WLSaveToast.show(t('annotationSaved'));
                     } }, WLIcons.create(existing ? 'pencil' : 'plus'), t('annotation'));
                 })() : null,
                 editable && setlistEditing ? h('input', { type: 'number', min: 30, max: 300, value: song.bpm || '', 'aria-label': `${t('bpm')}: ${songTitle(song)}`, onchange: (event) => {
@@ -737,11 +723,10 @@
             itemForm.classList.add('hidden');
             dialogMessage.className = 'message dialog-message';
             dialogMessage.textContent = '';
-            addDialog.append(saveToast);
             addDialog.showModal();
             search.focus();
         } }, WLIcons.create('plus'), t('runningOrder')) : null;
-        addDialog.addEventListener('close', () => { document.body.append(saveToast); addSongsButton?.focus({ preventScroll: true }); });
+        addDialog.addEventListener('close', () => { addSongsButton?.focus({ preventScroll: true }); });
 
         // Songs that are not in the local library yet come from opensongdatabase and are copied in when chosen.
         function osdPreview(song) {
@@ -925,7 +910,6 @@
             }
         };
         root.className = 'wide';
-        document.body.append(saveToast);
         root.replaceChildren(h('section', { class: 'playlist card' }, form), addDialog, songDialog);
         form.addEventListener('input', (event) => {
             if (!manageService) return;
@@ -974,8 +958,7 @@
             error: (text) => { message.className = 'message error'; message.textContent = text; },
         };
         renderSetlist();
-        if (view?.songOpen && currentSong) { songDialog.append(saveToast); songDialog.showModal(); loadFrame(); }
-        if (!saveToast.classList.contains('hidden')) saveToast.textContent = t('saved');
+        if (view?.songOpen && currentSong) { songDialog.showModal(); loadFrame(); }
         refreshSaveState();
         if (view) {
             root.querySelector('.playlist').scrollTop = view.playlistScroll || 0;

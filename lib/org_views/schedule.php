@@ -14,8 +14,8 @@
         const openUnavailable = (assignment) => {
             const swapOptions = (exchanges.options || []).filter((option) => Number(option.requester_service_id) === Number(assignment.service_id) && Number(option.requester_position_id) === Number(assignment.position_id));
             const substituteOptions = (exchanges.substitute_people || []).filter((person) => Number(person.requester_service_id) === Number(assignment.service_id) && Number(person.position_id) === Number(assignment.position_id));
-            const substituteSelect = h('select', { required: true, 'aria-label': t('chooseSubstitute') },
-                h('option', { value: '', text: t('chooseSubstitute') }),
+            const substituteSelect = h('select', { required: true, 'aria-label': t('substituteVolunteer') },
+                h('option', { value: '', text: t('selectVolunteer') }),
                 ...substituteOptions.map((person) => h('option', { value: person.person_id, text: person.name })));
             const swapSelect = h('select', { required: true, 'aria-label': t('chooseAssignment') },
                 h('option', { value: '', text: t('chooseAssignment') }),
@@ -25,7 +25,7 @@
                 })));
             const error = h('p', { class: 'message error', role: 'alert' });
             const substitute = h('button', { class: 'button button-primary', type: 'button', text: t('requestSubstitute'), disabled: !substituteOptions.length, onclick: act(async () => {
-                if (!substituteSelect.value) { error.textContent = t('chooseSubstitute'); return; }
+                if (!substituteSelect.value) { error.textContent = t('selectVolunteer'); return; }
                 await post('swap_request', {
                     kind: 'substitute',
                     target_service_id: assignment.service_id,
@@ -37,7 +37,7 @@
                 modal.close();
                 await render();
             }) });
-            const swap = h('button', { class: 'button', type: 'button', text: t('requestSwap'), disabled: !swapOptions.length, onclick: act(async () => {
+            const swap = h('button', { class: 'button button-primary', type: 'button', text: t('requestSwap'), disabled: !swapOptions.length, onclick: act(async () => {
                 if (!swapSelect.value) { error.textContent = t('chooseAssignment'); return; }
                 const [targetServiceId, targetPositionId, targetPersonId] = swapSelect.value.split(':').map(Number);
                 await post('swap_request', {
@@ -51,20 +51,37 @@
                 modal.close();
                 await render();
             }) });
-            const content = h('form', { class: 'stack', onsubmit: (event) => event.preventDefault() },
-                h('p', { class: 'muted', text: t('unavailableHelp') }),
-                h('div', { class: 'item', text: `${assignmentDetails(assignment.position, assignment.service_date, assignment.service_time, assignment.title)} · ${assignment.team}` }),
-                h('div', { class: 'item stack' }, h('h3', { text: t('requestSubstitute') }),
-                    h('p', { class: 'muted', text: t('substituteHelp') }),
-                    substituteOptions.length ? field(t('chooseSubstitute'), substituteSelect) : h('p', { class: 'muted', text: t('noSubstituteOptions') }),
-                    substitute),
-                h('div', { class: 'item stack' }, h('h3', { text: t('requestSwap') }),
-                    h('p', { class: 'muted', text: t('swapHelp') }),
-                    swapOptions.length ? field(t('chooseAssignment'), swapSelect) : h('p', { class: 'muted', text: t('noExchangeOptions') }),
-                    swap),
-                error);
-            const modal = showDialog(t('unavailable'), content);
-            (substituteOptions.length ? substituteSelect : swapOptions.length ? swapSelect : modal.querySelector('button')).focus();
+            const tabs = {};
+            const panels = {};
+            const selectTab = (name) => {
+                for (const key of ['substitute', 'swap']) {
+                    tabs[key].setAttribute('aria-selected', String(key === name));
+                    tabs[key].tabIndex = key === name ? 0 : -1;
+                    panels[key].hidden = key !== name;
+                }
+                error.textContent = '';
+            };
+            for (const key of ['substitute', 'swap']) {
+                tabs[key] = h('button', { type: 'button', role: 'tab', id: `exchange-tab-${key}`,
+                    'aria-controls': `exchange-panel-${key}`, text: t(key === 'substitute' ? 'findSubstitute' : 'swapShifts'), onclick: () => selectTab(key) });
+            }
+            panels.substitute = h('div', { class: 'exchange-panel', id: 'exchange-panel-substitute', role: 'tabpanel', 'aria-labelledby': 'exchange-tab-substitute' },
+                h('p', { class: 'muted', text: t('substituteHelp') }),
+                substituteOptions.length ? field(t('substituteVolunteer'), substituteSelect) : h('p', { class: 'muted', text: t('noSubstituteOptions') }),
+                substituteOptions.length ? substitute : null);
+            panels.swap = h('div', { class: 'exchange-panel', id: 'exchange-panel-swap', role: 'tabpanel', 'aria-labelledby': 'exchange-tab-swap' },
+                h('p', { class: 'muted', text: t('swapHelp') }),
+                swapOptions.length ? field(t('chooseAssignment'), swapSelect) : h('p', { class: 'muted', text: t('noExchangeOptions') }),
+                swapOptions.length ? swap : null);
+            selectTab('substitute');
+            const content = h('form', { class: 'exchange-form', onsubmit: (event) => event.preventDefault() },
+                h('div', { class: 'exchange-summary' },
+                    h('div', {}, h('strong', { text: assignment.position }), ` · ${[assignment.title, assignment.team].filter(Boolean).join(' · ')}`),
+                    h('div', { class: 'muted', text: scheduleDateParts(assignment.service_date, assignment.service_time).join(' · ') })),
+                h('div', { class: 'exchange-tabs', role: 'tablist', 'aria-label': t('iAmUnavailable') }, tabs.substitute, tabs.swap),
+                panels.substitute, panels.swap, error);
+            const modal = showDialog(t('iAmUnavailable'), content, 'unavailable-dialog');
+            (substituteOptions.length ? substituteSelect : tabs.substitute).focus();
         };
         const outgoing = exchanges.outgoing || [];
         const assignmentRequests = (serviceId, positionId) => outgoing.filter((request) =>
@@ -183,7 +200,7 @@
             oncancel: (event) => { event.preventDefault(); closeSettings(); },
             onkeydown: (event) => { if (event.key === 'Escape') { event.preventDefault(); closeSettings(); } } },
             h('div', { class: 'row between dialog-heading' }, h('h2', { id: 'schedulingSettingsTitle', text: t('mySchedulingSettings') }),
-                h('button', { class: 'button small', type: 'button', text: t('close'), onclick: closeSettings })),
+                h('button', { class: 'wl-dialog-close', type: 'button', 'aria-label': t('close'), text: '×', onclick: closeSettings })),
             h('div', { class: 'scheduling-tabs', role: 'tablist', 'aria-label': t('mySchedulingSettings') },
                 settingsTabs.availability, settingsTabs.servingLimits),
             settingsPanels.availability, settingsPanels.servingLimits);

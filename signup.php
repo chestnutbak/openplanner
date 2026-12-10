@@ -72,7 +72,7 @@ if ($invalidInvite) http_response_code(404);
             <div class="field"><label for="password" data-i18n="password">Password</label><input id="password" name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"><span class="muted" data-i18n="passwordHelp"></span></div>
             <div class="field trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
             <div id="captchaBox"></div>
-            <p class="message" id="message" role="alert"></p>
+            <p class="message error" id="message" role="alert"></p>
             <button class="button" type="submit" data-i18n="create">Create account</button>
         </form>
         <p class="muted"><span data-i18n="have">Already have an account?</span> <a href="login" data-i18n="signIn">Sign in</a></p>

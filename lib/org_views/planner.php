@@ -37,10 +37,10 @@
     function showPlannerLeaseError(error) {
         pausePlannerLease();
         if (!leaseNotice) {
-            leaseNotice = h('div', { class: 'card stack', role: 'alert', style: 'position:fixed;z-index:10000;top:1rem;left:1rem;right:1rem;max-width:40rem;margin:auto' });
+            leaseNotice = h('div', { class: 'card stack', style: 'position:fixed;z-index:10000;top:1rem;left:1rem;right:1rem;max-width:40rem;margin:auto' });
             document.body.append(leaseNotice);
         }
-        leaseNotice.replaceChildren(h('p', { text: `${t('plannerLocked')} ${error.message}` }),
+        leaseNotice.replaceChildren(h('p', { class: 'message error', role: 'alert', text: `${t('plannerLocked')} ${error.message}` }),
             h('button', { type: 'button', class: 'button button-primary', text: t('plannerRetry'), onclick: async (event) => {
                 event.currentTarget.disabled = true;
                 try { await resumePlannerLease(); }
@@ -274,25 +274,35 @@
                     assignments.some((assignment) => assignment.status === 'pending' || assignment.pending_exchanges?.length) ? 'pendingResponses' : '',
                     assignments.some((assignment) => hasConflict(service, assignment)) ? 'conflicts' : '',
                 ].filter(Boolean);
-                return h('td', { 'data-planner-kinds': kinds.join(' '), class: kinds.some((kind) => plannerHighlights.has(kind)) ? 'planner-highlight' : '' }, assignments.map((assignment) => h('div', { class: 'item' },
-                    h('div', { class: 'name', text: assignment.person }), assignment.draft ? h('span', { class: 'badge', text: t('draftAssignment') }) : statusBadge(assignment.status),
-                    ...(assignment.pending_exchanges || []).map((exchange) => h('div', { class: 'planner-exchange' },
-                        h('span', { class: 'badge schedule-exchange-badge', text: t(exchange.kind === 'swap' ? 'pendingSwap' : 'pendingSubstitute') }),
-                        h('div', { class: 'muted', text: exchange.kind === 'swap'
-                            ? t('plannerSwapWith').replace('{name}', exchange.person).replace('{service}', [exchange.service, fmtDate(exchange.date, exchange.time)].filter(Boolean).join(' · '))
-                            : t('plannerSubstituteWith').replace('{name}', exchange.person) }))),
+                const editable = assignments.length && canPlanTeam(position.team_id);
+                return h('td', { 'data-planner-kinds': kinds.join(' '), class: [kinds.some((kind) => plannerHighlights.has(kind)) ? 'planner-highlight' : '', editable ? 'planner-editable' : ''].filter(Boolean).join(' ') }, assignments.map((assignment) => h('div', { class: 'item planner-assignment' },
+                    h('div', { class: 'name', text: assignment.person }),
+                    assignment.draft ? h('span', { class: 'badge', text: t('draftAssignment') })
+                        : assignment.pending_exchanges?.length
+                            ? [...new Set(assignment.pending_exchanges.map((exchange) => exchange.kind))].map((kind) => h('span', { class: 'badge schedule-exchange-badge', text: t(kind === 'swap' ? 'pendingSwap' : 'pendingSubstitute') }))
+                            : statusBadge(assignment.status),
+                    ...(assignment.pending_exchanges || []).map((exchange) => h('div', { class: 'planner-exchange muted', text: exchange.kind === 'swap'
+                        ? t('plannerSwapWith').replace('{name}', exchange.person).replace('{service}', [exchange.service, fmtDate(exchange.date, exchange.time)].filter(Boolean).join(' · '))
+                        : t('plannerSubstituteWith').replace('{name}', exchange.person) })),
                     positions.length > 1 ? h('div', { class: 'muted', text: data.positions.find((p) => p.id === assignment.position_id)?.name || '' }) : null,
                     assignment.leader_conflict ? h('div', { class: 'message error', text: t('leaderPositionConflict') }) : null,
                     (service.unavailable_person_ids?.includes(assignment.person_id) || blockouts.some((block) => block.person_id === assignment.person_id && service.service_date && block.start_date <= service.service_date && block.end_date >= service.service_date))
                         ? h('div', { class: 'message error', text: t('availabilityConflict') }) : null,
-                    plannerDraft && service.service_date >= database_now.slice(0, 10) && canPlanTeam(position.team_id) ? h('button', { class: 'button small', type: 'button', text: t('remove'), 'aria-label': `${t('draftRemove')}: ${assignment.person}`, onclick: act(async (event) => {
+                    canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10)) ? h('button', { class: 'planner-remove', type: 'button', text: '×', 'aria-label': `${t(plannerDraft ? 'draftRemove' : 'unassign')}: ${assignment.person} · ${service.title}`, onclick: act(async (event) => {
                         const button = event.currentTarget;
+                        if (!plannerDraft && !confirm([t('plannerRemoveConfirm').replace('{name}', assignment.person), assignment.pending_exchanges?.length ? t('plannerRemovePending') : ''].filter(Boolean).join('\n\n'))) return;
                         button.disabled = true;
                         try {
-                            const next = { ...plannerDraft, additions: [...plannerDraft.additions], removals: [...plannerDraft.removals] };
-                            if (assignment.draft) next.additions = next.additions.filter((a) => !(a.service_id === service.id && a.position_id === assignment.position_id && a.person_id === assignment.person_id));
-                            else next.removals.push({ id: assignment.id, status: assignment.status });
-                            await updatePlannerDraft(next);
+                            if (plannerDraft) {
+                                const next = { ...plannerDraft, additions: [...plannerDraft.additions], removals: [...plannerDraft.removals] };
+                                if (assignment.draft) next.additions = next.additions.filter((a) => !(a.service_id === service.id && a.position_id === assignment.position_id && a.person_id === assignment.person_id));
+                                else next.removals.push({ id: assignment.id, status: assignment.status });
+                                await updatePlannerDraft(next);
+                            } else {
+                                await post('unassign', { id: assignment.id });
+                                await render();
+                                say(t('saved'), true);
+                            }
                         } finally { button.disabled = false; }
                     }) }) : null)),
                     removedAssignments.map((assignment) => h('div', { class: 'item' },
@@ -305,7 +315,7 @@
                         }) }))),
                     pair?.conflict ? h('p', { class: 'message error', text: t('pairConflict') }) : incomplete && (positions.length > 1 || !pair.blocked) ? h('p', { class: 'message error', text: t('pairIncomplete') }) : positions.length === 1 && pair?.blocked ? h('p', { class: 'muted', text: t('pairInactive') }) : null,
                     hasOpenSlot && canPlanTeam(position.team_id) && (!plannerDraft || service.service_date >= database_now.slice(0, 10))
-                        ? h('details', { class: 'planner-assign', 'data-disclosure-key': `planner-${service.id}-${positions.map((p) => p.id).join('-')}` },
+                        ? h('details', { class: `planner-assign${filledSlots ? ' planner-add' : ''}`, 'data-disclosure-key': `planner-${service.id}-${positions.map((p) => p.id).join('-')}` },
                             h('summary', { text: `+ ${t(filledSlots ? 'addPerson' : 'plannerAssign')}` }),
                             assignmentPicker(service, position, positions.length > 1 ? positions : null, name, plannerDraft ? async (addition) => {
                                 await updatePlannerDraft({ ...plannerDraft, additions: [...plannerDraft.additions, addition] });
