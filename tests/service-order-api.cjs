@@ -1,4 +1,4 @@
-// Run only against an isolated disposable instance; see AGENTS.md.
+// Run only against an isolated disposable instance.
 const assert = require('node:assert/strict');
 
 const base = new URL(process.env.OPENPLANNER_TEST_URL || 'http://127.0.0.1:18082/');
