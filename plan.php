@@ -553,8 +553,6 @@
         const runningNotes = h('textarea', { maxlength: 2000, placeholder: t('itemNotes'), 'aria-label': t('itemNotes') });
         const runningResponsible = h('input', { maxlength: 200, placeholder: t('responsible'), 'aria-label': t('responsible') });
         const runningDuration = h('input', { type: 'number', min: 0, max: 1440, step: 'any', placeholder: t('durationMinutes'), 'aria-label': t('durationMinutes') });
-        const runningBpm = h('input', { type: 'number', min: 30, max: 300, step: 1, placeholder: t('bpm'), 'aria-label': t('bpm') });
-        const runningBeats = h('input', { type: 'number', min: 1, max: 12, step: 1, placeholder: t('beatsPerBar'), 'aria-label': t('beatsPerBar') });
         let setlistEditing = editable && !!view?.editing;
         const search = h('input', { type: 'search', placeholder: t('searchSongs'), 'aria-label': t('searchSongs'), autocomplete: 'off' });
         const results = h('div', { class: 'dialog-results hidden', 'aria-live': 'polite' });
@@ -564,8 +562,8 @@
         const itemForm = h('form', { class: 'stack hidden', onsubmit: (event) => {
             event.preventDefault();
             if (!runningTitle.value.trim()) { runningTitle.setCustomValidity(t('itemRequired')); runningTitle.reportValidity(); return; }
-            plan.items.push({ id: null, item_type: runningTypeSelect.value, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value !== '' ? Math.round(Number(runningDuration.value) * 60) : null, bpm: runningBpm.value ? Number(runningBpm.value) : null, beats_per_bar: runningBeats.value ? Number(runningBeats.value) : null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
-            runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = ''; runningBpm.value = ''; runningBeats.value = '';
+            plan.items.push({ id: null, item_type: runningTypeSelect.value, title: runningTitle.value.trim(), notes: runningNotes.value.trim(), duration_seconds: runningDuration.value !== '' ? Math.round(Number(runningDuration.value) * 60) : null, bpm: null, beats_per_bar: null, responsible: runningResponsible.value.trim(), song_id: null, key: '' });
+            runningTitle.value = ''; runningNotes.value = ''; runningResponsible.value = ''; runningDuration.value = '';
             renderSetlist();
             changed();
             dialogMessage.className = 'message ok dialog-message';
@@ -577,9 +575,6 @@
             h('div', { class: 'form-grid' },
                 h('div', { class: 'field' }, h('label', { text: t('responsible') }), runningResponsible),
                 h('div', { class: 'field' }, h('label', { text: t('durationMinutes') }), runningDuration)),
-            h('div', { class: 'form-grid' },
-                h('div', { class: 'field' }, h('label', { text: t('bpm') }), runningBpm),
-                h('div', { class: 'field' }, h('label', { text: t('beatsPerBar') }), runningBeats)),
             h('button', { class: 'button button-primary', type: 'submit' }, WLIcons.create('plus'), t('addItem')));
         runningTypeSelect.addEventListener('change', () => {
             const song = runningTypeSelect.value === 'song';
